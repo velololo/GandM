@@ -2,6 +2,7 @@
   "display_name": "Raptor's Garden & Market",
   "author": "Raptor",
   "version": "0.1.0",
+  "homePage": "https://github.com/velololo/GandM",
   "js": "index.js",
   "css": "",
   "loading_order": 100,
