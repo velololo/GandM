@@ -1,0 +1,50 @@
+import { time, visitors } from '../data/balance.js';
+import { check, roll, log } from './utils.js';
+import { arrive, visit } from './customers.js';
+import { expire } from './storage.js';
+import { grow, ripe } from './farming.js';
+import { updateMarket } from './market.js';
+import { deliver } from './suppliers.js';
+import { ledger } from './economy.js';
+
+export function clock(s) {
+  const minutes = 60*time.openHour + Math.floor(s.elapsed / time.shiftSeconds * (time.closeHour-time.openHour)*60);
+  return [Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+export function open(s) {
+  check(s.phase==='prep','Сегодня магазин уже открывался');
+  s.phase='open';
+  s.nextArrival=time.firstArrival;
+}
+export function close(s) {
+  check(s.phase==='open');
+  s.phase='closing';
+  log(s, s.customers.length ? 'Магазин закрыт. Обслужите оставшихся покупателей' : 'Смена завершена');
+}
+export const ticking = s => !s.paused && (s.phase==='open' || s.customers.length>0);
+export function tick(s) {
+  if (!ticking(s)) return;
+  visit(s);
+  if (s.phase!=='open') return;
+  s.elapsed++;
+  if (s.elapsed>=time.shiftSeconds) return close(s);
+  if (s.elapsed>=s.nextArrival) {
+    arrive(s);
+    s.nextArrival += Math.round(roll(s,time.arrivals)*(1+(4-s.rating)*visitors.popularity));
+  }
+}
+export function nextDay(s) {
+  check(s.phase!=='open' && !s.customers.length, 'Закройте магазин и обслужите всех покупателей');
+  s.history.push(s.stats);
+  s.day++;
+  s.phase='prep';
+  s.elapsed=0;
+  s.nextArrival=time.firstArrival;
+  s.stats=ledger(s.day);
+  grow(s);
+  expire(s);
+  deliver(s);
+  updateMarket(s);
+  const ready = s.beds.filter(ripe).length;
+  log(s,ready ? 'Урожай созрел · грядок для сбора ' + ready : 'Начался новый день');
+}
