@@ -1,8 +1,12 @@
+import { trees } from '../data/trees.js';
+const orchardArt=Object.fromEntries(Object.values(trees).flatMap(t=>[[t.id,'fruit-'+t.id],[t.stock,t.stock]]));
+Object.assign(orchardArt,{orchard:'orchard',saplings:'sapling-apple',uproot:'axe'});
+
 export const screens = {
-  garden:'Огород', shop:'Магазин', crate:'Склад', register:'Касса',
+  garden:'Огород', orchard:'Фруктовый сад', shop:'Магазин', crate:'Склад', register:'Касса',
   truck:'Закупки', upgrade:'Улучшения', stats:'Статистика', settings:'Настройки',
 };
-export const toolNames = {hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Компост',basket:'Сбор',spade:'Лопата',
+export const toolNames = {dig:'Яма',saplings:'Саженцы',uproot:'Убрать',hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Компост',basket:'Сбор',spade:'Лопата',
   hand:'Руками',mop:'Швабра',broom:'Веник',shelf:'Витрины',stats:'Цены',cursor:'Выбор'};
 export const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sheet = [
@@ -37,7 +41,9 @@ const paths = {
   scan:'<path d="M3 5v14M6 5v14m4-14v14m5-14v14m3-14v14m4-14v14"/>',
 };
 export function icon(name, cls='') {
-  const i=sheet.indexOf(name);
+  if(Object.hasOwn(orchardArt,name))
+    return `<i aria-hidden="true" class="pixel ${cls}" style="background:url(assets/orchard/${orchardArt[name]}.svg) center/contain no-repeat"></i>`;
+  const i=sheet.indexOf(name==='dig'||name==='pit'?'spade':name);
   if (i<0) return `<svg aria-hidden="true" class="symbol ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${paths[name]||paths.info}</svg>`;
   return `<i aria-hidden="true" class="pixel ${i>=16?'items':''} ${cls}" style="--x:${i%4*100/3}%;--y:${Math.floor(i%16/4)*100/3}%"></i>`;
 }

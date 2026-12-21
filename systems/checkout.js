@@ -1,3 +1,4 @@
+import { products } from '../data/products.js';
 import { visitors } from '../data/balance.js';
 import { check, sum } from './utils.js';
 import { queueHead, total, depart } from './customers.js';
@@ -38,6 +39,7 @@ export function pay(s,{id}) {
   let cost = 0;
   for (const line of c.basket) {
     cost += settleUnit(s,line,true);
+    if(products[line.product].source==='orchard') s.stats.fruitRevenue+=line.price*100;
     const sold = s.stats.sold;
     sold[line.product] = (sold[line.product] ?? 0) + 1;
   }

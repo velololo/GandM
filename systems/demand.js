@@ -1,4 +1,4 @@
-import { visitors as cfg } from '../data/balance.js';
+import { visitors as cfg, orchard } from '../data/balance.js';
 import { available } from './storage.js';
 import { clamp } from './utils.js';
 
@@ -6,7 +6,8 @@ export const offerings=s=>s.fixtures.filter(f=>f.cell!==null).flatMap(f=>f.secti
 export const assortment=s=>[...new Set(offerings(s).map(p=>p.product))];
 export function traffic(s) {
   const diversity=Math.max(0,assortment(s).length-1);
-  return clamp(1+s.levels.room*cfg.expansion+s.levels.beds*cfg.extraBeds+
+  const fruitTraffic=Math.min(orchard.maxTrafficBonus,s.orchard.filter(p=>p.tree).length*orchard.trafficPerTree);
+  return clamp(1+fruitTraffic+s.levels.room*cfg.expansion+s.levels.beds*cfg.extraBeds+
     diversity*cfg.variety+(s.rating-4)*cfg.popularity,.75,cfg.maxTraffic);
 }
 export function budgets(s) {

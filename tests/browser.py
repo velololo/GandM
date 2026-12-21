@@ -222,7 +222,7 @@ def exercise(browser, url, touch, screenshots):
         old=json.loads((Path(__file__).parent/'fixtures'/'v2-queue.json').read_text())
         old['settings']['speed']=0.5
         load(old)
-        assert state()['version']==3
+        assert state()['version']==4
         tap('go:register')
         shot('drawer')
         tap('return:8:0')

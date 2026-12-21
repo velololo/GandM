@@ -1,3 +1,5 @@
+import { emptySite, siteLimit } from './orchard.js';
+import { registerGoods } from './market.js';
 import { upgrades } from '../data/upgrades.js';
 import { equipment, fixtures } from '../data/equipment.js';
 import { spend } from './economy.js';
@@ -12,13 +14,22 @@ export function condition(s, spec) {
   if (s.turnover < spec.turnover) return 'Оборот от ' + spec.turnover + ' ₽';
   return '';
 }
+export function upgradeLimit(s,id) {
+  const left=upgrades[id].max-s.levels[id];
+  return id==='orchardSlot'?Math.min(left,siteLimit(s)-s.orchard.length):left;
+}
 export function upgrade(s,{id}) {
   const spec = upgrades[id];
-  check(spec && s.levels[id] < spec.max, 'Максимальный уровень');
+  check(spec && upgradeLimit(s,id)>0, 'Максимальный уровень');
   check(!condition(s,spec),condition(s,spec));
   if (id === 'room') check(s.phase !== 'open' && !s.customers.length, 'Сначала закройте магазин');
-  spend(s,priceOf(s,id),true);
+  spend(s,priceOf(s,id),spec.investment??true);
   s.levels[id]++;
+  if(spec.investment==='orchard') {
+    const n=id==='orchardSlot'?1:spec.amount??0;
+    s.orchard.push(...Array.from({length:n},emptySite));
+    registerGoods(s);
+  }
   if (id === 'beds') s.beds.push(...Array.from({length:spec.amount},()=>emptyBed()));
   if (id === 'room') s.rows += spec.amount;
   return spec.name + ' · улучшение куплено';

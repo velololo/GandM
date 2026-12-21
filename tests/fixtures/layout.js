@@ -1,5 +1,9 @@
 // Appended to the served app module by tests/layout.py only. Do not write
 // oversized test gardens or baskets to localStorage or change game limits.
+import { upgrade as testUpgrade } from '../systems/progression.js';
+import { nextDay as testNext } from '../systems/time.js';
+import { trees as testTrees } from '../data/trees.js';
+import { validate as testValidate } from '../systems/save.js';
 import { arrive } from '../systems/customers.js';
 import { fixture, queueCells, sections } from '../systems/shop.js';
 import { put } from '../systems/inventory.js';
@@ -19,14 +23,20 @@ function mountTestState(state,page) {
   go(page);
 }
 
-function tillFixture(n,animations) {
+function tillFixture(n,animations,keys=Object.keys(crops)) {
   const state=createGame(22);
   state.phase='closing';
   state.settings.animations=animations;
   state.fixtures.push(fixture(state,'shelf',0),fixture(state,'shelf',4));
   state.gear.shelf=state.fixtures.length;
   const slots=sections(state);
-  const keys=Object.keys(crops);
+  if(keys.includes('apple')) {
+    state.turnover=500;
+    testNext(state);
+    testNext(state);
+    testUpgrade(state,{id:'orchard'});
+    state.phase='closing';
+  }
   const baskets=[Array.from({length:n},(_,i)=>keys[i%keys.length]),[keys[0]]];
   keys.forEach((product,i)=>{
     const qty=baskets.flat().filter(id=>id===product).length;
@@ -55,6 +65,27 @@ const rectangles=nodes=>nodes.map(el=>{
 let original;
 window.layoutTest={
   till:tillFixture,
+  orchard(full=false) {
+    const s=createGame(22);
+    s.cash=200000;
+    s.turnover=12000;
+    while(s.day<18) testNext(s);
+    if(full) {
+      for(const id of ['orchard','tree-pear','tree-plum','tree-cherry','tree-peach',
+        ...Array(4).fill('orchardLand'),...Array(14).fill('orchardSlot')]) testUpgrade(s,{id});
+      const types=Object.values(testTrees);
+      s.orchard.forEach((p,i)=>{
+        if(i>22) return;
+        const t=types[i%types.length];
+        const progress=i<5?t.days:[1,0,t.days-3,t.days-2,t.days-1,t.days][(i-5)%6];
+        Object.assign(p,{tilled:true,tree:t.id,progress,age:progress});
+      });
+      s.orchard[23].tilled=true;
+    }
+    testValidate(s);
+    mountTestState(s,'garden');
+  },
+  validate:()=>testValidate(game.state),
   garden(n) {
     const s=createGame(44);
     s.beds=Array.from({length:n},()=>emptyBed());

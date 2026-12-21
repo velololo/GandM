@@ -242,3 +242,60 @@ button.bed:active:not(:disabled) {transform:none}
 .carrying [data-action="tool:hand"] {outline:3px solid #65af33;background:#fff2ad}
 .carrying [data-action="tool:hand"] span {display:none}
 .carrying [data-action="tool:hand"]:after {content:"Сюда"}
+/* Production territories share the camera controls and the tool dock. */
+.territories {
+  display:flex;pointer-events:auto;background:var(--paper);border:2px solid var(--rim);border-radius:13px;
+  padding:2px;box-shadow:inset 0 2px var(--light),var(--shadow);gap:2px
+}
+.territory {font-size:clamp(13px,1rem,18px);padding:3px 10px;min-height:38px;gap:4px;border-radius:9px}
+.territory[aria-pressed=true] {
+  background:linear-gradient(#98c348,#568921);box-shadow:inset 0 0 0 1px #416718,inset 0 2px #cfea93;
+  text-shadow:0 1px #365315;color:#fff
+}
+.territory .pixel {width:27px;height:27px}
+@container(max-width:570px) {
+  .territory {font-size:11px;gap:2px;padding:1px 5px}
+  .territory .pixel {width:22px;height:22px}
+}
+@container(max-width:460px) {
+  .territories {padding:1px;gap:0;border-radius:10px}
+  .territory {flex-direction:column;gap:0;min-width:43px;line-height:1.04;font-size:10px;padding:1px 3px}
+  .territory .symbol {width:18px;height:20px}
+  .territory .pixel {width:21px;height:21px}
+}
+@container(max-width:389px) {
+  .scene-hud:has(.territories) .view-controls {gap:3px}
+  .scene-hud:has(.territories) .pan {flex-direction:column;gap:0;font-size:10px;padding-inline:4px}
+  .scene-hud:has(.territories) .zoom .control {width:34px}
+  .scene-hud:has(.territories) .zoom button:nth-child(2) {width:33px;font-size:11px}
+  .scene-hud:has(.territories) .view-controls>.control {width:36px}
+}
+.orchard .scenery .horizon {
+  background: url(../assets/orchard/hills.svg) center bottom / auto 100% repeat-x;
+  height:calc(var(--top) + 1px)
+}
+.orchard .surface {top:var(--top)}
+.orchard .scenery {--focus:46%}
+.orchard .world {background-color:#b4d83d}
+.site {
+  position:relative;min-width:0;min-height:0;isolation:isolate;touch-action:none;
+  width:100%;height:100%;container-type:inline-size
+}
+.site:active:not(:disabled) {transform:none}
+.tree-layer {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tree-layer+.tree-layer {filter:drop-shadow(1px 3px 1px #46341e5c)}
+.plot-number,.tree-state {
+  position:absolute;display:flex;align-items:center;justify-content:center;bottom:2%;border:1.5px solid #6f401c;
+  box-shadow:0 2px #67321880;font-size:clamp(10px,9cqw,16px);line-height:1;font-weight:1000;
+  background:#ffedbb;color:#613610;border-radius:6px;min-height:1.7em;padding:1px 3px;gap:2px
+}
+.plot-number {left:4%;min-width:1.7em;transform:rotate(-4deg)}
+.tree-state {right:3%}
+.tree-state .pixel,.tree-state .symbol {width:1.44em;height:1.44em}
+.site.watered .tree-state {background:#d6f3ff}
+.site.ripe .tree-state {background:#467d22;color:#fffce3}
+.site.last-day .tree-state {background:#9e3c18}
+.orchard .tool[data-action="tool:saplings"] span {font-size:.92em}
+@media (max-width:380px) {
+  nav [data-action="go:garden"] span {font-size:10px}
+}

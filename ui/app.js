@@ -6,6 +6,9 @@ import { section } from '../systems/shop.js';
 import { offerings } from '../systems/demand.js';
 import { checkout, updateCheckout, resizeBelts } from './till.js';
 import { gestures } from './gestures.js';
+import { trees } from '../data/trees.js';
+import { fruitReady, needsWater, fruitCount } from '../systems/orchard.js';
+import { siteView, siteInfo, saplings } from './orchard.js';
 import { crops } from '../data/crops.js';
 import { queueHead, total } from '../systems/customers.js';
 import { changeGiven, due } from '../systems/checkout.js';
@@ -22,7 +25,7 @@ const $=selector=>document.querySelector(selector);
 const dialog=$('#modal'), screen=$('#screen');
 const game=new Game();
 const embedded=window.parent!==window && new URLSearchParams(location.search).has('embedded');
-const initialUI=()=>({page:'garden',farmArea:'garden',areas:createAreas(),seed:null,moving:null,
+const initialUI=()=>({page:'garden',farmArea:'garden',areas:createAreas(),seed:null,species:null,moving:null,
   category:'seed',fold:false,embedded});
 let ui=initialUI(), save, broken=false, stopped=false, importState, sound, toastTimer;
 let fraction=0, lastTick=performance.now(), timer;
@@ -157,7 +160,8 @@ function go(name) {
   render(true);
 }
 function tip(name,force=false) {
-  if(name==='pan' && ui.page==='garden') name='gardenPan';
+  if(name==='pan' && ui.page==='garden') name=ui.farmArea+'Pan';
+  if(name==='water' && ui.farmArea==='orchard') name='orchardWater';
   if(!hints[name]) return;
   const key='raptor.tip.'+name;
   try {
@@ -183,6 +187,7 @@ function replace(state) {
   if (state.paused) resumePrompt();
 }
 function selectTool(name) {
+  if(name==='saplings') return show(saplings(game.state));
   if(name==='seeds') return show(seeds(game.state));
   if(name==='shelf') return show(shelves(game.state));
   if(name==='stats') return show(prices(game.state));
@@ -190,20 +195,27 @@ function selectTool(name) {
   render();
   tip(name);
 }
-function updateBed(index) {
-  const el=$('[data-action="bed:'+index+'"]');
+const plots={
+  garden:{key:'bed',rows:'beds',command:'farm',view:bedView,count:harvestSize},
+  orchard:{key:'site',rows:'orchard',command:'tend',view:siteView,count:fruitCount},
+};
+function updatePlot(index) {
+  const spec=plots[ui.farmArea];
+  const el=$('[data-action="'+spec.key+':'+index+'"]');
   if(!el) return;
   const tpl=document.createElement('template');
-  tpl.innerHTML=bedView(game.state.beds[index],index);
+  tpl.innerHTML=spec.view(game.state[spec.rows][index],index);
   const updated=tpl.content.firstChild;
   el.className=updated.className;
   el.title=updated.title;
   el.setAttribute('aria-label',updated.title);
   el.replaceChildren(...updated.childNodes);
 }
-function garden(index,stroke={}) {
-  const s=game.state,b=s.beds[index],{tool,pan}=currentArea(ui);
+function workPlot(index,stroke={}) {
+  const spec=plots[ui.farmArea];
+  const s=game.state,b=s[spec.rows][index],{tool,pan}=currentArea(ui);
   if(pan) {
+    if(ui.farmArea==='orchard') return show(siteInfo(b,index));
     const crop=crops[b.crop];
     const info=crop?`<p>${icon(crop.id)} ${crop.name} · ${stage(b)}</p>
       <p>Рост ${b.growth} из ${crop.days} дн. · урожай ${harvestSize(b)} шт.</p>
@@ -211,26 +223,30 @@ function garden(index,stroke={}) {
       `<p>${stage(b)}</p>`;
     return show(modal('Грядка '+(index+1),info));
   }
-  if(tool==='hoe' && b.tilled) return;
+  if((tool==='hoe'||tool==='dig') && b.tilled) return;
+  if(tool==='uproot' && b.tree) {
+    return confirmBox('Удалить дерево?',`<p>${trees[b.tree].name} · место ${index+1}. Дерево и плоды будут потеряны. Для новой посадки понадобится другой саженец.</p>`,'uproot:'+index,'Удалить','danger');
+  }
   if(tool==='spade' && b.crop) {
     confirmBox('Убрать растение?',`<p>${crops[b.crop].name} · грядка ${index+1}. Урожай и вложенные ресурсы будут потеряны.</p>`,'remove:'+index,'Убрать','danger');
     return;
   }
   try {
-    const msg=game.dispatch('farm',{index,tool,seed:ui.seed});
-    const rows=game.state.beds;
+    const msg=game.dispatch(spec.command,{index,tool,seed:ui.seed,species:ui.species});
+    const rows=game.state[spec.rows];
     for(let i=0;i<rows.length;i++) {
-      if(i===index || rows[i].water!==s.beds[i].water) updateBed(i);
+      if(i===index || rows[i].water!==s[spec.rows][i].water) updatePlot(i);
     }
-    const el=$('[data-action="bed:'+index+'"]');
+    const el=$('[data-action="'+spec.key+':'+index+'"]');
     if(el && game.state.settings.animations) {
       const puff=document.createElement('span');
       puff.className='puff '+tool;
-      puff.innerHTML=tool==='basket'?icon(b.crop):tool==='water'?icon('drop').repeat(3):icon(tool==='seeds'?ui.seed:tool);
+      const sprite=tool==='basket'?(b.crop||b.tree):tool==='saplings'?trees[ui.species].stock:tool==='seeds'?ui.seed:tool;
+      puff.innerHTML=tool==='water'?icon('drop').repeat(3):icon(sprite);
       el.append(puff);
       puff.onanimationend=()=>puff.remove();
     }
-    if(msg) stroke.harvest=(stroke.harvest||0)+harvestSize(b);
+    if(msg) stroke.harvest=(stroke.harvest||0)+spec.count(b);
     patch($('.dock'),tools(game.state,ui));
     beep(tool==='basket'?900:390+index*25);
     persist();
@@ -275,6 +291,19 @@ async function action(key) {
   switch (name) {
     case 'back': return back();
     case 'go': return go(a);
+    case 'area': {
+      const area=ui.areas[a];
+      if(!area?.spec.label || ui.farmArea===a) return;
+      if(area.spec.requires && !s.levels[area.spec.requires]) {
+        ui.category='farm';
+        go('truck');
+        return action('buy:up-'+area.spec.requires);
+      }
+      rememberCamera(ui);
+      ui.farmArea=a;
+      render(true);
+      return tip(area.pan?'pan':area.tool);
+    }
     case 'help': return show(help());
     case 'news':
       apply('read');
@@ -316,7 +345,9 @@ async function action(key) {
       return toast('Магазин открыт');
     case 'close': return commit('close');
     case 'end':
-      return confirmBox('Завершить день '+s.day+'?',(s.beds.some(thirsty)?
+      return confirmBox('Завершить день '+s.day+'?',(s.orchard.some(needsWater)?'<p class="warn">Неполитые деревья пропустят день роста.</p>':'')+
+        (s.orchard.some(p=>fruitReady(p) && p.ripeDays+1>=trees[p.tree].hang)?'<p class="warn">Сегодня последний день сбора. Созревшие плоды осыплются.</p>':'')+
+        (s.beds.some(thirsty)?
         '<p class="warn">Неполитые растения сегодня не вырастут.</p>':'')+summary(s.stats)+
         '<details><summary>Спрос и отказы</summary>'+breakdown(s.stats)+'</details>'+
         '<p>Наступит утро. Придут заказы и обновятся цены.</p>','next','Начать день '+(s.day+1));
@@ -324,6 +355,8 @@ async function action(key) {
       apply('nextDay',{},780);
       fraction=0;
       ui.sale=null;
+      ui.areas.orchard.pan=false;
+      ui.areas.orchard.tool=game.state.orchard.some(fruitReady)?'basket':game.state.orchard.some(needsWater)?'water':'dig';
       ui.areas.garden.pan=false;
       ui.areas.garden.tool=game.state.beds.some(b=>b.crop && b.growth>=crops[b.crop].days)?'basket':'hoe';
       go('garden');
@@ -335,8 +368,16 @@ async function action(key) {
       back();
       render();
       return tip('seeds');
-    case 'bed': {const gesture={};garden(id,gesture);return finish(gesture);}
-    case 'remove': commit('farm',{tool:'spade',index:id});updateBed(id);return;
+    case 'sapling':
+      ui.species=a;
+      Object.assign(currentArea(ui),{tool:'saplings',pan:false});
+      back();
+      render();
+      return tip('saplings');
+    case 'site':
+    case 'bed': {const gesture={};workPlot(id,gesture);return finish(gesture);}
+    case 'uproot': commit('tend',{tool:'uproot',index:id,confirm:true});updatePlot(id);return;
+    case 'remove': commit('farm',{tool:'spade',index:id});updatePlot(id);return;
     case 'bag': return show(bag(s));
     case 'collect': return commit('scrub',{tool:'hand',id});
     case 'place': {
@@ -489,7 +530,7 @@ document.addEventListener('change',async e=>{
     }
   } catch(error) {report(error);}
 });
-const cancelGestures=gestures(screen,{data:()=>({ui,state:game.state}),run,work:garden,clean,finish,report});
+const cancelGestures=gestures(screen,{data:()=>({ui,state:game.state}),run,work:workPlot,clean,finish,report});
 new ResizeObserver(()=>{
   layout(ui);
   if(ui.page==='register') resizeBelts(screen,game.state);

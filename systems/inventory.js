@@ -17,6 +17,7 @@ export function useSupply(s, item) {
   return batch.unit * 100;
 }
 export function put(s, key, product, day, quantity, cost, age=s.day-day) {
+  check(Object.hasOwn(s.market.goods,product),'Товар ещё не открыт');
   check(Number.isFinite(age) && age>=0 && age<products[product].life,'Истёк срок годности');
   const lots = location(s,key);
   check(positive(quantity) && free(s,key) >= quantity, 'Не хватает места. Освободите хранилище');

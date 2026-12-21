@@ -35,3 +35,11 @@ export const visitors = {
 };
 
 export const cleaning={radius:.39, speed:1.28, wideRadius:.55, wideSpeed:2.1};
+// The first plot includes four places. Expanding the boundary prepares
+// two more places and leaves three others available for individual purchase.
+export const orchard = {
+  land:{cost:680,day:3,turnover:300,amount:4,capacity:6},
+  expansion:{cost:850,day:5,factor:1.75,max:4,amount:2,capacity:5},
+  place:{cost:170,factor:1.22},
+  wateringSpan:3, trafficPerTree:.025, maxTrafficBonus:.36,
+};

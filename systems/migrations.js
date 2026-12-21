@@ -1,3 +1,6 @@
+import { upgrades } from '../data/upgrades.js';
+import { trees } from '../data/trees.js';
+import { initialQuote } from './market.js';
 import { fixtures } from '../data/equipment.js';
 import { check, nextID, positive } from './utils.js';
 import { fixture, point, entrance, queueCells } from './shop.js';
@@ -68,5 +71,18 @@ export function migrateV2(s) {
     e.demand={};
   }
   s.version=3;
+  return s;
+}
+// No market update or RNG draws during migration. Existing quotes, reservations
+// and per-unit identifiers stay attached to the original purchase.
+export function migrateV3(s) {
+  s.orchard=[];
+  for(const [id,spec] of Object.entries(upgrades)) if(spec.investment==='orchard') s.levels[id]=0;
+  for(const t of Object.values(trees)) s.market.supplies[t.stock]=initialQuote(t.cost);
+  for(const e of [...s.history,s.stats]) {
+    e.orchardInvestments=0;
+    e.fruitRevenue=0;
+  }
+  s.version=4;
   return s;
 }

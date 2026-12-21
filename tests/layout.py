@@ -1,4 +1,5 @@
 """Geometry regression suite. Run python -B tests/layout.py with Playwright and Chromium."""
+import io
 import os
 import shutil
 import threading
@@ -6,6 +7,7 @@ from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 from browser import LocalFiles
 
@@ -42,6 +44,63 @@ def center(rect):
     return [round(x+w/2), round(y+h/2)]
 
 
+def visible_units(page, pixels=False):
+    """Distinguish a clickable empty item from a painted, unclipped sprite."""
+    assert page.evaluate("""() => {
+      const belt=document.querySelector('.conveyor').getBoundingClientRect();
+      const items=[...document.querySelectorAll('.item')];
+      const buyer=layoutTest.head();
+      const next=buyer.basket[buyer.scanned];
+      return items.length && Number(items[0].dataset.unit)===next.unit && items.every((el,i)=>{
+        const r=el.querySelector('.pixel').getBoundingClientRect();
+        return r.width>=28 && r.height>=28 && r.left>=belt.left && r.right<=belt.right &&
+          r.top>=belt.top && r.bottom<=belt.bottom && (i || belt.right-r.right<30) &&
+          el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      });
+    }"""), 'Hidden, clipped, undersized, misplaced or covered item'
+    if not pixels:
+        return
+    belt = page.locator('.conveyor')
+    sprites = belt.locator('.item .pixel')
+    positions = sprites.evaluate_all("""xs=>xs.map(e=>{
+      const r=e.getBoundingClientRect(), b=e.closest('.conveyor').getBoundingClientRect();
+      return [r.left-b.left,r.top-b.top,r.right-b.left,r.bottom-b.top].map(Math.round)
+    })""")
+    painted = Image.open(io.BytesIO(belt.screenshot())).convert('RGB')
+    sprites.evaluate_all("xs=>xs.forEach(e=>e.style.visibility='hidden')")
+    try:
+        blank = Image.open(io.BytesIO(belt.screenshot())).convert('RGB')
+    finally:
+        sprites.evaluate_all("xs=>xs.forEach(e=>e.style.removeProperty('visibility'))")
+    diff = ImageChops.difference(painted, blank).convert('L')
+    for rect in positions:
+        assert sum(diff.crop(rect).histogram()[26:]) > 75, ('No sprite pixels', rect)
+
+
+def conveyor_regression(page, size):
+    page.evaluate("layoutTest.till(3,true,['potato'])")
+    initial = remember(page, COUNTER)
+    table, belt, packed = page.evaluate("layoutTest.measure('.worktop,.conveyor,.packed')")
+    scene = page.evaluate("layoutTest.measure('.checkout-scene')[0]")
+    assert (table[0], table[2]) == (scene[0], scene[2])
+    if page.viewport_size['width'] <= 412:
+        assert table[0] == belt[0] == 0
+        assert abs(table[2] - packed[0] - packed[2]) < .02
+        assert table[2] == page.viewport_size['width']
+    page.touchscreen.tap(center(belt)[0], round(belt[1]+3))
+    page.wait_for_timeout(300)
+    assert page.locator('.scan-count').inner_text() == '1/3 шт.'
+    assert page.locator('.item .pixel').count() == 2 and page.locator('.parcel .pixel').count() == 1
+    visible_units(page, True)
+    stable(page, initial, 'potatoes at 1/3')
+    shot(page, 'potatoes-'+size)
+    page.evaluate("layoutTest.till(3,false,['apple','potato'])")
+    visible_units(page, True)
+    tap(page, '.item')
+    assert page.locator('.parcel .pixel').first.evaluate("e=>getComputedStyle(e).backgroundImage.includes('fruit-apple')")
+    visible_units(page)
+
+
 def checkout(page, session, n, size):
     animated = n in (1, 30)
     page.evaluate('a=>layoutTest.till(...a)', [n, animated])
@@ -64,6 +123,7 @@ def checkout(page, session, n, size):
         stable(page, initial, 'notification expired')
     total = page.evaluate('layoutTest.head().tender-5')
     cash = page.evaluate('layoutTest.state().cash')
+    visible_units(page, size=='360x800')
     # Press the bare belt above the sprites, then choose a unit out of order.
     nearest = page.evaluate('layoutTest.head().basket[0].unit')
     if n > 1:
@@ -77,6 +137,7 @@ def checkout(page, session, n, size):
     if n > 1:
         if animated:
             page.wait_for_timeout(240)
+        visible_units(page, size=='360x800')
         assert page.locator(f'.item[data-unit="{second}"]').bounding_box()['x'] > old_x
         other = page.locator('.item').nth(1)
         chosen = int(other.get_attribute('data-unit'))
@@ -244,7 +305,7 @@ def catalogue(page):
         page.locator('.groups button').nth(index).tap()
         tap(page, f'.subgroups [data-action="category:{key}"]')
         assert page.evaluate("layoutTest.state().cart.items") == {'radish': 1}
-        assert page.locator('.subgroups button').count() == 2
+        assert page.locator('.subgroups button').count() == (3 if index == 0 else 2)
         groups = page.evaluate("layoutTest.measure('.groups button')")
         assert len(groups) == 4 and len({r[1] for r in groups}) == 1
         page.evaluate('layoutTest.checkWidth()')
@@ -270,10 +331,11 @@ def exercise(browser, url):
             page.evaluate("layoutTest.garden(6); layoutTest.action('go:register')")
             empty = page.evaluate('s=>layoutTest.measure(s)', COUNTER)
             assert page.locator('.amount').inner_text() == 'Нет очереди'
+            conveyor_regression(page, size)
             for n in (1, 6, 12, 30):
                 checkout(page, session, n, size)
                 assert page.evaluate('s=>layoutTest.measure(s)', COUNTER) == empty
-            print('PASS 1/6/12/30 cash and card', size, flush=True)
+            print('PASS painted items, 1/3/6/12/30 cash and card', size, flush=True)
             garden(page, session, size)
             catalogue(page)
             print('PASS 6/48 beds, camera, groups', size, flush=True)

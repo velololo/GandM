@@ -89,6 +89,8 @@ function belt(container,items,incoming,customer) {
       if(moving) el.classList.add('arriving');
       container.append(el);
     }
+    // Fast scans may move an entering unit to the front before its animation ends.
+    if(incoming && i===0) el.classList.remove('arriving');
     old.delete(line.unit);
     el.style.setProperty('--place',i);
   });

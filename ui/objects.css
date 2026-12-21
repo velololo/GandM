@@ -126,13 +126,11 @@
 }
 .checkout-scene [hidden] {display:none}
 .station {
-  --outer:clamp(7px,2cqw,20px);
   --inset:clamp(6px,1.6cqw,16px);
   --space:clamp(7px,1.7cqh,16px);
   --cap:clamp(148px,28cqh,216px);
   --line-height:clamp(80px,21cqh,164px);
-  --bleed:max(var(--outer),calc((100cqw - 960px)/2));
-  display:grid;height:100%;margin-inline:var(--bleed);grid-template-columns:100%;
+  display:grid;height:100%;grid-template-columns:100%;
   grid-template-rows:auto minmax(0,1fr);padding-block:clamp(7px,3cqh,24px) 6px;
   color:#482914;font-size:clamp(12px,2.1cqh,17px);font-variant-numeric:tabular-nums
 }
@@ -141,7 +139,7 @@
   grid-template-rows:var(--cap) var(--line-height) 1.15em;gap:var(--space);padding:var(--inset);
   background:repeating-linear-gradient(3deg,#ffd48b15 0 2px,transparent 3px 11px),
     repeating-linear-gradient(#edac59,#d38a46 66px,#a25b2c 67px,#804421 69px,#ffe998 70px);
-  border:3px solid #6c381e;border-radius:20px;box-shadow:inset 0 3px #ffefa6,0 5px #9d5a28,0 8px #572f22,0 11px 20px #32180b88
+  border-block:3px solid #6c381e;border-radius:10px;box-shadow:inset 0 3px #ffefa6,0 5px #9d5a28,0 8px #572f22,0 11px 20px #32180b88
 }
 .till-top {display:grid;grid-template-columns:38% 33% 25%;grid-template-rows:minmax(0,1fr);gap:2%;align-items:center;min-height:0}
 .monitor,.terminal,.drawer,.scanner-line {
@@ -194,34 +192,39 @@
 .bank-card {position:absolute;left:15%;bottom:-10%;width:70%;height:13%;background:linear-gradient(#699fd1 15%,#20263d 15% 34%,#b5e5ef 34%,#60aacb);border-radius:4px;border:2px solid #223653}
 .terminal:disabled .bank-card {visibility:hidden}
 .scanner-line,.strip-labels {display:grid;grid-template-columns:minmax(0,1fr) 19% minmax(0,1fr);gap:clamp(4px,1cqw,9px);text-align:center}
+.scanner-line {
+  margin-inline:calc(-1 * var(--inset));padding-inline:0;border-inline:none;border-radius:0;
+  box-shadow:inset 0 3px #baa4a0,0 3px #302734,0 6px 6px #411b0c77
+}
 .conveyor,.packed {position:relative;min-width:0;overflow:hidden;container-type:inline-size;border-radius:8px}
 .conveyor {
-  margin-left:calc(-1 * (var(--bleed) + var(--inset) + 17px));border-radius:0 8px 8px 0;
+  isolation:isolate;border-radius:0 8px 8px 0;
   background:repeating-linear-gradient(90deg,#36323b,#55545a 16px,#28252d 18px);box-shadow:inset 0 5px 8px #170e15
 }
 .belt-tap {position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .belt-tap:active:not(:disabled),.item:active:not(:disabled) {transform:none}
 .item,.parcel {
   --spacing:min(calc(100% / var(--places)),112px);
-  position:absolute;top:0;bottom:0;width:var(--spacing);display:grid;place-items:center;
+  /* An implicit centered button track can collapse a percentage-sized sprite to 0 × 0. */
+  position:absolute;top:0;bottom:0;width:var(--spacing);display:grid;grid-template:100% / 100%;place-items:center;
   height:min(96px,calc(var(--line-height) - 32px),calc(100cqw / var(--places)));margin-block:auto;
   transition:right .19s ease-out,left .19s ease-out
 }
-.item {right:calc(var(--place) * var(--spacing))}
+.item {z-index:1;right:calc(var(--place) * var(--spacing))}
 .parcel {left:calc(var(--place) * var(--spacing));pointer-events:none}
 .item .pixel,.parcel .pixel {width:92%;max-width:min(86px,calc(var(--line-height) - 26px));height:auto;aspect-ratio:1;filter:drop-shadow(1px 5px 2px #25161999)}
 .arriving {animation:feed .2s ease-out}
 .item.arriving {--start:-105cqw}
 .parcel.arriving {--start:-100%}
 @keyframes feed {from {translate:var(--start) 0}to {translate:0 0}}
-.packed {background:linear-gradient(30deg,#d7974d,#ffde97);border:4px solid #cd8a42;box-shadow:inset 0 4px 7px #59300c88,0 -2px #ffe2a1}
+.packed {background:linear-gradient(30deg,#d7974d,#ffde97);border:4px solid #cd8a42;border-right:0;border-radius:8px 0 0 8px;box-shadow:inset 0 4px 7px #59300c88,0 -2px #ffe2a1}
 #scanner {display:grid;place-items:center;position:relative;background:linear-gradient(135deg,#153434,#35717b 45%,#255068 46%,#0d202f);border:4px solid #bebcb2;border-radius:12px;box-shadow:inset 0 0 0 3px #211d27}
 #scanner .symbol {width:66%;height:auto;max-height:100%;color:#b5eee9;opacity:.5}
 #scanner i {position:absolute;inset:49% 4%;min-height:2px;background:#ffdfcd;box-shadow:0 0 4px 2px #ff392f,0 0 11px 5px #dc111a;z-index:1}
 #scanner.flash i {animation:laser .36s}
 @keyframes laser {50% {translate:0 -16px;background:#e6ffec;box-shadow:0 0 16px 6px #90ff73}}
 .strip-labels {font-weight:1000;text-shadow:0 1px #ffea98;line-height:1.1}
-.till-bottom {position:relative;min-height:0;overflow:clip;margin-inline:1%;padding-bottom:4px}
+.till-bottom {position:relative;min-height:0;overflow:clip;margin-inline:clamp(3px,1.3cqw,20px);padding-bottom:4px}
 /* This fixed lip is independent of the last scroll position inside the drawer. */
 .till-bottom:before {
   content:"";position:absolute;inset:0 0 auto;height:24px;
@@ -271,7 +274,7 @@
   .monitor {font-size:12px;gap:2px;line-height:1.08;padding:6px}
   .amount {font-size:15px}
   .receipt {font-size:11px;gap:2px}
-  .scanner-line {padding:4px}
+  .scanner-line {padding-block:4px}
   .strip-labels {font-size:12px}
   .terminal,.terminal:active:not(:disabled) {max-width:104px;padding:6px}
   .keypad {gap:3px}
@@ -300,10 +303,22 @@
 @container (min-width:600px) and (max-height:459px) {
   .station {
     --cap:clamp(115px,43cqh,160px);--line-height:clamp(70px,33cqh,126px);
-    --outer:6px;grid-template-columns:minmax(0,1.2fr) minmax(270px,1fr);
-    gap:10px;grid-template-rows:minmax(0,1fr);align-items:start
+    grid-template-columns:minmax(0,1.2fr) minmax(270px,1fr);
+    grid-template-rows:minmax(0,1fr);align-items:start
   }
-  .till-bottom {margin:0;max-height:100%;border-top:12px solid #884923;border-radius:12px}
+  .worktop {
+    --wing:max(270px,100% / 2.2);
+    grid-area:1/1/2/-1;padding-right:calc(var(--wing) + var(--inset))
+  }
+  .worktop:after {
+    content:"";position:absolute;inset:48px 9px 10px auto;width:calc(var(--wing) - 18px);
+    border-radius:12px;box-shadow:inset 0 2px 6px #542510,inset 0 -2px #fff3a7;
+    background:#da9d51 url(../assets/orchard/orchard.svg) center / auto 62% no-repeat;
+    background-blend-mode:luminosity;opacity:.38;pointer-events:none
+  }
+  .scanner-line {border-radius:0 12px 12px 0;padding-right:5px}
+  .packed {border-right:4px solid #cd8a42;border-radius:8px}
+  .till-bottom {grid-area:1/2;z-index:2;margin:8px 8px 0;max-height:calc(100% - 8px);border-top:5px solid #884923;border-radius:12px}
   .drawer {padding-top:7px}
   .cash-slots {grid-template-columns:repeat(5,minmax(0,1fr))}
   .compartment:last-child {grid-column:span 2}

@@ -13,6 +13,12 @@ function gardenGrid(w,h,count) {
     clamp(h*.48,44*bedRatio,222));
   return {rows,columns,cellWidth,cellHeight:cellWidth/bedRatio,gap};
 }
+function orchardGrid(w,h,count) {
+  const gap=clamp(w*.012,3,14);
+  const columns=w>=300?3:2;
+  const cellWidth=Math.min((w*.964-gap*(columns-1))/columns,clamp(h*.39,112,248));
+  return {rows:Math.ceil(count/columns),columns,cellWidth,cellHeight:cellWidth*185/180,gap};
+}
 function shopGrid(w,h,rows) {
   const columns=shopColumns;
   const cellWidth=Math.min(w*.86/columns,Math.max(92,h*.27));
@@ -23,7 +29,8 @@ function shopGrid(w,h,rows) {
 // Each farming territory can supply its own renderer key, tools and map metrics.
 // Cameras and active tools live only for this UI session, never in the save.
 export const areas={
-  garden:{tools:start.tools,grid:gardenGrid,edge:.255,foot:.12},
+  garden:{label:'Огород',tools:start.tools,grid:gardenGrid,edge:.255,foot:.12},
+  orchard:{label:'Сад',requires:'orchard',tools:['dig','saplings','water','feed','basket','uproot'],grid:orchardGrid,edge:.238,foot:.11},
   shop:{tools:['cursor','shelf','stats',...start.cleaning],grid:shopGrid,baseRows:start.rows,edge:.232,foot:.095},
 };
 export function createAreas() {

@@ -98,10 +98,10 @@ export function place(s, options) {
 }
 export function assign(s,{id,product}) {
   const p=section(s,id);
-  check(!p.lots.length && (product===null || fits(owner(s,id),p,product)),'Проверьте совместимость и освободите секцию');
+  check(!p.lots.length && (product===null || s.market.goods[product] && fits(owner(s,id),p,product)),'Проверьте совместимость и освободите секцию');
   p.product=product;
 }
 export function setPrice(s,{product,price}) {
-  check(Object.hasOwn(products,product) && positive(price) && price<=market.priceLimit,`Цена от 1 до ${market.priceLimit} ₽`);
+  check(Object.hasOwn(s.market.goods,product) && positive(price) && price<=market.priceLimit,`Цена от 1 до ${market.priceLimit} ₽`);
   s.prices[product]=price;
 }

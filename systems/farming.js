@@ -1,14 +1,14 @@
 import { crops } from '../data/crops.js';
 import { check } from './utils.js';
-import { put, useSupply } from './inventory.js';
+import { useSupply } from './inventory.js';
 import { writeOff } from './economy.js';
-import { free } from './storage.js';
+import { water, compost, collect, yieldOf } from './production.js';
 
 export const emptyBed = (tilled = false) => ({tilled, crop:null, growth:0, water:0, fed:false, cost:0, cycles:0});
 export const unlocked = (s, crop) => !crop.unlock || s.levels[crop.unlock] > 0;
 export const ripe = b => !!b.crop && b.growth >= crops[b.crop].days;
 export const thirsty = b => !!b.crop && !ripe(b) && b.water < crops[b.crop].water;
-export const harvestSize = b => Math.round(crops[b.crop].yieldCount * (b.fed ? 1 + crops[b.crop].bonus : 1));
+export const harvestSize = b => yieldOf(crops[b.crop],b);
 export function stage(b) {
   if (!b.crop) return b.tilled ? 'Подготовлена' : 'Пустая';
   if (ripe(b)) return 'Созрела';
@@ -30,24 +30,13 @@ export function farm(s, {index, tool, seed}) {
       bed.cost = useSupply(s,seed);
       bed.crop = seed;
       break;
-    case 'water': {
-      const row = Math.floor(index / 3) * 3;
-      const targets = (s.gear.sprinkler ? s.beds.slice(row,row+3) : [bed]).filter(thirsty);
-      check(targets.length, 'Этой грядке полив не нужен');
-      for (const b of targets) b.water++;
-      break;
-    }
-    case 'feed':
-      check(bed.crop && !bed.fed && !ripe(bed), 'Удобряют растущие растения один раз');
-      bed.cost += useSupply(s,'fertilizer');
-      bed.fed = true;
-      break;
+    case 'water': return water(s,s.beds,index,3,thirsty);
+    case 'feed': return compost(s,bed,bed.crop && !ripe(bed));
     case 'basket': {
       check(ripe(bed), 'Урожай ещё не созрел');
       const count = harvestSize(bed);
       const c = crops[bed.crop];
-      check(free(s,'bag') >= count, `Освободите рюкзак. Нужно ${count} мест`);
-      put(s,'bag',bed.crop,s.day,count,bed.cost);
+      collect(s,bed,bed.crop,count);
       const again = bed.cycles < c.repeat;
       s.beds[index] = again ? {...emptyBed(true),crop:c.id,cycles:bed.cycles+1} : emptyBed();
       return `+${count} · ${c.name}`;

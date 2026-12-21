@@ -103,6 +103,8 @@ dialog[open] {animation:open .18s ease-out}
 .catalog-nav {display:grid;gap:8px;min-width:0}
 .groups,.subgroups {display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .subgroups {grid-template-columns:repeat(2,minmax(0,1fr))}
+.subgroups:has(> :nth-child(3)) {grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.subgroups:has(> :nth-child(3)) button {font-size:clamp(11px,3.3vw,15px);padding-inline:1px}
 .catalog-nav button {padding:5px 3px;min-height:40px}
 .groups .pixel {width:30px;height:30px}
 .subgroups button {white-space:normal;font-size:clamp(12px,.9rem,15px)}

@@ -1,6 +1,5 @@
 import { visitors as cfg, time } from '../data/balance.js';
-import { crops } from '../data/crops.js';
-import { unlocked } from './farming.js';
+import { products, productAvailable } from '../data/products.js';
 import { soil, cleanliness } from './cleaning.js';
 import { available } from './storage.js';
 import { settleUnit } from './inventory.js';
@@ -21,8 +20,8 @@ function wish(s,items) {
   return items.find(id=>(r-=weight(id))<0)??items[0];
 }
 export function arrive(s) {
-  const stocked=assortment(s);
-  const known=Object.keys(s.market.goods).filter(id=>!crops[id]||unlocked(s,crops[id]));
+  const stocked=assortment(s).filter(id=>productAvailable(s,products[id]));
+  const known=Object.keys(s.market.goods).filter(id=>productAvailable(s,products[id]));
   const favorite=wish(s,stocked.length && rand(s)<cfg.preference?stocked:known);
   const wants=[favorite];
   if(known.length>1 && rand(s)<cfg.secondChoice) wants.push(wish(s,known.filter(id=>id!==favorite)));
@@ -51,7 +50,7 @@ function refuse(s,c,reason) {
   c.satisfaction-=cfg.missed;
   c.request=null;
   c.target=null;
-  const alternatives=assortment(s).filter(id=>!c.wants.includes(id) && id!==r.product &&
+  const alternatives=assortment(s).filter(id=>productAvailable(s,products[id]) && !c.wants.includes(id) && id!==r.product &&
     acceptance(s,id,s.prices[id],c.sensitivity,c.budget-total(c))>0);
   if(!r.substitute && alternatives.length && rand(s)<cfg.substitution)
     request(s,c,wish(s,alternatives),true);

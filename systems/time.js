@@ -3,6 +3,7 @@ import { time } from '../data/balance.js';
 import { check, roll, log } from './utils.js';
 import { arrive, visit } from './customers.js';
 import { expire } from './storage.js';
+import { growTrees, fruitReady } from './orchard.js';
 import { grow, ripe } from './farming.js';
 import { updateMarket } from './market.js';
 import { deliver } from './suppliers.js';
@@ -43,9 +44,12 @@ export function nextDay(s) {
   s.nextArrival=time.firstArrival;
   s.stats=ledger(s.day);
   grow(s);
+  growTrees(s);
   expire(s);
   deliver(s);
   updateMarket(s);
   const ready = s.beds.filter(ripe).length;
-  log(s,ready ? 'Урожай созрел · грядок для сбора ' + ready : 'Начался новый день');
+  const fruit=s.orchard.filter(fruitReady).length;
+  const news=[ready?'Грядок для сбора · '+ready:'',fruit?'Деревьев с плодами · '+fruit:''].filter(Boolean);
+  log(s,news.join(' / ') || 'Начался новый день');
 }

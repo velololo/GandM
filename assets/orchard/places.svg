@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 185" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+  <g id="base">
+   <ellipse cx="90" cy="164" rx="73" ry="19" fill="#573513" opacity=".18"/>
+   <ellipse cx="90" cy="158" rx="63" ry="21" fill="#cfa243" stroke="#99652a" stroke-width="3"/>
+   <ellipse cx="90" cy="155" rx="59" ry="19" fill="#f3bd56"/>
+   <path d="M37 158l16 -5m-6 10l14 -4m49 7l20 -4m-10 -13l12 2M77 170h14" stroke="#bf802f" stroke-width="4"/>
+   <path d="M25 168l-8 -14 12 7 6 -12 1 17m109 0l1 -15 5 8 10 -7 -8 16" stroke="#567809" fill="#78af20" stroke-width="2"/>
+  </g>
+  <g id="marker">
+   <path d="M85 155V96H95V155Z" fill="#996034" stroke="#653517" stroke-width="3"/>
+   <path d="M58 90L123 86L126 125L60 128Z" fill="#facc78" stroke="#663517" stroke-width="4"/>
+   <path d="M63 95L117 92M64 120L120 118" stroke="#fff1b1" stroke-width="3"/>
+   <path d="M91 96v21M81 107h21" stroke="#995c24" stroke-width="6"/>
+  </g>
+ </defs>
+ <g id="empty"><use href="#base"/><use href="#marker"/></g>
+ <g id="pit">
+  <use href="#base"/>
+  <path d="M37 147q18 -17 38 -9l10 -8 28 9 23 3 12 12 -23 13 -41 5 -34 -6 -15 -9Z" fill="#b46b29" stroke="#824619" stroke-width="3"/>
+  <ellipse cx="90" cy="153" rx="39" ry="13" fill="#4a2514" stroke="#e89833" stroke-width="4"/>
+  <path d="M64 158q22 -13 52 0q-19 10 -52 0Z" fill="#723916"/>
+  <path d="M56 146l10 -4m51 23l8 -3m-7 -16l-7 -4m-57 21l8 3" stroke="#efb259" stroke-width="4"/>
+ </g>
+ <g id="dry"><use href="#base"/><ellipse cx="90" cy="158" rx="49" ry="16" fill="#ad6729"/><path d="M58 150l12 4 -14 8m64 -10l-8 9 11 5" fill="none" stroke="#7d4626" stroke-width="3"/></g>
+ <g id="wet"><use href="#base"/><ellipse cx="90" cy="158" rx="54" ry="17" fill="#67402c"/><path d="M44 160l17 3 10 -1m41 -9l18 3m-19 10l9 -2" stroke="#abcac0" stroke-width="3" fill="none"/></g>
+</svg>

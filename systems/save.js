@@ -2,7 +2,9 @@ import { start, market, time, visitors } from '../data/balance.js';
 import { equipment, fixtures } from '../data/equipment.js';
 import { upgrades } from '../data/upgrades.js';
 import { crops } from '../data/crops.js';
-import { products } from '../data/products.js';
+import { siteCount, siteLimit, cycleDays } from './orchard.js';
+import { trees } from '../data/trees.js';
+import { products, quoted } from '../data/products.js';
 import { catalogue } from '../data/suppliers.js';
 import { defaults, VERSION } from './engine.js';
 import { validLayout, entrance, blocked, fits, width } from './shop.js';
@@ -13,12 +15,13 @@ import { changeGiven } from './checkout.js';
 import { stains, pattern } from './cleaning.js';
 import { positive } from './utils.js';
 
-import { migrateV2 } from './migrations.js';
+import { migrateV2, migrateV3 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  3: migrateV3,
   2: migrateV2,
   1: old => ({...old, version:2, settings:{...defaults,...old.settings},
     aidDay:old.aidDay ?? 0, news:old.news ?? [], unread:old.unread ?? false}),
@@ -35,7 +38,7 @@ const slowestAge=Math.min(...Object.values(fixtures).map(f=>f.preservation));
 const validCost = n => nat(n) && n<=1e13;
 const bounded = (n,min,max) => Number.isFinite(n) && n>=min && n<=max;
 function checkLedger(stat, day) {
-  verify(stat.day===day);
+  verify(stat.day===day && stat.orchardInvestments<=stat.investments);
   if('legacyDemand' in stat) verify(map(stat.legacyDemand) &&
     Object.entries(stat.legacyDemand).every(([k,n])=>known(products,k) && nat(n)));
   for (const key of Object.keys(ledger(day))) {
@@ -50,6 +53,26 @@ function checkLedger(stat, day) {
 function checkQuote(q) {
   verify(positive(q.price) && bounded(q.trend,-1,1) && list(q.history,market.history) &&
     q.history.every(positive) && q.history.at(-1)===q.price);
+}
+function checkOrchard(s) {
+  verify(list(s.orchard,siteLimit(s)) && s.orchard.length===siteCount(s));
+  for(const [id,spec] of Object.entries(upgrades)) {
+    if(spec.investment==='orchard' && s.levels[id] && spec.requires) verify(s.levels[spec.requires]);
+  }
+  for(const p of s.orchard) {
+    verify(bool(p.tilled) && bool(p.fed) && validCost(p.cost) && nat(p.age) && p.age<s.day &&
+      nat(p.cycles) && nat(p.progress) && nat(p.water) && nat(p.ripeDays));
+    if(p.tree===null) {
+      verify(!(p.fed || p.cost || p.age || p.cycles || p.progress || p.water || p.ripeDays));
+      continue;
+    }
+    verify(p.tilled && known(trees,p.tree));
+    const t=trees[p.tree],days=cycleDays(p);
+    const previous=p.cycles?t.days+(p.cycles-1)*t.repeat:0;
+    verify(s.levels[t.requires] && p.age>=previous+p.progress+p.ripeDays &&
+      p.progress<=days && p.water<=t.water && p.ripeDays<t.hang &&
+      (p.progress===days?!p.water:!p.ripeDays) && (p.fed || !p.cost));
+  }
 }
 export function validate(s) {
   verify(s.version===VERSION && map(s.cart.items) && nat(s.cart.revision) &&
@@ -68,9 +91,14 @@ export function validate(s) {
   for (const [registry,levels] of [[upgrades,s.levels],[equipment,s.gear]]) {
     for (const [id,item] of Object.entries(registry)) verify(nat(levels[id]) && levels[id]<=item.max);
   }
+  checkOrchard(s);
   verify(typeof s.market.label==='string');
   verify(map(s.market.goods) && Object.keys(s.market.goods).every(id=>known(products,id)));
   for (const id of Object.keys(products)) {
+    if(!quoted(s,products[id])) {
+      verify(!known(s.market.goods,id) && !known(s.prices,id));
+      continue;
+    }
     checkQuote(s.market.goods[id]);
     verify(positive(s.prices[id]) && s.prices[id]<=market.priceLimit && bounded(s.market.goods[id].demand,0.01,100));
   }
@@ -87,6 +115,7 @@ export function validate(s) {
   for (const [batches,order] of [[s.supplies,false],[s.orders,true]]) {
     for (const b of batches) {
       verify(known(catalogue,b.item) && positive(b.quantity) && validCost(b.unit));
+      if(catalogue[b.item].category==='sapling') verify(s.levels[catalogue[b.item].requires]);
       if (order) verify(b.day===s.day+1 && b.unit===s.market.supplies[b.item].price);
       if (known(equipment,b.item)) verify(order && (pending[b.item]+=b.quantity)<=equipment[b.item].max);
     }
@@ -105,7 +134,7 @@ export function validate(s) {
     verify(list(items) && used(items)<=capacity(s,key));
     for (const l of items) {
       unique(l.id);
-      verify(known(products,l.product) && positive(l.quantity) && nat(l.reserved) && l.reserved<=l.quantity &&
+      verify(known(s.market.goods,l.product) && positive(l.quantity) && nat(l.reserved) && l.reserved<=l.quantity &&
         positive(l.day) && l.day<=s.day && bounded(l.age,(s.day-l.day)*slowestAge,s.day-l.day) &&
         l.age<products[l.product].life && nat(l.age*4) && validCost(l.cost));
       if(part) verify(part.product===l.product);
@@ -124,7 +153,7 @@ export function validate(s) {
       unique(p.id);
       sectionIDs.add(p.id);
       verify(p.capacity===spec.sections[i].capacity && (p.product===null ||
-        (known(products,p.product) && fits(f,p,p.product))));
+        (known(s.market.goods,p.product) && fits(f,p,p.product))));
       inventory(p.id,p.lots,p);
     });
   }
@@ -144,7 +173,7 @@ export function validate(s) {
       positive(c.capacity) && c.capacity<=visitors.capacity[1]+visitors.maxExtra &&
       nat(c.left) && (c.left>0 || c.stage==='exit') && positive(c.patience) &&
       c.left<=c.patience && nat(c.browse) && bounded(c.sensitivity,0,5) && bounded(c.satisfaction,-5,1) &&
-      list(c.wants) && c.wants.every(id=>known(products,id)) && ['cash','card'].includes(c.method));
+      list(c.wants) && c.wants.every(id=>known(s.market.goods,id)) && ['cash','card'].includes(c.method));
     verify(nat(c.cell) && !walls.has(c.cell) && (c.cell<width*s.rows ||
       (['entry','exit'].includes(c.stage) && c.cell===entrance(s)+width)));
     if(paying) unique(c.ticket);
@@ -153,7 +182,7 @@ export function validate(s) {
       (c.target===null || sectionIDs.has(c.target)));
     if(c.request!==null) {
       const r=c.request;
-      verify(c.stage==='search' && known(products,r.product) && positive(r.original) &&
+      verify(c.stage==='search' && known(s.market.goods,r.product) && positive(r.original) &&
         positive(r.remaining) && r.remaining<=r.original && r.remaining+c.basket.length<=c.capacity && bool(r.substitute));
     }
     verify(list(c.basket,c.capacity) && (!paying || c.basket.length>0) &&

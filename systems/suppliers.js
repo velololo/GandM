@@ -1,5 +1,5 @@
 import { upgrades } from '../data/upgrades.js';
-import { upgrade, priceOf, condition, install } from './progression.js';
+import { upgrade, priceOf, condition, install, upgradeLimit } from './progression.js';
 import { catalogue } from '../data/suppliers.js';
 import { crops } from '../data/crops.js';
 import { start } from '../data/balance.js';
@@ -18,7 +18,7 @@ export function orderLimit(s, id) {
 export function order(s,{item,quantity}) {
   check(Object.hasOwn(catalogue,item) && positive(quantity) && quantity <= orderLimit(s,item),'Заказ недоступен');
   const unit = s.market.supplies[item].price;
-  spend(s, unit*quantity, !!catalogue[item].max);
+  spend(s, unit*quantity, catalogue[item].investment || !!catalogue[item].max);
   const existing = s.orders.find(o=>o.item === item);
   if (existing) existing.quantity += quantity;
   else s.orders.push({item,quantity,unit,day:s.day+1});
@@ -45,14 +45,15 @@ export function aid(s) {
 }
 // Prefix upgrades because a seed and its unlock can have the same ID.
 export const upgradesForSale=Object.fromEntries(Object.entries(upgrades).map(([id,spec])=>
-  ['up-'+id,{...spec,id,category:crops[id]?'unlock':'farm'}]));
+  ['up-'+id,{...spec,id,category:spec.category??(crops[id]?'unlock':'farm')}]));
 export const offers={...catalogue,...upgradesForSale};
 export function quote(s,key,n=1) {
   check(Object.hasOwn(offers,key));
   const spec=offers[key], instant=!!upgradesForSale[key],id=instant?spec.id:key;
   const count=instant?s.levels[id]:spec.max?s.gear[id]:sum(s.supplies,b=>b.item===id?b.quantity:0);
-  const limit=instant?spec.max-count:orderLimit(s,id);
+  const limit=instant?upgradeLimit(s,id):orderLimit(s,id);
   const reason=condition(s,spec)||(id==='room' && (s.phase==='open'||s.customers.length)?'После закрытия':
+    id==='orchardSlot' && !limit && count<spec.max?'Расширьте сад':
     !limit?(spec.category==='seed'?'Откройте культуру':'Достигнут предел'):'');
   let cost=0;
   if(instant) {

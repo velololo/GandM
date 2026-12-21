@@ -40,12 +40,12 @@ export function warehouse(s) {
   return panel('crate',`<div class="columns">
     ${card(icon('bag')+label(s,'bag'),lots(s,'bag'))}
     ${card(icon('crate')+label(s,'store'),lots(s,'store'))}
-    ${card(icon('seeds')+'Семена и удобрения',supplies(s)+btn('go:truck','Заказать','soft'))}
+    ${card(icon('seeds')+'Припасы для хозяйства',supplies(s)+btn('go:truck','Заказать','soft'))}
     ${card(icon('shelf')+'В торговом зале',shelfList(s))}
     </div>`,btn('prices','Рыночные цены','soft'));
 }
 export function bag(s) {
-  return modal(icon('bag')+label(s,'bag'),lots(s,'bag')+'<h3>Семена и удобрения</h3>'+supplies(s)+btn('go:crate','Открыть склад','primary'));
+  return modal(icon('bag')+label(s,'bag'),lots(s,'bag')+'<h3>Припасы для хозяйства</h3>'+supplies(s)+btn('go:crate','Открыть склад','primary'));
 }
 export function transfer(s,from,id,destination) {
   const l=location(s,from).find(l=>l.id===id);
@@ -79,7 +79,7 @@ export function chart(s,q) {
 }
 export function prices(s) {
   return modal(icon('stats')+'Рынок и цены',`<p>${escape(s.market.label)||'Сегодня рынок спокоен'}</p>`+
-    Object.values(products).map(p=>{
+    Object.values(products).filter(p=>s.market.goods[p.id]).map(p=>{
       const q=s.market.goods[p.id];
       return `<div class="entry">${icon(p.icon)}<div><b>${p.name}</b>
         <small>Рынок · ${rub(q.price)} (${delta(q)})</small></div>

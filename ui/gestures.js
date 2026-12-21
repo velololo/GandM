@@ -90,7 +90,7 @@ export function gestures(screen,{data,run,work,clean,finish,report}) {
     for(let i=1;i<=n;i++) {
       const el=at([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]);
       if(hand.mode==='farm') {
-        const key=el?.closest('.bed')?.dataset.action;
+        const key=el?.closest('.bed,.site')?.dataset.action;
         if(!key||hand.seen.has(key)) continue;
         hand.seen.add(key);
         work(Number(key.split(':')[1]),hand);
@@ -146,7 +146,7 @@ export function gestures(screen,{data,run,work,clean,finish,report}) {
       if(!h) return stop();
       if(!$('dialog[open]')) {
         const drop=at(h.last);
-        if((h.mode==='farm'||h.mode==='pan') && !h.moved && h.key?.startsWith('bed:')) work(Number(h.key.split(':')[1]),h);
+        if((h.mode==='farm'||h.mode==='pan') && !h.moved && /^(bed|site):/.test(h.key)) work(Number(h.key.split(':')[1]),h);
         if(h.trash && (!h.moved || drop?.closest('[data-action="tool:hand"]')))
           run('collect:'+h.trash.id);
         if(h.mode==='object' && h.moved) {

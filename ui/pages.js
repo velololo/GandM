@@ -1,3 +1,4 @@
+import { siteLimit } from '../systems/orchard.js';
 import { time } from '../data/balance.js';
 import { categories, catalogue, supplierFor } from '../data/suppliers.js';
 import { products } from '../data/products.js';
@@ -17,9 +18,10 @@ function counter(s,key) {
 }
 function itemRow(s,key,review=false) {
   const {spec,instant,count,cost,reason}=quote(s,key,review?s.cart.items[key]:1);
+  const seats=key==='up-orchardSlot' && s.levels.orchard?' · Места '+s.orchard.length+'/'+siteLimit(s):'';
   return `<div class="order-line">${btn('buy:'+key,picture(spec)+
-    `<div>${spec.name} · ${rub(cost)}<small>${reason||spec.info}</small>
-      <small>Есть ${count} · ${instant?'Сразу':'День '+(s.day+1)}</small></div>`,'inspect')}
+    `<div>${spec.name} · ${rub(cost)}<small>${reason||spec.short||spec.info}</small>
+      <small>Есть ${count}${seats} · ${instant?'Сразу':'День '+(s.day+1)}</small></div>`,'inspect')}
     ${counter(s,key)}</div>`;
 }
 export function purchase(s,key) {
@@ -34,7 +36,7 @@ export function purchase(s,key) {
     <div class="actions">${counter(s,key)}${btn('back','Готово','soft')}</div>`);
 }
 const groups=[
-  {name:'Расходники',icon:'seeds',keys:['seed','feed']},
+  {name:'Расходники',icon:'seeds',keys:['seed','sapling','feed']},
   {name:'Инструменты',icon:'hoe',keys:['garden','clean']},
   {name:'Оборудование',icon:'shelf',keys:['trade','storage']},
   {name:'Развитие',icon:'upgrade',keys:['farm','unlock']},
@@ -65,9 +67,11 @@ export function reviewCart(s) {
     btn(`payCart:${s.cart.revision}:${s.day}:${total}`,'Подтвердить за '+rub(total),'primary',disabled(!total||total>s.cash)));
 }
 export function summary(e) {
-  return row('Выручка',money(e.revenue))+row('Себестоимость продаж',money(e.cogs))+
+  return row('Выручка',money(e.revenue))+row('Из неё фрукты по чекам',money(e.fruitRevenue))+
+    row('Себестоимость продаж',money(e.cogs))+
     row('Валовая прибыль',money(gross(e)))+row('Расходы на семена и уход',money(e.purchases))+
     row('Потери от списаний · '+e.discarded+' шт.',money(e.waste))+row('Вложения в хозяйство',money(e.investments))+
+    row('Из них в сад и саженцы',money(e.orchardInvestments))+
     row('Ошибки сдачи',money(e.changeError))+row('Чистая прибыль',money(profit(e)))+
     `<div class="total">${row('Изменение баланса',money(cashFlow(e)))}</div>`+
     row('Посетители',e.visitors)+row('Обслужено',e.served)+row('Ушли без покупки',e.lost);
@@ -85,6 +89,10 @@ export function statistics(s) {
     `<details><summary>День ${e.day} · прибыль ${money(profit(e))}</summary>${summary(e)}${breakdown(e)}</details>`).join('');
   return panel('stats',`<div class="columns">
     ${card('День '+s.day,summary(s.stats)+'<small>Операционные покупки входят в себестоимость при продаже или списании.</small>')}
+    ${s.levels.orchard?card(icon('orchard')+' Сад за всё время',
+      row('Деревья',s.orchard.filter(p=>p.tree).length+' / '+s.orchard.length)+
+      row('Вложения',money(sum([...s.history,s.stats],e=>e.orchardInvestments)))+
+      row('Продажи фруктов',money(sum([...s.history,s.stats],e=>e.fruitRevenue)))):''}
     ${card('Спрос и продажи · шт.',breakdown(s.stats)+row('Общий оборот',rub(s.turnover))+'<p>'+escape(s.market.label||'Сегодня рынок спокоен')+'</p>')}
     </div>${card('История смен',history||'<p>Здесь появятся итоги завершённых дней.</p>')}`,btn('prices','Рынок и цены','primary'));
 }
@@ -104,11 +112,12 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.2.1</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.3.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`
     <ol><li>Проведите мотыгой по грядкам. Выберите семена, посадите и полейте их. Компост увеличит урожай.</li>
+    <li>В «Закупки → Развитие» откройте сад. В «Расходниках» закажите саженцы на завтра. В «Хозяйстве» переключитесь на сад, выкопайте ямы, посадите и поливайте деревья. После сбора начнётся новый цикл.</li>
     <li>В первый день можно сразу нажать «Завершить день». Рост происходит ночью. Неполитые растения пропускают день.</li>
     <li>Инструментом «Сбор» соберите урожай. Откройте рюкзак и перенесите товар на полку или на склад.</li>
     <li>В магазине нажмите «Цены» или нажмите ценник на открытой витрине. Откройте магазин и следите за очередью.</li>

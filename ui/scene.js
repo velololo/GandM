@@ -1,4 +1,7 @@
+import { siteView } from './orchard.js';
+import { trees } from '../data/trees.js';
 import { currentArea } from './areas.js';
+import { products } from '../data/products.js';
 import { crops } from '../data/crops.js';
 import { fixtures } from '../data/equipment.js';
 import { used, available, capacity } from '../systems/storage.js';
@@ -12,6 +15,9 @@ import { screens, toolNames, btn, icon, control, rub, disabled } from './common.
 
 export const mainPages=['garden','shop','crate','register','truck'];
 export const hints={
+  dig:'Выкопайте ямы на свободных местах',saplings:'Посадите саженцы в подготовленные ямы',
+  uproot:'Выберите дерево для удаления',orchardPan:'Коснитесь дерева для подробностей',
+  orchardWater:'Поливайте деревья с каплей. Рост происходит ночью',
   hoe:'Проведите мотыгой по грядкам',seeds:'Проведите семенами по подготовленной земле',
   water:'Полейте грядки с каплей. Затем завершите день',feed:'Внесите компост до созревания',
   spade:'Коснитесь грядки, чтобы очистить её',basket:'Соберите урожай и откройте рюкзак',
@@ -22,7 +28,7 @@ export const hints={
 export function sidebar(s,ui) {
   const size=queue(s).length;
   return `<div class="brand">${icon('raptor')}<div>Raptor’s<small>Garden &amp; Market</small></div></div>
-    <nav>${mainPages.map(id=>btn('go:'+id,icon(id)+`<span>${screens[id]}</span>`+
+    <nav>${mainPages.map(id=>btn('go:'+id,icon(id)+`<span>${id==='garden'?'Хозяйство':screens[id]}</span>`+
       (id==='register' && size?`<b class="badge">${size}</b>`:'')+(id===ui.page?icon('arrow'):''),
       ui.page===id?'active':'')).join('')}</nav>
     <div class="side-base">${btn('menu',icon('more')+'Ещё','soft')}<div class="farmer"></div></div>`;
@@ -67,12 +73,13 @@ export function tools(s,ui) {
       ${f && fixtures[f.type].turns.length>1?btn('turn','Повернуть','soft'):''}
       ${btn('confirmPlace','Поставить','primary',disabled(!canPlace(s,ui.moving)))}</div>`;
   }
-  const counts={feed:supplyCount(s,'fertilizer'),seeds:ui.seed?supplyCount(s,ui.seed):null,
+  const stock=trees[ui.species]?.stock;
+  const counts={saplings:stock?supplyCount(s,stock):null,feed:supplyCount(s,'fertilizer'),seeds:ui.seed?supplyCount(s,ui.seed):null,
     shelf:s.fixtures.some(f=>f.cell===null)?s.fixtures.filter(f=>f.cell===null).length:null};
   const area=currentArea(ui);
   const items=area.spec.tools.map((id,i)=>{
     const active=!area.pan && id===area.tool;
-    return btn('tool:'+id,`<kbd>${i+1}</kbd>${icon(id==='seeds' && ui.seed?ui.seed:id)}
+    return btn('tool:'+id,`<kbd>${i+1}</kbd>${icon(id==='seeds' && ui.seed?ui.seed:id==='saplings' && stock?stock:id)}
     <span>${toolNames[id]}</span>${counts[id]==null?'':`<b class="counter">${counts[id]}</b>`}`,
     'tool'+(active?' selected':''),`aria-pressed="${active}" title="${toolNames[id]}"`);
   });
@@ -84,8 +91,8 @@ export function display(f,s,open=false,selected=null) {
   const parts=f.sections.map((p,i)=>{
     const qty=used(p.lots), n=p.lots.reduce((a,l)=>a+available(l),0);
     const markers=spec.layout==='bins'?6:open?8:4;
-    const pile=p.product?icon(p.product).repeat(Math.ceil(n/p.capacity*markers)):'';
-    const item=p.product?crops[p.product]?.name:'Пусто';
+    const pile=p.product?icon(products[p.product].icon).repeat(Math.ceil(n/p.capacity*markers)):'';
+    const item=p.product?products[p.product]?.name:'Пусто';
     if(!open) return '<span class="mini-pile">'+pile+'</span>';
     return `<div class="slot ${p.id===selected?'chosen':''}" data-slot="${p.id}">
       ${btn('part:'+p.id,`<span class="fruit-pile">${pile||icon(qty?'lock':'plus')}</span>
@@ -168,7 +175,16 @@ export function updateDirt(s) {
   }
 }
 // Keep area-specific markup separate from the shared camera, effects and controls.
+function territories(s,ui) {
+  const tabs=Object.values(ui.areas).filter(a=>a.spec.label).map(({id,spec})=>{
+    const locked=spec.requires && !s.levels[spec.requires];
+    return btn('area:'+id,icon(locked?'lock':id)+spec.label,'territory',
+      `aria-label="${screens[id]}${locked?' · открыть в закупках':''}" aria-pressed="${ui.farmArea===id}"`);
+  });
+  return '<div class="territories" role="group" aria-label="Хозяйство">'+tabs.join('')+'</div>';
+}
 const boards={
+  orchard:s=>`<div class="board">${s.orchard.map(siteView).join('')}</div>`,
   garden:s=>`<div class="board">${s.beds.map(bedView).join('')}</div>`,
   shop:s=>`<div class="board" data-rows="${s.rows}" style="--rows:${s.rows};--cols:${width}">
     <div class="threshold"></div><div class="fittings"></div><div class="debris-layer"></div>
@@ -184,7 +200,7 @@ export function scene(s,ui) {
       ${boards[id](s,ui)}
     </div></div>
     <div class="scene-hud">
-      <div class="place">${icon('pin')}${screens[id]}${id==='shop'?'<small id="purity">'+cleanliness(s)+'%</small>':''}</div>
+      ${spec.label?territories(s,ui):`<div class="place">${icon('pin')}${screens[id]}<small id="purity">Чистота ${cleanliness(s)}%</small></div>`}
       <div class="view-controls">
         ${btn('pan',icon('pan')+'Камера','pan','aria-pressed="false"')}
         <div class="zoom">${control('zoom:-1','minus','Уменьшить')}${btn('zoom:0','100%','','title="Исходный масштаб"')}${control('zoom:1','plus','Увеличить')}</div>
