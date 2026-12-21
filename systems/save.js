@@ -1,20 +1,25 @@
 import { start, market, time, visitors } from '../data/balance.js';
-import { equipment } from '../data/equipment.js';
+import { equipment, fixtures } from '../data/equipment.js';
 import { upgrades } from '../data/upgrades.js';
 import { crops } from '../data/crops.js';
 import { products } from '../data/products.js';
 import { catalogue } from '../data/suppliers.js';
 import { defaults, VERSION } from './engine.js';
-import { validLayout, entrance } from './shop.js';
-import { used, expires, capacity } from './storage.js';
+import { validLayout, entrance, blocked, fits, width } from './shop.js';
+import { used, capacity } from './storage.js';
 import { ledger } from './economy.js';
 import { total } from './customers.js';
 import { changeGiven } from './checkout.js';
-import { stains } from './cleaning.js';
+import { stains, pattern } from './cleaning.js';
 import { positive } from './utils.js';
+
+import { migrateV2 } from './migrations.js';
+import { reasons } from './demand.js';
+import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  2: migrateV2,
   1: old => ({...old, version:2, settings:{...defaults,...old.settings},
     aidDay:old.aidDay ?? 0, news:old.news ?? [], unread:old.unread ?? false}),
 };
@@ -26,12 +31,18 @@ const bool = n => typeof n==='boolean';
 const list = (v, max=1e6) => Array.isArray(v) && v.length<=max;
 const map = v => v && typeof v==='object' && !Array.isArray(v);
 const known = (obj,key) => typeof key==='string' && Object.hasOwn(obj,key);
+const slowestAge=Math.min(...Object.values(fixtures).map(f=>f.preservation));
 const validCost = n => nat(n) && n<=1e13;
 const bounded = (n,min,max) => Number.isFinite(n) && n>=min && n<=max;
 function checkLedger(stat, day) {
   verify(stat.day===day);
+  if('legacyDemand' in stat) verify(map(stat.legacyDemand) &&
+    Object.entries(stat.legacyDemand).every(([k,n])=>known(products,k) && nat(n)));
   for (const key of Object.keys(ledger(day))) {
-    if (['sold','demand'].includes(key)) {
+    if (key==='missed') {
+      verify(map(stat.missed) && Object.entries(stat.missed).every(([id,loss])=>known(products,id) &&
+        map(loss) && Object.entries(loss).every(([reason,n])=>known(reasons,reason) && nat(n))));
+    } else if (['sold','demand'].includes(key)) {
       verify(map(stat[key]) && Object.entries(stat[key]).every(([k,n])=>known(products,k) && nat(n)));
     } else verify(validCost(key==='changeError' ? Math.abs(stat[key]) : stat[key]));
   }
@@ -40,7 +51,9 @@ function checkQuote(q) {
   verify(positive(q.price) && bounded(q.trend,-1,1) && list(q.history,market.history) &&
     q.history.every(positive) && q.history.at(-1)===q.price);
 }
-function validate(s) {
+export function validate(s) {
+  verify(s.version===VERSION && map(s.cart.items) && nat(s.cart.revision) &&
+    Object.entries(s.cart.items).every(([key,n])=>known(offers,key) && positive(n) && n<=(offers[key].max??99)));
   const options = s.settings;
   verify([0.85,1,1.15,1.3].includes(options.scale) && time.speeds.includes(options.speed) &&
     bounded(options.volume,0,1) && bool(options.animations) && ['light','dark'].includes(options.theme) &&
@@ -84,47 +97,78 @@ function validate(s) {
     ids.add(id);
   }
   verify(s.rows===start.rows+s.levels.room*upgrades.room.amount && nat(s.register) &&
-    list(s.shelves) && s.shelves.length===s.gear.shelf && s.shelves.length>0 && validLayout(s));
-  function inventory(key,items,fixture) {
+    list(s.fixtures) && s.gear.shelf>0 && validLayout(s));
+  for (const id of Object.keys(fixtures)) {
+    verify(s.fixtures.filter(f=>f.type===id).length===s.gear[id]);
+  }
+  function inventory(key,items,part) {
     verify(list(items) && used(items)<=capacity(s,key));
     for (const l of items) {
       unique(l.id);
       verify(known(products,l.product) && positive(l.quantity) && nat(l.reserved) && l.reserved<=l.quantity &&
-        positive(l.day) && l.day<=s.day && expires(l)>s.day && validCost(l.cost));
-      if (fixture) verify(fixture.cell!==null && fixture.product===l.product);
+        positive(l.day) && l.day<=s.day && bounded(l.age,(s.day-l.day)*slowestAge,s.day-l.day) &&
+        l.age<products[l.product].life && nat(l.age*4) && validCost(l.cost));
+      if(part) verify(part.product===l.product);
       lots.set(l.id,{key,product:l.product,reserved:l.reserved});
     }
   }
   inventory('bag',s.bag);
   inventory('store',s.store);
-  for (const p of s.shelves) {
-    unique(p.id);
-    verify(p.product===null || known(products,p.product));
-    inventory(p.id,p.lots,p);
+  const sectionIDs=new Set();
+  for(const f of s.fixtures) {
+    unique(f.id);
+    verify(known(fixtures,f.type) && (f.cell===null || nat(f.cell)));
+    const spec=fixtures[f.type];
+    verify(list(f.sections) && f.sections.length===spec.sections.length);
+    f.sections.forEach((p,i)=>{
+      unique(p.id);
+      sectionIDs.add(p.id);
+      verify(p.capacity===spec.sections[i].capacity && (p.product===null ||
+        (known(products,p.product) && fits(f,p,p.product))));
+      inventory(p.id,p.lots,p);
+    });
   }
-  const occupied = new Set([s.register,entrance(s),...s.shelves.map(p=>p.cell)]);
+  const walls=blocked(s);
   verify(list(s.dirt,visitors.dirtLimit));
   for (const d of s.dirt) {
-    verify(nat(d.cell) && d.cell<s.rows*start.columns && !occupied.has(d.cell) &&
-      known(stains,d.type) && positive(d.left) && d.left<=visitors.scrubSteps);
-    occupied.add(d.cell);
+    unique(d.id);
+    verify(bounded(d.x,0,width) && bounded(d.y,0,s.rows) && d.x<width && d.y<s.rows &&
+      !walls.has(Math.floor(d.y)*width+Math.floor(d.x)) && known(stains,d.type) &&
+      list(d.parts) && d.parts.length===pattern(d.type).length && d.parts.every(n=>bounded(n,0,1)));
   }
   verify(list(s.customers) && (s.phase!=='prep' || !s.customers.length));
   for (const c of s.customers) {
     unique(c.id);
-    verify(['entry','search','walk','queue'].includes(c.stage) && positive(c.budget) &&
-      positive(c.capacity) && c.capacity<=visitors.capacity[1] && positive(c.left) && positive(c.patience) &&
+    const paying=['walk','queue'].includes(c.stage);
+    verify(['entry','search','walk','queue','exit'].includes(c.stage) && positive(c.budget) &&
+      positive(c.capacity) && c.capacity<=visitors.capacity[1]+visitors.maxExtra &&
+      nat(c.left) && (c.left>0 || c.stage==='exit') && positive(c.patience) &&
       c.left<=c.patience && nat(c.browse) && bounded(c.sensitivity,0,5) && bounded(c.satisfaction,-5,1) &&
       list(c.wants) && c.wants.every(id=>known(products,id)) && ['cash','card'].includes(c.method));
-    verify(list(c.basket,c.capacity) && (c.basket.length>0)===['walk','queue'].includes(c.stage) &&
+    verify(nat(c.cell) && !walls.has(c.cell) && (c.cell<width*s.rows ||
+      (['entry','exit'].includes(c.stage) && c.cell===entrance(s)+width)));
+    if(paying) unique(c.ticket);
+    else verify(c.ticket===0);
+    verify((paying || !c.scanned) && nat(c.cursor) && c.cursor<=c.wants.length && bool(c.tracked) &&
+      (c.target===null || sectionIDs.has(c.target)));
+    if(c.request!==null) {
+      const r=c.request;
+      verify(c.stage==='search' && known(products,r.product) && positive(r.original) &&
+        positive(r.remaining) && r.remaining<=r.original && r.remaining+c.basket.length<=c.capacity && bool(r.substitute));
+    }
+    verify(list(c.basket,c.capacity) && (!paying || c.basket.length>0) &&
+      (!['exit','entry'].includes(c.stage) || !c.basket.length) &&
       nat(c.scanned) && c.scanned<=c.basket.length && nat(c.tender) && list(c.change) &&
-      c.change.every(n=>visitors.denominations.includes(n)) && changeGiven(c)<=c.tender);
+      c.change.every(n=>visitors.denominations.includes(n)) && changeGiven(c)<=c.tender &&
+      (!c.change.length || (c.scanned===c.basket.length && c.method==='cash')));
     for (const line of c.basket) {
-      const match = lots.get(line.lot);
-      verify(match && match.key===line.shelf && positive(line.shelf) && match.product===line.product &&
+      unique(line.unit);
+      verify(!s.fixtures.some(f=>f.cell===null && f.sections.some(p=>p.id===line.section)));
+      const match=lots.get(line.lot);
+      verify(match && match.key===line.section && sectionIDs.has(line.section) && match.product===line.product &&
         positive(line.price) && line.price<=market.priceLimit && --match.reserved>=0);
     }
-    verify(total(c)<=c.budget && (c.method==='card' ? !c.tender : c.tender>=total(c)));
+    verify(total(c)<=c.budget && (c.method==='card' || !paying ? !c.tender : c.tender>=total(c)));
   }
   for (const item of lots.values()) verify(item.reserved===0);
 }

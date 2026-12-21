@@ -1,32 +1,33 @@
 import { Game, createGame } from '../systems/engine.js';
 import { decode, SaveManager } from '../systems/save.js';
 import { start } from '../data/balance.js';
-import { upgrades } from '../data/upgrades.js';
+import { scrub, cleanliness } from '../systems/cleaning.js';
+import { section } from '../systems/shop.js';
+import { offerings } from '../systems/demand.js';
+import { checkout } from './till.js';
+import { gestures, layout, magnify } from './gestures.js';
 import { crops } from '../data/crops.js';
 import { queueHead, total } from '../systems/customers.js';
 import { changeGiven, due } from '../systems/checkout.js';
 import { clamp, check } from '../systems/utils.js';
 import { ticking } from '../systems/time.js';
-import { available } from '../systems/storage.js';
-import { thirsty } from '../systems/farming.js';
-import { stains } from '../systems/cleaning.js';
-import { priceOf } from '../systems/progression.js';
+import { thirsty, harvestSize } from '../systems/farming.js';
 import { modal, btn, icon, escape, rub, toolNames } from './common.js';
 import { setBackground, loadBackground } from './background.js';
-import { hud, sidebar, scene } from './scene.js';
-import { warehouse, bag, shelfView, shelves, transfer, seeds, prices, priceView } from './stock.js';
-import { checkout, purchase, procurement, improvements, summary, statistics, settings, help } from './pages.js';
+import { hud, sidebar, scene, patch, bedView, tools, hints, updatePeople, furniture, preview, updateDirt } from './scene.js';
+import { warehouse, bag, fixtureView, shelves, transfer, seeds, prices, priceInfo, priceView } from './stock.js';
+import { purchase, procurement, reviewCart, summary, statistics, settings, help, breakdown } from './pages.js';
 
 const $=selector=>document.querySelector(selector);
 const dialog=$('#modal'), screen=$('#screen');
 const game=new Game();
 const embedded=window.parent!==window && new URLSearchParams(location.search).has('embedded');
 const initialUI=()=>({page:'garden',tool:'hoe',seed:null,cleaner:'cursor',moving:null,
-  zoom:{garden:1,shop:1},category:'seed',embedded});
+  zoom:{garden:1,shop:1},category:'seed',fold:false,pan:false,embedded});
 let ui=initialUI(), save, broken=false, stopped=false, importState, sound, toastTimer;
-let drag=null, fraction=0, lastTick=performance.now();
+let fraction=0, lastTick=performance.now(), timer;
 const views={garden:scene,shop:scene,crate:warehouse,register:checkout,truck:procurement,
-  upgrade:improvements,stats:statistics,settings};
+  stats:statistics,settings};
 const keyOf = value => ['store','bag','register'].includes(value)?value:Number(value);
 
 function toast(text, error=false) {
@@ -69,7 +70,7 @@ function persist() {
 }
 function apply(action,params={},tone=490) {
   const msg=game.dispatch(action,params);
-  if (msg) toast(msg);
+  if (msg && action!=='stock') toast(msg);
   if (tone) beep(tone);
   persist();
 }
@@ -84,44 +85,86 @@ function confirmBox(title,body,action,label='Подтвердить',cls='primar
 }
 function header() {
   const s=game.state;
-  const html=hud(s,ui);
-  if ($('#hud').dataset.html!==html) {
-    $('#hud').innerHTML=html;
-    $('#hud').dataset.html=html;
-  }
-  const side=sidebar(s,ui);
-  if ($('#sidebar').dataset.html!==side) {
-    $('#sidebar').innerHTML=side;
-    $('#sidebar').dataset.html=side;
-  }
+  document.body.classList.toggle('folded',ui.fold);
+  patch($('#hud'),hud(s,ui));
+  patch($('#sidebar'),sidebar(s,ui));
+}
+function redrawShop() {
+  const s=game.state;
+  patch($('.fittings'),furniture(s));
+  patch($('.blueprint'),preview(s,ui));
+  updateDirt(s);
+  patch($('#purity'),'Чистота '+cleanliness(s)+'%');
+  updatePeople(s);
 }
 function render(reset=false) {
   const s=game.state;
   document.documentElement.style.setProperty('--scale',s.settings.scale);
   document.body.dataset.theme=s.settings.theme;
   document.body.dataset.bg=s.settings.background;
-  document.body.classList.toggle('still',!s.settings.animations||s.paused);
+  document.body.classList.toggle('still',!s.settings.animations||s.paused||stopped||document.hidden);
   document.body.classList.toggle('failed',broken);
   header();
-  const old=$('.viewport');
   const top=screen.scrollTop;
-  const x=old?(old.scrollLeft+old.clientWidth/2)/old.scrollWidth:0.5;
-  const y=old?(old.scrollTop+old.clientHeight/2)/old.scrollHeight:0.5;
-  screen.innerHTML=views[ui.page](s,ui);
-  screen.scrollTop=reset?0:top;
-  const area=$('.viewport');
-  if (area) {
-    area.scrollLeft=area.scrollWidth*(reset?0.5:x)-area.clientWidth/2;
-    area.scrollTop=reset?0:area.scrollHeight*y-area.clientHeight/2;
+  if(!ui.part && ['garden','shop'].includes(ui.page)) {
+    if(reset || !$('.scene.'+ui.page)) {
+      screen.innerHTML=scene(s,ui);
+      patch($('.dock'),tools(s,ui));
+      layout(ui);
+      const view=$('.viewport');
+      // Keep the first row in reach even in a very tall upgraded garden.
+      view.scrollTop=Math.max(0,$('.board').offsetTop-view.clientHeight*.25-35);
+    }
+    if(ui.page==='shop') redrawShop();
+    patch($('.dock'),tools(s,ui));
+    $('.pan').setAttribute('aria-pressed',String(ui.pan));
+    $('.viewport').classList.toggle('panning',ui.pan);
+  } else {
+    const html=ui.part?fixtureView(s,ui):views[ui.page](s,ui);
+    if(ui.part && !reset && $('.display-page')) {
+      const t=document.createElement('template');
+      t.innerHTML=html;
+      // Keep the cabinet artwork and unaffected shelves mounted during restocking.
+      for(const next of t.content.querySelectorAll('.slot')) {
+        const part=$('[data-slot="'+next.dataset.slot+'"]');
+        part.classList.toggle('chosen',next.classList.contains('chosen'));
+        if(part.innerHTML!==next.innerHTML) part.innerHTML=next.innerHTML;
+      }
+      for(const name of ['.part-actions','.supply-strip','.display-head'])
+        patch($(name),t.content.querySelector(name).innerHTML);
+    } else if(!reset && ui.page==='register' && $('.checkout-scene')) {
+      const t=document.createElement('template');
+      t.innerHTML=html;
+      // Preserve the worktop, scanner and capture target during a sale.
+      const blocks=['.monitor','.receipt','.terminal','.conveyor','.packed'];
+      blocks.push($('.drawer') && t.content.querySelector('.drawer')?'.change-line':'.till-bottom');
+      if($('.drawer') && t.content.querySelector('.drawer')) blocks.push('.cash-slots');
+      for(const name of blocks) {
+        const el=$(name),next=t.content.querySelector(name);
+        if(el.outerHTML!==next.outerHTML) el.replaceWith(next);
+      }
+    } else screen.innerHTML=html;
   }
+  screen.scrollTop=reset?0:top;
 }
 function go(name) {
   back();
   ui.page=name;
-  ui.moving=null;
+  ui.part=ui.moving=ui.transferFrom=null;
+  ui.pan=false;
   ui.cleaner='cursor';
   render(true);
 }
+function tip(name,force=false) {
+  if(!hints[name]) return;
+  const key='raptor.tip.'+name;
+  try {
+    if(!force && localStorage.getItem(key)) return;
+    localStorage.setItem(key,'1');
+  } catch { if(!force) return; }
+  toast(hints[name]);
+}
+
 function resumePrompt() {
   show(modal(icon('pause')+'Игра на паузе',`<p>Время и очередь остановлены.</p>
     <div class="actions">${btn('pause','Продолжить','primary')}${btn('go:settings','Настройки','soft')}${embedded?btn('exit','Закрыть игру','soft'):''}</div>`));
@@ -138,43 +181,71 @@ function replace(state) {
   if (state.paused) resumePrompt();
 }
 function selectTool(name) {
-  if (name==='seeds') return show(seeds(game.state));
-  if (name==='shelf') return show(shelves(game.state));
-  if (name==='stats') return show(prices(game.state));
-  if (ui.page==='garden') ui.tool=name;
-  else {ui.cleaner=name; ui.moving=null;}
+  if(name==='seeds') return show(seeds(game.state));
+  if(name==='shelf') return show(shelves(game.state));
+  if(name==='stats') return show(prices(game.state));
+  ui.pan=false;
+  if(ui.page==='garden') ui.tool=name;
+  else ui.cleaner=name;
   render();
+  tip(name);
 }
-function garden(index) {
-  const s=game.state, b=s.beds[index];
-  if (ui.tool==='spade' && b.crop) {
+function updateBed(index) {
+  const el=$('[data-action="bed:'+index+'"]');
+  if(!el) return;
+  const tpl=document.createElement('template');
+  tpl.innerHTML=bedView(game.state.beds[index],index);
+  const updated=tpl.content.firstChild;
+  updated.classList.add('worked');
+  el.replaceWith(updated);
+}
+function garden(index,stroke={}) {
+  const s=game.state,b=s.beds[index],tool=ui.tool;
+  if(tool==='spade' && b.crop) {
     confirmBox('Убрать растение?',`<p>${crops[b.crop].name} · грядка ${index+1}. Урожай и вложенные ресурсы будут потеряны.</p>`,'remove:'+index,'Убрать','danger');
     return;
   }
-  const seed=ui.seed;
-  apply('farm',{index,tool:ui.tool,seed},ui.tool==='basket'?900:390+index*25);
+  try {
+    const msg=game.dispatch('farm',{index,tool,seed:ui.seed});
+    const rows=game.state.beds;
+    for(let i=0;i<rows.length;i++) {
+      if(i===index || rows[i].water!==s.beds[i].water) updateBed(i);
+    }
+    const el=$('[data-action="bed:'+index+'"]');
+    if(el && game.state.settings.animations) {
+      const puff=document.createElement('span');
+      puff.className='puff '+tool;
+      puff.innerHTML=tool==='basket'?icon(b.crop):tool==='water'?icon('drop').repeat(3):icon(tool==='seeds'?ui.seed:tool);
+      el.append(puff);
+      puff.onanimationend=()=>puff.remove();
+    }
+    if(msg) stroke.harvest=(stroke.harvest||0)+harvestSize(b);
+    patch($('.dock'),tools(game.state,ui));
+    beep(tool==='basket'?900:390+index*25);
+    persist();
+  } catch(error) {
+    stroke.warning=error.message;
+  }
+}
+function finish(stroke) {
+  if(stroke.warning) toast(stroke.warning,true);
+  else if(stroke.harvest) toast('Собрано · '+stroke.harvest+' шт.');
+  if(stroke.mode==='clean') persist();
+}
+function clean(tool,points) {
+  if(game.state.paused || !game.state.dirt.length) return;
+  scrub(game.state,{tool,points});
+  updateDirt(game.state);
+  patch($('#purity'),'Чистота '+cleanliness(game.state)+'%');
+}
+function moveStock(from,to,product,max=false) {
+  const quantity=max||ui.fill?'all':ui.units;
+  apply('stock',{from,to,product,quantity});
+  ui.transferFrom=null;
+  ui.part=typeof to==='number'?to:from;
   render();
-  const el=$(`[data-action="bed:${index}"]`);
-  if(el) el.classList.add('worked');
 }
-function shopCell(cell) {
-  const s=game.state;
-  if (ui.moving) {
-    apply('place',{id:ui.moving,cell});
-    ui.moving=null;
-    return render();
-  }
-  const d=s.dirt.find(d=>d.cell===cell);
-  if (d) {
-    const stain=stains[d.type];
-    check(ui.cleaner===stain.tool,stain.name+' · '+toolNames[stain.tool]);
-    apply('scrub',{tool:ui.cleaner,cell},280);
-    return render();
-  }
-  if (s.register===cell) return go('register');
-  const p=s.shelves.find(p=>p.cell===cell);
-  if (p) show(shelfView(s,p.id));
-}
+
 function exportGame() {
   const a=document.createElement('a');
   const url=URL.createObjectURL(new Blob([JSON.stringify(game.state,null,2)],{type:'application/json'}));
@@ -204,21 +275,24 @@ async function action(key) {
       if (embedded) window.parent.postMessage('gandm:close',location.origin);
       return;
     case 'background': return $('#background').click();
-    case 'expand':
-      if(document.fullscreenElement) return document.exitFullscreen();
-      if(document.fullscreenEnabled) return document.documentElement.requestFullscreen();
-      document.body.classList.toggle('expanded');
-      return;
-    case 'zoom':
-      ui.zoom[ui.page]=id?clamp(Math.round(ui.zoom[ui.page]*100+id*15)/100,0.7,2.2):1;
-      return render();
+    case 'menu': return show(modal('Ещё',[
+      `<div class="pair"><span>${icon('star')}Репутация ${s.rating.toFixed(1)}</span><b>${s.phase==='open'?'Открыт':s.phase==='prep'?'Подготовка':'Закрытие'}</b></div>`,
+      btn('go:stats',icon('stats')+'Статистика','soft'),btn('go:settings',icon('settings')+'Настройки','soft'),
+      btn('news',icon('bell')+'Уведомления','soft'),btn('help',icon('help')+'Как играть','soft'),
+      btn('pause',s.paused?'Продолжить':'Пауза','soft'),embedded?btn('exit','Закрыть игру','soft'):''
+    ].join('')));
+    case 'fold': ui.fold=!ui.fold;header();return;
+    case 'pan': ui.pan=!ui.pan;render();if(ui.pan)tip('pan');return;
+    case 'hint': return tip(ui.pan?'pan':ui.page==='garden'?ui.tool:ui.cleaner,true);
+    case 'zoom': return magnify(ui,id?ui.zoom[ui.page]+id*.2:1);
     case 'pause':
+      cancelGestures();
       commit('pause');
       if(game.state.paused) resumePrompt();
       return;
     case 'open':
-      if (!a && !s.shelves.some(p=>p.lots.some(available))) {
-        return confirmBox('Полки пусты','<p>Покупатели уйдут без покупок. Можно завершить день без открытия магазина и дождаться урожая.</p>','open:force','Всё равно открыть');
+      if (!a && !offerings(s).length) {
+        return confirmBox('Витрины пусты','<p>Покупатели уйдут без покупок. Можно завершить день без открытия магазина и дождаться урожая.</p>','open:force','Всё равно открыть');
       }
       commit('open');
       return toast('Магазин открыт');
@@ -226,10 +300,12 @@ async function action(key) {
     case 'end':
       return confirmBox('Завершить день '+s.day+'?',(s.beds.some(thirsty)?
         '<p class="warn">Неполитые растения сегодня не вырастут.</p>':'')+summary(s.stats)+
+        '<details><summary>Спрос и отказы</summary>'+breakdown(s.stats)+'</details>'+
         '<p>Наступит утро. Придут заказы и обновятся цены.</p>','next','Начать день '+(s.day+1));
     case 'next':
       apply('nextDay',{},780);
       fraction=0;
+      ui.sale=null;
       ui.tool=game.state.beds.some(b=>b.crop && b.growth>=crops[b.crop].days)?'basket':'hoe';
       go('garden');
       return toast(game.state.news[0].text);
@@ -237,43 +313,101 @@ async function action(key) {
     case 'seed':
       ui.seed=a;
       ui.tool='seeds';
+      ui.pan=false;
       back();
-      return render();
-    case 'bed': return garden(id);
-    case 'remove': return commit('farm',{tool:'spade',index:id});
+      render();
+      return tip('seeds');
+    case 'bed': {const gesture={};garden(id,gesture);return finish(gesture);}
+    case 'remove': commit('farm',{tool:'spade',index:id});updateBed(id);return;
     case 'bag': return show(bag(s));
-    case 'cell': return shopCell(id);
-    case 'place':
-      check(s.phase!=='open' && !s.customers.length,'Оборудование можно двигать только до или после смены');
+    case 'collect': return commit('scrub',{tool:'hand',id});
+    case 'place': {
+      check(s.phase!=='open' && !s.customers.length,'Перестановка доступна до или после смены');
       go('shop');
-      ui.moving=keyOf(a);
+      const f=s.fixtures.find(p=>p.id===id);
+      ui.moving={id:keyOf(a),cell:f?.cell??(a==='register'?s.register:null),turn:f?.turn||0};
+      render();
+      return toast('Выберите свободное место в зале');
+    }
+    case 'turn': ui.moving.turn=ui.moving.turn?0:90;return render();
+    case 'position': ui.moving.cell=id;return render();
+    case 'confirmPlace': apply('place',ui.moving);ui.moving=null;return render();
+    case 'cancelPlace': ui.moving=null;return render();
+    case 'fixture':
+      back();
+      ui.part=s.fixtures.find(f=>f.id===id).sections[0].id;
+      ui.fill=false;ui.units=1;ui.source='bag';
+      return render(true);
+    case 'leaveFixture': return go(ui.page);
+    case 'source':
+    case 'fill': {
+      if(name==='source') ui.source=a;
+      else ui.fill=!ui.fill;
+      const t=document.createElement('template');
+      t.innerHTML=fixtureView(s,ui);
+      patch($('.tray-head'),t.content.querySelector('.tray-head').innerHTML);
       return render();
-    case 'shelf': return show(shelfView(s,id));
+    }
+    case 'part':
+      if(ui.transferFrom && id!==ui.transferFrom)
+        return moveStock(ui.transferFrom,id,section(s,ui.transferFrom).product);
+      ui.part=id;ui.transferFrom=null;return render();
+    case 'shiftPart': ui.transferFrom=ui.transferFrom?null:ui.part;return render();
+    case 'load': return moveStock(ui.source,Number(b)||ui.part,a);
+    case 'between': if(id!==Number(b)) moveStock(id,Number(b),section(s,id).product);return;
+    case 'take': {
+      const from=Number(b)||ui.part;
+      return moveStock(from,ui.source,section(s,from).product,a==='all');
+    }
     case 'prices': return show(prices(s));
-    case 'price': return show(priceView(s,a));
+    case 'price': ui.price=a;return show(priceView(s,a));
+    case 'adjust': {
+      const value=$('#price');
+      value.value=id?clamp(Math.round(Number(value.value)*(1+id*Number($('#percent').value)/100)),1,9999):s.market.goods[ui.price].price;
+      value.dispatchEvent(new Event('input',{bubbles:true}));
+      return;
+    }
     case 'set': return commit('setPrice',{product:a,price:$('#price').valueAsNumber});
     case 'move': return show(transfer(s,keyOf(a),Number(b),Number(c)));
     case 'all': $('#quantity').value=$('#quantity').max; return;
     case 'send':
       return commit('move',{from:keyOf(a),id:Number(b),to:keyOf($('#to').value),quantity:$('#quantity').valueAsNumber});
-    case 'scan': return commit('scan',{id,index:Number(b)},820);
+    case 'scan':
+      commit('scan',{id,unit:Number(b)},820);
+      const laser=$('#scanner');
+      if(laser) {
+        laser.classList.remove('flash');
+        void laser.offsetWidth;
+        laser.classList.add('flash');
+      }
+      return;
+    case 'return': return commit('change',{id,remove:Number(b)});
     case 'note': return commit('change',{id,note:Number(b)});
     case 'pay': {
       const first=queueHead(s);
       check(first?.id===id,'Покупатель уже ушёл');
-      if (first.method==='cash' && !b && changeGiven(first)!==due(first)) {
+      if(first.method==='cash' && !b && changeGiven(first)!==due(first)) {
         return confirmBox('Сдача не совпадает',`<p>Вместо ${rub(total(first))} вы получите ${rub(first.tender-changeGiven(first))}. Покупатель останется недоволен.</p>`,
           'pay:'+id+':yes','Завершить с ошибкой','danger');
       }
+      ui.sale={amount:first.method==='cash'?first.tender-changeGiven(first):total(first)};
       return commit('pay',{id},1050);
     }
-    case 'category': ui.category=a; return render(true);
-    case 'buy': return show(purchase(s,a));
-    case 'order': return commit('order',{item:a,quantity:$('#quantity').valueAsNumber});
-    case 'upgrade':
-      if (b) return commit('upgrade',{id:a});
-      return confirmBox(upgrades[a].name,'<p>'+upgrades[a].info+'</p>','upgrade:'+a+':yes','Купить за '+rub(priceOf(s,a)));
+    case 'category':
+      ui.category=a;
+      return go('truck');
+    case 'buy': ui.detail=a;return show(purchase(s,a));
+    case 'review': ui.detail=null;return show(reviewCart(s));
+    case 'cart': {
+      const count=s.cart.items[a]||0;
+      apply('editCart',{key:a,quantity:count+Number(b)});
+      render();
+      if(dialog.open) show(ui.detail?purchase(game.state,ui.detail):reviewCart(game.state));
+      return;
+    }
+    case 'payCart': return commit('purchaseCart',{revision:id,day:Number(b),total:Number(c)});
     case 'aid': return commit('aid');
+
     case 'reset':
       if (a) return replace(createGame());
       return confirmBox('Начать заново?','<p>Текущий прогресс будет удалён. Сохраните копию через экспорт, если хотите вернуться к этой игре.</p>','reset:yes','Удалить и начать','danger');
@@ -289,18 +423,21 @@ document.addEventListener('click',e=>{
   if (e.target===dialog && !dialog.querySelector(':hover')) return back();
   const button=e.target.closest('button');
   if (!button?.dataset.action) return;
-  if (e.detail && /^(bed|cell|scan):/.test(button.dataset.action)) return;
+  if (e.detail && button.closest('.viewport,.item,.supply,.pick,.compartment')) return;
   run(button.dataset.action);
 });
 document.addEventListener('keydown',e=>{
-  if (dialog.open || e.target.matches('input,select,button') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (dialog.open || ui.part || e.target.matches('input,select,button') || e.ctrlKey || e.metaKey || e.altKey) return;
   if(e.code==='Space'){e.preventDefault();run('pause');}
   const keys=ui.page==='garden'?start.tools:ui.page==='shop'?['cursor','shelf','stats',...start.cleaning]:[];
   if(keys[Number(e.key)-1]) selectTool(keys[Number(e.key)-1]);
 });
 document.addEventListener('input',e=>{
-  const order=$('#order');
-  if(e.target.id==='quantity' && order) order.textContent='Заказать за '+rub(Number(order.dataset.price)*Number(e.target.value));
+  if(e.target.id==='units') ui.units=e.target.valueAsNumber;
+  if(e.target.id==='price') {
+    const n=e.target.valueAsNumber;
+    patch($('#predictions'),n>0?priceInfo(game.state,ui.price,n):'Укажите цену');
+  }
 });
 document.addEventListener('change',async e=>{
   const el=e.target;
@@ -310,11 +447,7 @@ document.addEventListener('change',async e=>{
       field.max=Math.min(Number(el.dataset.available),Number(el.selectedOptions[0].dataset.space));
       field.value=Math.min(Number(field.value),Number(field.max));
       $('#limit').textContent='Вместится до '+field.max+' шт.';
-    } else if (el.id==='assignment') {
-      const id=Number(el.dataset.shelf);
-      apply('assign',{id,product:el.value||null});
-      render();
-      show(shelfView(game.state,id));
+
     } else if (el.id==='background' && el.files.length) {
       const file=el.files[0];
       el.value='';
@@ -336,72 +469,18 @@ document.addEventListener('change',async e=>{
     }
   } catch(error) {report(error);}
 });
-// Keep tracking the gesture on the stable screen element as individual tiles change.
-function under(x,y) {
-  return document.elementFromPoint(x,y)?.closest('[data-action]')?.dataset.action;
+const cancelGestures=gestures(screen,{data:()=>({ui,state:game.state}),run,work:garden,clean,finish,report});
+new ResizeObserver(()=>layout(ui)).observe(screen);
+function freeze(hidden) {
+  stopped=hidden;
+  lastTick=performance.now();
+  if(hidden) {
+    cancelGestures();
+    clearInterval(timer);
+    timer=undefined;
+  } else timer??=setInterval(advance,100);
+  document.body.classList.toggle('still',hidden||game.state.paused||!game.state.settings.animations);
 }
-screen.addEventListener('pointerdown',e=>{
-  if (e.button!==0 || !e.isPrimary || dialog.open || drag) return;
-  const key=under(e.clientX,e.clientY);
-  if (!key && e.pointerType==='mouse' && e.target.closest('.viewport')) {
-    screen.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,key:'pan'};
-    return;
-  }
-  if (!key || !/^(bed|cell|scan):/.test(key)) return;
-  e.preventDefault();
-  screen.setPointerCapture(e.pointerId);
-  const clean=key.startsWith('cell:') && start.cleaning.includes(ui.cleaner);
-  drag={id:e.pointerId,key,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,
-    seen:new Set([key]),clean};
-  if (key.startsWith('bed:') || clean && e.target.closest('.dirty')) run(key);
-});
-screen.addEventListener('pointermove',e=>{
-  if (!drag || drag.id!==e.pointerId || dialog.open) return;
-  const {x,y,key}=drag;
-  const distance=Math.hypot(e.clientX-x,e.clientY-y);
-  if (key==='pan') {
-    $('.viewport')?.scrollBy(x-e.clientX,y-e.clientY);
-    drag.x=e.clientX;
-    drag.y=e.clientY;
-    return;
-  }
-  if (distance<9) return;
-  drag.x=e.clientX;
-  drag.y=e.clientY;
-  if (key.startsWith('scan:')) {
-    if (!drag.ghost) {
-      const item=screen.querySelector(`[data-action="${key}"]`);
-      if (!item) return;
-      drag.ghost=item.cloneNode(true);
-      drag.ghost.classList.add('ghost');
-      document.body.append(drag.ghost);
-    }
-    drag.ghost.style.left=e.clientX+'px';
-    drag.ghost.style.top=e.clientY+'px';
-  } else {
-    const steps=Math.ceil(distance/20);
-    for(let i=1;i<=steps;i++) {
-      const target=under(x+(drag.x-x)*i/steps,y+(drag.y-y)*i/steps);
-      if (key.startsWith('bed:') && target?.startsWith('bed:') && !drag.seen.has(target)) {
-        drag.seen.add(target);
-        run(target);
-      }
-      if (drag.clean && target?.startsWith('cell:') && game.state.dirt.some(d=>d.cell===Number(target.split(':')[1]))) run(target);
-    }
-  }
-});
-function finishGesture(e) {
-  if (!drag || e.pointerId!==drag.id) return;
-  const {key,clean,startX,startY,ghost}=drag;
-  ghost?.remove();
-  drag=null;
-  if (e.type!=='pointerup' || dialog.open) return;
-  const short=Math.hypot(e.clientX-startX,e.clientY-startY)<12;
-  if (key.startsWith('scan:') && (short || document.elementFromPoint(e.clientX,e.clientY)?.closest('#scanner'))) run(key);
-  if (short && !clean && key.startsWith('cell:')) run(key);
-}
-for (const name of ['pointerup','pointercancel','lostpointercapture']) screen.addEventListener(name,finishGesture);
 
 function advance() {
   const now=performance.now(), elapsed=Math.min(1,(now-lastTick)/1000);
@@ -412,9 +491,9 @@ function advance() {
   if (fraction<1) return;
   const oldHead=queueHead(s)?.id;
   const oldPhase=s.phase;
-  const before=s.customers.map(c=>c.id+c.stage).join();
+  const before=s.customers.map(c=>c.id+c.stage+c.basket.length).join();
   while (fraction>=1) {game.tick(); fraction--;}
-  const changed=before!==s.customers.map(c=>c.id+c.stage).join();
+  const changed=before!==s.customers.map(c=>c.id+c.stage+c.basket.length).join();
   persist();
   header();
   if (oldPhase!==s.phase) toast(s.news[0].text);
@@ -422,16 +501,21 @@ function advance() {
     if(queueHead(s) && ui.page!=='register') {toast('Покупатель ждёт на кассе');beep(740);}
     if (dialog.querySelector('[data-action^="pay:"]')) back();
   }
-  if (changed && ['shop','register','stats','crate'].includes(ui.page)) render();
+  if(ui.page==='shop' && !ui.part) redrawShop();
+  if(changed && (ui.part || ['stats','crate'].includes(ui.page))) render();
+  if(ui.page==='register' && oldHead!==queueHead(s)?.id) {
+    if(queueHead(s)) ui.sale=null;
+    render();
+  }
   if ($('#patience') && queueHead(s)) $('#patience').value=queueHead(s).left;
 }
-document.addEventListener('visibilitychange',()=>{lastTick=performance.now();persist();});
-window.addEventListener('pagehide',()=>{persist();stopped=true;});
-window.addEventListener('pageshow',()=>{lastTick=performance.now();stopped=false;});
+document.addEventListener('visibilitychange',()=>{persist();freeze(document.hidden);});
+window.addEventListener('pagehide',()=>{persist();freeze(true);});
+window.addEventListener('pageshow',()=>freeze(document.hidden));
 window.addEventListener('message',e=>{
-  if (embedded && e.source===parent && e.origin===location.origin && e.data==='gandm:stop') {
+  if(embedded && e.source===parent && e.origin===location.origin && e.data==='gandm:stop') {
     persist();
-    stopped=true;
+    freeze(true);
   }
 });
 try {
@@ -446,4 +530,5 @@ try {
 loadBackground();
 render(true);
 if (game.state.paused) resumePrompt();
-setInterval(advance,100);
+else if(!broken) tip('hoe');
+freeze(document.hidden);

@@ -5,6 +5,7 @@ import { market } from './balance.js';
 export const categories = {
   seed:'Семена', feed:'Удобрения', garden:'Садовые инструменты',
   trade:'Торговое оборудование', storage:'Складское оборудование', clean:'Уборочный инвентарь',
+  farm:'Расширения хозяйства', unlock:'Разблокировка культур',
 };
 export const suppliers = {
   nursery:{name:'Питомник «Зелёный лист»', categories:['seed','feed','garden']},

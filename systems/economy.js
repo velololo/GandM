@@ -3,7 +3,7 @@ import {check, positive} from './utils.js';
 // Cash is paid in whole roubles. Batch and P&L values are integer kopecks.
 export function ledger(day) {
   return {day, revenue:0, purchases:0, investments:0, cogs:0, waste:0, discarded:0,
-    served:0, lost:0, sold:{}, demand:{}, changeError:0};
+    visitors:0, served:0, lost:0, sold:{}, demand:{}, missed:{}, changeError:0};
 }
 export function spend(s, amount, investment = false) {
   check(positive(amount) && s.cash >= amount, 'Недостаточно денег');
@@ -26,3 +26,5 @@ export function profit(entry) {
   // Seed/compost purchases enter expenses exactly once, when sold or discarded.
   return entry.revenue - entry.cogs - entry.waste - entry.investments;
 }
+export const gross=e=>e.revenue-e.cogs;
+export const cashFlow=e=>e.revenue-e.purchases-e.investments;

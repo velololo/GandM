@@ -1,135 +1,186 @@
 import { start } from '../data/balance.js';
 import { crops } from '../data/crops.js';
-import { products } from '../data/products.js';
+import { fixtures } from '../data/equipment.js';
 import { used, available, capacity } from '../systems/storage.js';
 import { supplyCount } from '../systems/inventory.js';
 import { stage, ripe, thirsty } from '../systems/farming.js';
 import { queue } from '../systems/customers.js';
-import { cleanliness, stains } from '../systems/cleaning.js';
-import { entrance } from '../systems/shop.js';
+import { cleanliness, stains, pattern } from '../systems/cleaning.js';
+import { canPlace, dimensions, xy, width } from '../systems/shop.js';
 import { clock } from '../systems/time.js';
 import { screens, toolNames, btn, icon, control, rub, disabled } from './common.js';
 
+export const mainPages=['garden','shop','crate','register','truck'];
+export const storeTools=['cursor','shelf','stats',...start.cleaning];
+export const hints={
+  hoe:'Проведите мотыгой по грядкам',seeds:'Проведите семенами по подготовленной земле',
+  water:'Полейте грядки с каплей. Затем завершите день',feed:'Внесите компост до созревания',
+  spade:'Коснитесь грядки, чтобы очистить её',basket:'Соберите урожай и откройте рюкзак',
+  cursor:'Нажмите на витрину, чтобы выложить товар',hand:'Коснитесь мусора или перетащите его на значок руки',
+  broom:'Сметите пыль движением веника',mop:'Проведите по следам и пятнам',
+  pan:'Перетаскивайте поле. Два пальца меняют масштаб',
+};
 export function sidebar(s,ui) {
   const size=queue(s).length;
   return `<div class="brand">${icon('raptor')}<div>Raptor’s<small>Garden &amp; Market</small></div></div>
-    <nav>${Object.entries(screens).map(([id,name])=>btn('go:'+id,icon(id)+
-      `<span>${name}</span>`+(id==='register' && size ? `<b class="badge">${size}</b>` : '')+
-      (ui.page===id ? icon('arrow') : ''),ui.page===id?'active':'',`title="${name}"`)).join('')}</nav>
-    <div class="side-base">
-      ${btn('end',icon('moon')+'Завершить день','night',disabled(s.phase==='open'||s.customers.length))}
-      <div class="farmer"></div>
-    </div>`;
+    <nav>${mainPages.map(id=>btn('go:'+id,icon(id)+`<span>${screens[id]}</span>`+
+      (id==='register' && size?`<b class="badge">${size}</b>`:'')+(id===ui.page?icon('arrow'):''),
+      ui.page===id?'active':'')).join('')}</nav>
+    <div class="side-base">${btn('menu',icon('more')+'Ещё','soft')}<div class="farmer"></div></div>`;
 }
 export function hud(s,ui) {
-  const isOpen=s.phase==='open', closing=s.phase==='closing';
-  const size=queue(s).length;
+  const open=s.phase==='open',closing=s.phase==='closing',n=queue(s).length;
+  const day=btn('end',icon('moon')+(closing?'Следующий день':'Завершить день'),'night',disabled(open||s.customers.length));
   return `<div class="numbers">
     <strong class="balance" title="Баланс">${icon('coin')}${rub(s.cash)}</strong>
-    <span title="Игровой день">${icon('sun')}День ${s.day}</span>
-    <span title="Игровое время">${icon('clock')}${clock(s)}</span>
-    <span title="Репутация из 5">${icon('star')}${s.rating.toFixed(1).replace('.',',')}</span>
-    ${btn('go:register',icon('people')+size,'people '+(size?'waiting':''),'title="В очереди"')}
-  </div>
-  <div class="shift">
-    <span class="status ${isOpen?'live':''}">${isOpen?'Открыт':closing && s.customers.length?'Закрытие':'Закрыт'}</span>
-    ${closing ? btn(s.customers.length?'go:register':'end',s.customers.length?'К кассе':'Новый день','primary') :
-      btn(isOpen?'close':'open',icon(isOpen?'close':'play')+(isOpen?'Закрыть':'Открыть')+' магазин',isOpen?'danger':'primary')}
-    ${btn('end',icon('moon')+'<span>День</span>','night mobile-day',disabled(isOpen||s.customers.length)+' title="Завершить день"')}
-    ${control('pause',s.paused?'play':'pause',s.paused?'Продолжить':'Пауза',s.paused?'paused':'')}
+    <span>${icon('sun')}День ${s.day}</span>
+    <span>${icon('clock')}${clock(s)}</span>
+    <span class="rep">${icon('star')}${s.rating.toFixed(1).replace('.',',')}</span>
+    ${btn('go:register',icon('people')+n,'people '+(n?'waiting':''),'title="В очереди"')}
+    ${control('fold','fold',ui.fold?'Показать смену':'Свернуть смену','fold')}
+    ${control('menu','more','Ещё','more'+(s.unread?' unread':''))}
+  </div><div class="shift">
+    <span class="status ${open?'live':''}">${open?'Открыт':closing && s.customers.length?'Закрытие':'Закрыт'}</span>
+    ${open?btn('close','Закрыть магазин','danger'):closing?
+      (s.customers.length?btn('go:register','К кассе','primary'):''):btn('open',icon('play')+'Открыть магазин','primary')}
+    ${open||s.customers.length?btn('pause',icon(s.paused?'play':'pause')+(s.paused?'Продолжить':'Пауза'),'soft'):day}
     ${control('news','bell','Уведомления',s.unread?'unread':'')}
-    ${ui.embedded ? control('exit','exit','Вернуться в SillyTavern') : ''}
+    ${ui.embedded?control('exit','exit','Вернуться в SillyTavern'):''}
   </div>`;
 }
-function toolButton(name,current,i,n,custom) {
-  return btn('tool:'+name,`<kbd>${i+1}</kbd>${icon(custom||name)}<span>${toolNames[name]}</span>${n==null?'':`<b class="counter">${n}</b>`}`,
-    'tool'+(name===current?' selected':''),`aria-pressed="${name===current}" title="${toolNames[name]}"`);
-}
 export function bedView(b,i) {
-  const c=crops[b.crop];
-  let plants='',marker='';
-  if (c) {
-    const ready=ripe(b);
-    const sprite=ready?c.stages[2]:b.growth?c.stages[1]:c.stages[0];
-    const leaf=sprite==='leaves';
-    plants=`<span class="plants ${ready?'ripe':b.growth?'growing':'new'}">${icon(leaf?'sprout':sprite).repeat(6)}</span>`;
-    marker=`<span class="crop-label">${icon(ready?'check':thirsty(b)?'drop':c.id)} ${c.name} <small>${b.growth}/${c.days}</small>${b.fed?icon('feed'):''}</span>`;
-  }
+  const c=crops[b.crop],ready=ripe(b);
   const label=`Грядка ${i+1} · ${c?c.name+' · ':''}${stage(b)}`;
-  return btn('bed:'+i,`<span class="soil"></span><span class="sign">${i+1}</span>${plants||(!b.tilled?icon('plus','cross'):'')}${marker}`,
-    'bed'+(b.tilled?' tilled':'')+(b.water?' wet':'')+(ripe(b)?' ready':''),`title="${label}" aria-label="${label}"`);
+  const phase=ready?'ripe':b.growth===0?'sown':b.growth<c.days/2?'new':'growing';
+  const sprout=ready?icon(c.stages[2]):!b.growth?'<i class="grain"></i>':icon('sprout');
+  return btn('bed:'+i,`<span class="soil"></span><span class="sign">${i+1}</span>
+    ${c?`<span class="plants ${phase}">${sprout.repeat(6)}</span>
+      <span class="crop-label">${icon(ready?'check':thirsty(b)?'drop':c.id)} ${c.name} ${b.growth}/${c.days}${b.fed?icon('feed'):''}</span>`:
+      !b.tilled?icon('plus','cross'):''}`,
+    'bed'+(b.tilled?' tilled':'')+(b.water?' wet':'')+(ready?' ready':'')+(b.fed?' fed':'')+(thirsty(b)?' dry':''),
+    `title="${label}" aria-label="${label}"`);
 }
-function gardenTools(s,ui) {
-  const counts={feed:supplyCount(s,'fertilizer'),seeds:ui.seed?supplyCount(s,ui.seed):null};
-  const tips={
-    hoe:s.beds.every(b=>b.tilled)?'Выберите семена для посадки':'Проведите мотыгой по грядкам, чтобы подготовить почву',
-    seeds:`${crops[ui.seed]?.name} · Нажмите на подготовленную грядку`,
-    water:s.beds.some(thirsty)?'Полейте грядки со значком капли':'Для роста растений завершите день',
-    feed:'Внесите удобрение до созревания урожая',
-    basket:'Соберите созревшие растения в рюкзак',
-    spade:'Выберите грядку, чтобы очистить её',
-  };
-  return `<div class="tool-group">
-      <div class="hint">${icon('info')}${tips[ui.tool]}</div>
-      <div class="toolbar">${start.tools.map((id,i)=>toolButton(id,ui.tool,i,counts[id],id==='seeds' && ui.seed)).join('')}</div>
-    </div>
-    ${btn('bag',icon('bag')+`<span>${used(s.bag)}/${capacity(s,'bag')}</span>`,'tool pack','title="Рюкзак"')}`;
-}
-function shopTools(s,ui) {
-  const hints={cursor:'Выберите полку для выкладки или кассу для оплаты', hand:'Соберите мусор рукой',
-    broom:'Проведите веником по пыли несколько раз',mop:'Потрите шваброй пятна и следы обуви'};
-  return `<div class="tool-group">
-    <div class="hint">${icon('info')}${ui.moving?'Выберите свободное место в зале':hints[ui.cleaner]}</div>
-    <div class="toolbar">${['cursor','shelf','stats',...start.cleaning].map((id,i)=>toolButton(id,ui.cleaner,i)).join('')}</div></div>
-    ${btn('bag',icon('bag')+`<span>${used(s.bag)}/${capacity(s,'bag')}</span>`,'tool pack','title="Рюкзак"')}`;
-}
-export function shopGrid(s,ui) {
-  const atDoor=entrance(s);
-  const visitors=new Map();
-  for (const c of s.customers) {
-    const goal=s.shelves.find(p=>c.wants.includes(p.product) && p.cell!==null);
-    const cell = c.stage==='entry' ? atDoor : c.stage==='search' ? goal?.cell ?? atDoor : s.register;
-    visitors.set(cell,(visitors.get(cell)||0)+1);
+export function tools(s,ui) {
+  const shop=ui.page==='shop';
+  if(shop && ui.moving) {
+    const f=s.fixtures.find(p=>p.id===ui.moving.id);
+    return `<div class="move-bar">${btn('cancelPlace','Отмена','soft')}
+      ${f && fixtures[f.type].turns.length>1?btn('turn','Повернуть','soft'):''}
+      ${btn('confirmPlace','Поставить','primary',disabled(!canPlace(s,ui.moving)))}</div>`;
   }
-  return Array.from({length:s.rows*start.columns},(_,i)=>{
-    const shelf=s.shelves.find(p=>p.cell===i);
-    const dirt=s.dirt.find(d=>d.cell===i);
-    let visual='', desc='Свободно';
-    if (shelf) {
-      const n=shelf.lots.reduce((a,l)=>a+available(l),0);
-      desc='Полка '+(s.shelves.indexOf(shelf)+1);
-      const item=products[shelf.product];
-      visual=icon('shelf','fixture')+`<span class="cell-tag">${item?icon(item.icon)+item.name+' · '+n:desc}</span>`;
-    } else if (i===s.register) {
-      desc='Касса';
-      visual=icon('register','fixture')+'<span class="cell-tag">Касса</span>';
-    } else if (i===atDoor) {
-      desc='Вход';
-      visual='<span class="door">Вход</span>';
-    } else if (dirt) {
-      const stain=stains[dirt.type];
-      desc=stain.name+' · '+toolNames[stain.tool];
-      visual=`<span class="stain" style="opacity:${0.35+0.65*dirt.left/5}">${icon(dirt.type)}</span>`;
-    } else if (ui.moving) visual=icon('plus');
-    if (visitors.has(i)) visual+=`<span class="shopper">${icon('people')}${visitors.get(i)}</span>`;
-    return btn('cell:'+i,visual,'tile'+(dirt?' dirty':'')+(ui.moving?' placing':''),`title="${desc}" aria-label="${desc}"`);
+  const counts={feed:supplyCount(s,'fertilizer'),seeds:ui.seed?supplyCount(s,ui.seed):null,
+    shelf:s.fixtures.some(f=>f.cell===null)?s.fixtures.filter(f=>f.cell===null).length:null};
+  const items=(shop?storeTools:start.tools).map((id,i)=>{
+    const active=!ui.pan && id===(shop?ui.cleaner:ui.tool);
+    return btn('tool:'+id,`<kbd>${i+1}</kbd>${icon(id==='seeds' && ui.seed?ui.seed:id)}
+    <span>${toolNames[id]}</span>${counts[id]==null?'':`<b class="counter">${counts[id]}</b>`}`,
+    'tool'+(active?' selected':''),`aria-pressed="${active}" title="${toolNames[id]}"`);
+  });
+  return `<div class="toolbar">${items.join('')}</div>
+    ${btn('bag',icon('bag')+`<span>${used(s.bag)}/${capacity(s,'bag')}</span>`,'tool pack','title="Рюкзак"')}`;
+}
+export function display(f,s,open=false,selected=null) {
+  const spec=fixtures[f.type];
+  const parts=f.sections.map((p,i)=>{
+    const qty=used(p.lots), n=p.lots.reduce((a,l)=>a+available(l),0);
+    const markers=spec.layout==='bins'?6:open?8:4;
+    const pile=p.product?icon(p.product).repeat(Math.ceil(n/p.capacity*markers)):'';
+    const item=p.product?crops[p.product]?.name:'Пусто';
+    if(!open) return '<span class="mini-pile">'+pile+'</span>';
+    return `<div class="slot ${p.id===selected?'chosen':''}" data-slot="${p.id}">
+      ${btn('part:'+p.id,`<span class="fruit-pile">${pile||icon(qty?'lock':'plus')}</span>
+        <span class="qty">${n}/${p.capacity}${n<qty?' · '+icon('lock')+(qty-n):''}</span>`,
+        'pick',`aria-label="Секция ${i+1} · ${item}"`)}
+      ${p.product?btn('price:'+p.product,rub(s.prices[p.product]),'tag'):''}
+    </div>`;
   }).join('');
+  return `<span class="cabinet ${f.type} ${spec.layout} ${open?'large':''}"><img draggable="false" alt="" src="${open?spec.open:spec.sprite}">
+    <span class="bays">${parts}</span></span>`;
+}
+function coords(s,cell,[w,h]=[1,1]) {
+  const [x,y]=xy(cell);
+  return `left:${100*x/width}%;top:${100*y/s.rows}%;width:${100*w/width}%;height:${100*h/s.rows}%`;
+}
+const register='<img alt="Касса" draggable="false" src="assets/shop/register.svg">';
+export function furniture(s) {
+  return btn('go:register',register,'furniture till',`style="${coords(s,s.register)}"`)+
+    s.fixtures.filter(f=>f.cell!==null).map(f=>btn('fixture:'+f.id,display(f,s),
+      'furniture'+(f.turn?' sideways':''),`aria-label="${fixtures[f.type].name}" style="${coords(s,f.cell,dimensions(f))}"`)).join('');
+}
+export function preview(s,ui) {
+  const m=ui.moving;
+  if(!m) return '';
+  const f=s.fixtures.find(p=>p.id===m.id);
+  const dims=f?dimensions({...f,turn:m.turn}):[1,1];
+  return Array.from({length:width*s.rows},(_,i)=>btn('position:'+i,icon('plus'),
+    'position '+(canPlace(s,{...m,cell:i})?'valid':'invalid'),`style="${coords(s,i)}" aria-label="Место ${i+1}"`)).join('')+
+    (m.cell===null?'':`<div class="furniture preview ${canPlace(s,m)?'valid':'invalid'} ${m.turn?'sideways':''}" style="${coords(s,m.cell,dims)}">${f?display(f,s):register}</div>`);
+}
+export function updatePeople(s) {
+  const layer=document.querySelector('.people-layer');
+  if(!layer) return;
+  for(const old of [...layer.children]) if(!s.customers.some(c=>old.id==='guest'+c.id)) old.remove();
+  for(const c of s.customers) {
+    let sprite=document.getElementById('guest'+c.id);
+    if(!sprite) {
+      sprite=document.createElement('span');
+      sprite.id='guest'+c.id;
+      sprite.className='guest';
+      sprite.innerHTML='<i></i><b></b>';
+      sprite.firstChild.style.backgroundPosition=(c.id%2)*100+'% '+(Math.floor(c.id/2)%2)*100+'%';
+      layer.append(sprite);
+    }
+    const [x,y]=xy(c.cell);
+    sprite.style.transform=`translate(${x*100}%,${y*100}%)`;
+    sprite.style.transitionDuration=0.8/s.settings.speed+'s';
+    sprite.style.zIndex=String(2+y);
+    const badge=c.stage==='queue'?String(queue(s).indexOf(c)+1):c.request?icon(c.request.product):'';
+    patch(sprite.lastChild,badge);
+  }
+}
+export function patch(el,html) {
+  if(el && el.lastMarkup!==html) {el.innerHTML=html;el.lastMarkup=html;}
+}
+export function updateDirt(s) {
+  const layer=document.querySelector('.debris-layer');
+  if(!layer) return;
+  for(const old of [...layer.children]) if(!s.dirt.some(d=>old.id==='dirt'+d.id)) old.remove();
+  for(const d of s.dirt) {
+    let el=document.getElementById('dirt'+d.id);
+    if(!el) {
+      el=document.createElement('span');
+      el.id='dirt'+d.id;
+      el.className='debris '+d.type;
+      el.title=stains[d.type].name;
+      el.style.left=100*d.x/width+'%';
+      el.style.top=100*d.y/s.rows+'%';
+      el.innerHTML=pattern(d.type).map(([x,y])=>
+        `<span style="left:${x*100}%;top:${y*100}%">${icon(d.type)}</span>`).join('');
+      layer.append(el);
+    }
+    d.parts.forEach((value,i)=>{
+      const part=el.children[i];
+      if(part.level!==value) {
+        part.style.opacity=value;
+        part.level=value;
+      }
+    });
+  }
 }
 export function scene(s,ui) {
-  const shop=ui.page==='shop', z=ui.zoom[ui.page];
-  const cells=shop?shopGrid(s,ui):s.beds.map(bedView).join('');
-  return `<section class="scene ${ui.page}" style="--zoom:${z};--rows:${shop?s.rows:s.beds.length/3}">
-    <div class="viewport"><div class="world">
-      <div class="terrain"></div>
-      <div class="board">${cells}</div>
-    </div></div>
+  const shop=ui.page==='shop';
+  return `<section class="scene ${ui.page}" style="--rows:${s.rows};--cols:${width}">
+    <div class="viewport"><div class="world"><div class="board">
+      ${shop?'<div class="threshold"></div><div class="fittings"></div><div class="debris-layer"></div><div class="people-layer"></div><div class="blueprint"></div>':s.beds.map(bedView).join('')}
+    </div></div></div>
     <div class="scene-hud">
-      <div class="place">${icon('pin')}${screens[ui.page]} ${shop?`<small>Чистота · ${cleanliness(s)}%</small>`:''}</div>
+      <div class="place">${icon('pin')}${screens[ui.page]}${shop?'<small id="purity">'+cleanliness(s)+'%</small>':''}</div>
       <div class="view-controls">
-        <div class="zoom">${control('zoom:-1','minus','Уменьшить')}${btn('zoom:0',Math.round(z*100)+'%','','title="Исходный масштаб"')}${control('zoom:1','plus','Увеличить')}</div>
-        ${control('expand','expand','На весь экран')}${control('help','help','Как играть')}
+        ${btn('pan',icon('pan')+'Камера','pan','aria-pressed="false"')}
+        <div class="zoom">${control('zoom:-1','minus','Уменьшить')}${btn('zoom:0','100%','','title="Исходный масштаб"')}${control('zoom:1','plus','Увеличить')}</div>
+        ${control('hint','help','Подсказка')}
       </div>
     </div>
-    <div class="dock">${shop?shopTools(s,ui):gardenTools(s,ui)}</div>
+    <div class="dock"></div>
   </section>`;
 }

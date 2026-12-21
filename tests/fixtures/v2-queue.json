@@ -1,0 +1,502 @@
+{
+  "version": 2,
+  "rng": 2471473513,
+  "sequence": 10,
+  "settings": {
+    "scale": 1,
+    "speed": 1,
+    "volume": 0.35,
+    "animations": true,
+    "theme": "light",
+    "background": "farm"
+  },
+  "day": 2,
+  "phase": "open",
+  "elapsed": 46,
+  "nextArrival": 53,
+  "paused": false,
+  "cash": 115,
+  "rating": 4.391559999999999,
+  "turnover": 0,
+  "aidDay": 0,
+  "beds": [
+    {
+      "tilled": true,
+      "crop": "lettuce",
+      "growth": 1,
+      "water": 0,
+      "fed": false,
+      "cost": 1500,
+      "cycles": 0
+    },
+    {
+      "tilled": false,
+      "crop": null,
+      "growth": 0,
+      "water": 0,
+      "fed": false,
+      "cost": 0,
+      "cycles": 0
+    },
+    {
+      "tilled": false,
+      "crop": null,
+      "growth": 0,
+      "water": 0,
+      "fed": false,
+      "cost": 0,
+      "cycles": 0
+    },
+    {
+      "tilled": false,
+      "crop": null,
+      "growth": 0,
+      "water": 0,
+      "fed": false,
+      "cost": 0,
+      "cycles": 0
+    },
+    {
+      "tilled": false,
+      "crop": null,
+      "growth": 0,
+      "water": 0,
+      "fed": false,
+      "cost": 0,
+      "cycles": 0
+    },
+    {
+      "tilled": false,
+      "crop": null,
+      "growth": 0,
+      "water": 0,
+      "fed": false,
+      "cost": 0,
+      "cycles": 0
+    }
+  ],
+  "supplies": [
+    {
+      "item": "radish",
+      "quantity": 8,
+      "unit": 12
+    },
+    {
+      "item": "lettuce",
+      "quantity": 4,
+      "unit": 15
+    },
+    {
+      "item": "carrot",
+      "quantity": 4,
+      "unit": 24
+    },
+    {
+      "item": "fertilizer",
+      "quantity": 3,
+      "unit": 18
+    }
+  ],
+  "bag": [
+    {
+      "id": 3,
+      "product": "radish",
+      "day": 1,
+      "quantity": 5,
+      "cost": 1111,
+      "reserved": 0
+    }
+  ],
+  "store": [
+    {
+      "id": 4,
+      "product": "carrot",
+      "day": 1,
+      "quantity": 3,
+      "cost": 200,
+      "reserved": 0
+    }
+  ],
+  "orders": [
+    {
+      "item": "carrot",
+      "quantity": 1,
+      "unit": 25,
+      "day": 3
+    }
+  ],
+  "levels": {
+    "beds": 0,
+    "bag": 1,
+    "room": 0,
+    "potato": 1,
+    "tomato": 0,
+    "berry": 0,
+    "pumpkin": 0
+  },
+  "gear": {
+    "shelf": 2,
+    "rack": 0,
+    "sprinkler": 0,
+    "kit": 0,
+    "till": 0
+  },
+  "rows": 4,
+  "register": 18,
+  "customers": [
+    {
+      "id": 8,
+      "wants": [
+        "radish",
+        "potato"
+      ],
+      "patience": 69,
+      "left": 46,
+      "budget": 252,
+      "capacity": 4,
+      "sensitivity": 0.9820269292686135,
+      "satisfaction": 0.84,
+      "stage": "queue",
+      "browse": 0,
+      "method": "cash",
+      "basket": [
+        {
+          "shelf": 1,
+          "lot": 5,
+          "product": "radish",
+          "price": 12
+        },
+        {
+          "shelf": 1,
+          "lot": 5,
+          "product": "radish",
+          "price": 12
+        }
+      ],
+      "scanned": 2,
+      "change": [
+        1
+      ],
+      "tender": 30
+    },
+    {
+      "id": 10,
+      "wants": [
+        "radish",
+        "carrot"
+      ],
+      "patience": 72,
+      "left": 72,
+      "budget": 307,
+      "capacity": 3,
+      "sensitivity": 1.209084996720776,
+      "satisfaction": 0.84,
+      "stage": "queue",
+      "browse": 0,
+      "method": "card",
+      "basket": [
+        {
+          "shelf": 1,
+          "lot": 5,
+          "product": "radish",
+          "price": 12
+        },
+        {
+          "shelf": 1,
+          "lot": 5,
+          "product": "radish",
+          "price": 12
+        }
+      ],
+      "scanned": 0,
+      "change": [],
+      "tender": 0
+    }
+  ],
+  "dirt": [
+    {
+      "cell": 0,
+      "type": "trash",
+      "left": 5
+    },
+    {
+      "cell": 3,
+      "type": "spot",
+      "left": 5
+    },
+    {
+      "cell": 8,
+      "type": "spot",
+      "left": 5
+    },
+    {
+      "cell": 12,
+      "type": "dust",
+      "left": 5
+    }
+  ],
+  "prices": {
+    "radish": 12,
+    "lettuce": 23,
+    "carrot": 24,
+    "potato": 28,
+    "tomato": 46,
+    "berry": 74,
+    "pumpkin": 235
+  },
+  "history": [
+    {
+      "day": 1,
+      "revenue": 0,
+      "purchases": 0,
+      "investments": 71000,
+      "cogs": 0,
+      "waste": 0,
+      "discarded": 0,
+      "served": 0,
+      "lost": 0,
+      "sold": {},
+      "demand": {},
+      "changeError": 0
+    }
+  ],
+  "stats": {
+    "day": 2,
+    "revenue": 0,
+    "purchases": 2500,
+    "investments": 35000,
+    "cogs": 0,
+    "waste": 0,
+    "discarded": 0,
+    "served": 0,
+    "lost": 2,
+    "sold": {},
+    "demand": {
+      "lettuce": 2,
+      "potato": 2,
+      "radish": 2,
+      "carrot": 2
+    },
+    "changeError": 0
+  },
+  "news": [
+    {
+      "day": 2,
+      "text": "Урожай созрел · грядок для сбора 1"
+    },
+    {
+      "day": 2,
+      "text": "Дефицит · Салат"
+    },
+    {
+      "day": 2,
+      "text": "Доставка · Торговая полка × 1"
+    }
+  ],
+  "unread": true,
+  "shelves": [
+    {
+      "id": 1,
+      "cell": 6,
+      "product": "radish",
+      "lots": [
+        {
+          "id": 5,
+          "product": "radish",
+          "day": 1,
+          "quantity": 19,
+          "cost": 3769,
+          "reserved": 4
+        },
+        {
+          "id": 6,
+          "product": "radish",
+          "day": 2,
+          "quantity": 5,
+          "cost": 745,
+          "reserved": 0
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "cell": null,
+      "product": null,
+      "lots": []
+    }
+  ],
+  "market": {
+    "label": "Дефицит · Салат",
+    "goods": {
+      "radish": {
+        "price": 15,
+        "trend": 0.021770966663025318,
+        "history": [
+          14,
+          15
+        ],
+        "demand": 1
+      },
+      "lettuce": {
+        "price": 29,
+        "trend": -0.034449370075017215,
+        "history": [
+          23,
+          29
+        ],
+        "demand": 1.288
+      },
+      "carrot": {
+        "price": 24,
+        "trend": -0.00248926208820194,
+        "history": [
+          24,
+          24
+        ],
+        "demand": 0.9
+      },
+      "potato": {
+        "price": 29,
+        "trend": 0.017702508000656963,
+        "history": [
+          28,
+          29
+        ],
+        "demand": 1.15
+      },
+      "tomato": {
+        "price": 45,
+        "trend": -0.03535290558356791,
+        "history": [
+          46,
+          45
+        ],
+        "demand": 1.1
+      },
+      "berry": {
+        "price": 76,
+        "trend": 0.02598761536180973,
+        "history": [
+          74,
+          76
+        ],
+        "demand": 0.82
+      },
+      "pumpkin": {
+        "price": 224,
+        "trend": -0.0047752932412549855,
+        "history": [
+          235,
+          224
+        ],
+        "demand": 0.75
+      }
+    },
+    "supplies": {
+      "radish": {
+        "price": 12,
+        "trend": -0.014213176695629954,
+        "history": [
+          12,
+          12
+        ]
+      },
+      "lettuce": {
+        "price": 15,
+        "trend": -0.0073584143305197355,
+        "history": [
+          15,
+          15
+        ]
+      },
+      "carrot": {
+        "price": 25,
+        "trend": 0.015062675792723893,
+        "history": [
+          24,
+          25
+        ]
+      },
+      "potato": {
+        "price": 37,
+        "trend": -0.009846889651380478,
+        "history": [
+          38,
+          37
+        ]
+      },
+      "tomato": {
+        "price": 60,
+        "trend": -0.031584824407473205,
+        "history": [
+          64,
+          60
+        ]
+      },
+      "berry": {
+        "price": 80,
+        "trend": -0.031825115089304745,
+        "history": [
+          86,
+          80
+        ]
+      },
+      "pumpkin": {
+        "price": 104,
+        "trend": -0.011860476471483706,
+        "history": [
+          105,
+          104
+        ]
+      },
+      "fertilizer": {
+        "price": 17,
+        "trend": -0.01508432704489678,
+        "history": [
+          18,
+          17
+        ]
+      },
+      "shelf": {
+        "price": 403,
+        "trend": 0.008067060867324472,
+        "history": [
+          390,
+          403
+        ]
+      },
+      "rack": {
+        "price": 628,
+        "trend": -0.0026283397385850546,
+        "history": [
+          640,
+          628
+        ]
+      },
+      "sprinkler": {
+        "price": 895,
+        "trend": 0.02847066482529044,
+        "history": [
+          850,
+          895
+        ]
+      },
+      "kit": {
+        "price": 766,
+        "trend": 0.032213295609690246,
+        "history": [
+          730,
+          766
+        ]
+      },
+      "till": {
+        "price": 1946,
+        "trend": 0.03281584720127284,
+        "history": [
+          1850,
+          1946
+        ]
+      }
+    }
+  }
+}

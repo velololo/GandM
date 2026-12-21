@@ -8,7 +8,7 @@ export const start = {
 
 export const time = {
   openHour: 8, closeHour: 18, shiftSeconds: 180, firstArrival: 3,
-  arrivals: [10, 16], browse: 4, speeds: [0.5, 1, 2, 3],
+  arrivals: [13, 20], browse: 2, speeds: [0.5, 1, 2, 3],
 };
 
 export const market = {
@@ -26,8 +26,12 @@ export const market = {
 
 export const visitors = {
   budget:[95, 360], patience:[65, 100], capacity:[2, 5], sensitivity:[0.8, 1.5],
-  preference:0.85, secondChoice:0.55, baseChance:0.96, priceImpact:1.45,
+  preference:0.42, secondChoice:0.52, baseChance:0.86, priceImpact:1.32,
   cardChance:0.56, notes:[10, 50, 100, 500], denominations:[500, 200, 100, 50, 20, 10, 5, 2, 1],
   missed:0.16, wait:0.32, error:0.7, dirt:0.35, reputationStep:0.08,
-  neutral:0.62, popularity:0.06, dirtChance:0.78, dirtLimit:12, scrubSteps:5,
+  neutral:0.62, popularity:0.06, dirtChance:0.62, dirtLimit:12, trackChance:.26,
+  substitution:.48, variety:.075, expansion:.23, extraBeds:.15, maxTraffic:2.8,
+  maxExtra:2, ratingBonus:.035, budgetGrowth:.28, units:3,
 };
+
+export const cleaning={radius:.39, speed:1.28, wideRadius:.55, wideSpeed:2.1};
