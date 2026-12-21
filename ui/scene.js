@@ -1,3 +1,8 @@
+import { workshops, productionFloor } from './factory.js';
+import { machine } from '../systems/factory.js';
+import { machines } from '../data/factory.js';
+import { units } from '../data/products.js';
+import { houseById } from '../systems/ranch.js';
 import { paddock, interior } from './ranch.js';
 import { buildings } from '../data/ranch.js';
 import { siteView } from './orchard.js';
@@ -11,7 +16,7 @@ import { supplyCount } from '../systems/inventory.js';
 import { stage, ripe, thirsty } from '../systems/farming.js';
 import { queue } from '../systems/customers.js';
 import { cleanliness, stains, pattern } from '../systems/cleaning.js';
-import { dimensions, xy, width, blocked, dirtCell, footprint } from '../systems/shop.js';
+import { dimensions, xy, doorColumn, blocked, dirtCell, footprint } from '../systems/shop.js';
 import { coords, register, rebuildBar } from './rebuild.js';
 import { clock } from '../systems/time.js';
 import { screens, toolNames, btn, icon, control, rub, disabled } from './common.js';
@@ -19,6 +24,7 @@ import { screens, toolNames, btn, icon, control, rub, disabled } from './common.
 export const mainPages=['garden','shop','crate','register','truck'];
 export const hints={
   composting:'Коснитесь отсека, чтобы внести 3 навоза. Через два дня коснитесь снова для сбора',
+  factory:'Установите станок на площадке. Коснитесь станка и загрузите сырьё в свободный слот.',
   yard:'Нажмите на площадку для установки или переноса постройки. Коснитесь здания для входа',
   ranchPan:'Перемещайте сцену. Отключите камеру для ухода',
   ration:'Проведите по кормушкам. Коснитесь животного для осмотра',
@@ -68,7 +74,7 @@ export function bedView(b,i) {
   const c=crops[b.crop],ready=ripe(b);
   const label=`Грядка ${i+1} · ${c?c.name+' · ':''}${stage(b)}`;
   const phase=ready?'ripe':b.growth===0?'sown':b.growth<c.days/2?'new':'growing';
-  const sprout=ready?icon(c.stages[2]):!b.growth?'<i class="grain"></i>':icon('sprout');
+  const sprout=c?.id==='wheat'?icon(c.stages[ready?2:b.growth?1:0]):ready?icon(c.stages[2]):!b.growth?'<i class="grain"></i>':icon('sprout');
   return btn('bed:'+i,`<span class="soil"></span><span class="sign">${i+1}</span>
     ${c?`<span class="plants ${phase}">${sprout.repeat(6)}</span>
       <span class="crop-label">${icon(ready?'check':thirsty(b)?'drop':c.id)}<span class="crop-text">${c.name} ${b.growth}/${c.days}</span>${b.fed?icon('feed'):''}</span>`:
@@ -83,26 +89,36 @@ export function tools(s,ui) {
   const counts={saplings:stock?supplyCount(s,stock):null,feed:supplyCount(s,'fertilizer'),seeds:ui.seed?supplyCount(s,ui.seed):null,
     shelf:s.fixtures.some(f=>f.cell===null)?s.fixtures.filter(f=>f.cell===null).length:null};
   const area=currentArea(ui);
-  if(area.id==='ranch' || area.id==='composter') return `<div class="yard-dock">
+  if(area.id==='factory'||area.id==='workroom') return `<div class="yard-dock">
+    ${btn('category:factory',icon('factory')+'Оборудование','soft')}${btn('category:packaging','Тара','soft')}
+    ${btn('bag',icon('bag')+used(s.bag)+'/'+capacity(s,'bag'),'soft')}</div>`;
+  const building=houseById(s,ui.houseId),price=buildings[area.id]?.prices?.[building?.level];
+  if(area.id==='composter') return `<div class="yard-dock">
     <strong>${icon('manure')} ${s.ranch.manure} · ${icon('feed')} ${counts.feed}</strong>
-    ${area.id==='ranch'?btn('category:livestock','Постройки и животные','soft'): '<span>3 навоза · 2 дня · 1 компост</span>'}
+    ${btn('process:load','Заполнить','soft')}${btn('process:collect','Забрать всё','soft')}
+    ${price?btn('upgradeHouse','Расширить · '+rub(price),'soft'):''}</div>`;
+  if(area.id==='ranch') return `<div class="yard-dock">
+    <strong>${icon('manure')} ${s.ranch.manure} · ${icon('feed')} ${counts.feed}</strong>
+    ${btn('category:livestock','Постройки и животные','soft')}
     ${btn('category:fodder',icon('hay')+'Корма','soft')}</div>`;
-  if(area.id==='coop'||area.id==='barn') {
-    counts.ration=supplyCount(s,area.id==='coop'?'grain':'hay');
+  if(['coop','barn','pigsty'].includes(area.id)) {
+    counts.ration=supplyCount(s,area.id==='coop'?'grain':area.id==='pigsty'?'pigFeed':'hay');
     counts.fork=s.ranch.manure;
   }
   const items=area.spec.tools.map((id,i)=>{
     const active=!area.pan && id===area.tool;
-    return btn('tool:'+id,`<kbd>${i+1}</kbd>${icon(id==='ration' && area.id==='barn'?'hay':id==='seeds' && ui.seed?ui.seed:id==='saplings' && stock?stock:id)}
+    return btn('tool:'+id,`<kbd>${i+1}</kbd>${icon(id==='ration' && area.id==='pigsty'?'pigFeed':id==='ration' && area.id==='barn'?'hay':id==='seeds' && ui.seed?ui.seed:id==='saplings' && stock?stock:id)}
     <span>${toolNames[id]}</span>${counts[id]==null?'':`<b class="counter">${counts[id]}</b>`}`,
     'tool'+(active?' selected':''),`aria-pressed="${active}" title="${toolNames[id]}"`);
   });
   return `<div class="toolbar">${items.join('')}</div>
+    ${area.id==='pigsty'&&price?btn('upgradeHouse',icon('upgrade')+rub(price),'tool'):''}
     ${shop?'':btn('bag',icon('bag')+`<span>${used(s.bag)}/${capacity(s,'bag')}</span>`,'tool pack','title="Рюкзак"')}`;
 }
 // Pack the visible fruit in staggered rows, from the front towards the back.
 function hamper(product,n,capacity,open) {
-  const count=Math.ceil(n/capacity*(open?18:12));
+  const max=open?18:12;
+  const count=products[product].base?Math.min(n/units(product),max):Math.ceil(n/capacity*max);
   const order=[2,3,1,4,0,5];
   return Array.from({length:count},(_,i)=>{
     const row=Math.floor(i/6),col=order[i%6];
@@ -114,16 +130,18 @@ function hamper(product,n,capacity,open) {
 export function display(f,s,open=false,selected=null) {
   const spec=fixtures[f.type];
   const parts=f.sections.map((p,i)=>{
-    const qty=used(p.lots), n=p.lots.reduce((a,l)=>a+available(l),0);
+    const qty=used(p.lots), n=p.lots.reduce((a,l)=>a+available(l)*units(l.product),0);
     const markers=spec.layout==='bins'?6:open?8:4;
     const pile=!p.product?'':spec.layout==='woven'?hamper(p.product,n,p.capacity,open):
+      products[p.product].base?icon(p.product).repeat(Math.min(n/units(p.product),markers)):
       icon(products[p.product].icon).repeat(Math.ceil(n/p.capacity*markers));
+    const pack=products[p.product]?.units;
     const item=p.product?products[p.product]?.name:'Пусто';
     if(!open) return '<span class="mini-pile">'+pile+'</span>'+
       (spec.layout==='woven'?`<span class="bin-count">${n}/${p.capacity}${p.product?'<span>'+rub(s.prices[p.product])+'</span>':''}</span>`:'');
     return `<div class="slot ${p.id===selected?'chosen':''}" data-slot="${p.id}">
       ${btn('part:'+p.id,`<span class="fruit-pile">${pile||icon(qty?'lock':'plus')}</span>
-        <span class="qty">${n}/${p.capacity}${n<qty?' · '+icon('lock')+(qty-n):''}</span>`,
+        <span class="qty">${pack?n/pack+' уп. · ':''}${n}/${p.capacity}${n<qty?' · '+icon('lock')+(qty-n):''}</span>`,
         'pick',`aria-label="Секция ${i+1} · ${item}"`)}
       ${p.product?btn('price:'+p.product,rub(s.prices[p.product]),'tag'):''}
     </div>`;
@@ -132,7 +150,7 @@ export function display(f,s,open=false,selected=null) {
     <span class="bays">${parts}</span></span>`;
 }
 export function furniture(s) {
-  const hidden=new Set(s.dirt.map(dirtCell));
+  const hidden=new Set(s.dirt.map(d=>dirtCell(s,d)));
   const trace='<span class="covered" title="Под оборудованием осталась грязь">'+icon('broom')+'</span>';
   return btn('go:register',register+(hidden.has(s.register)?trace:''),'furniture till',`data-object="register" style="${coords(s,s.register)}"`)+
     s.fixtures.filter(f=>f.cell!==null).map(f=>btn('fixture:'+f.id,display(f,s)+
@@ -153,7 +171,7 @@ export function updatePeople(s) {
       sprite.firstChild.style.backgroundPosition=(c.id%2)*100+'% '+(Math.floor(c.id/2)%2)*100+'%';
       layer.append(sprite);
     }
-    const [x,y]=xy(c.cell);
+    const [x,y]=xy(s,c.cell);
     sprite.style.transform=`translate(${x*100}%,${y*100}%)`;
     sprite.style.transitionDuration=0.8/s.settings.speed+'s';
     sprite.style.zIndex=String(2+y);
@@ -176,13 +194,13 @@ export function updateDirt(s) {
       el.id='dirt'+d.id;
       el.className='debris '+d.type;
       el.title=stains[d.type].name;
-      el.style.left=100*d.x/width+'%';
+      el.style.left=100*d.x/s.columns+'%';
       el.style.top=100*d.y/s.rows+'%';
       el.innerHTML=pattern(d.type).map(([x,y])=>
         `<span style="left:${x*100}%;top:${y*100}%">${icon(d.type)}</span>`).join('');
       layer.append(el);
     }
-    el.hidden=walls.has(dirtCell(d));
+    el.hidden=walls.has(dirtCell(s,d));
     d.parts.forEach((value,i)=>{
       const part=el.children[i];
       if(part.level!==value) {
@@ -196,21 +214,22 @@ export function updateDirt(s) {
 function territories(s,ui) {
   const tabs=Object.values(ui.areas).filter(a=>a.spec.label).map(({id,spec})=>{
     const locked=spec.requires && !s.levels[spec.requires];
-    return btn('area:'+id,icon(locked?'lock':id)+(id==='ranch'?'<span class="long-label">Животноводство</span><span class="short-label">Ферма</span>':spec.label),'territory',
+    return btn('area:'+id,icon(locked?'lock':id)+(id==='factory'?'<span class="long-label">Производство</span><span class="short-label">Цеха</span>':id==='ranch'?'<span class="long-label">Животноводство</span><span class="short-label">Ферма</span>':spec.label),'territory',
       `aria-label="${screens[id]}${locked?' · открыть в закупках':''}" aria-pressed="${ui.farmArea===id}"`);
   });
   return '<div class="territories" role="group" aria-label="Хозяйство">'+tabs.join('')+'</div>';
 }
 const boards={
-  ranch:paddock,coop:interior,barn:interior,composter:interior,
+  factory:workshops,workroom:productionFloor,pigsty:interior,ranch:paddock,coop:interior,barn:interior,composter:interior,
   orchard:s=>`<div class="board">${s.orchard.map(siteView).join('')}</div>`,
   garden:s=>`<div class="board">${s.beds.map(bedView).join('')}</div>`,
-  shop:s=>`<div class="board" data-rows="${s.rows}" style="--rows:${s.rows};--cols:${width}">
-    <div class="threshold"></div><div class="fittings"></div><div class="debris-layer"></div>
+  shop:s=>`<div class="board" data-rows="${s.rows}" data-columns="${s.columns}" style="--rows:${s.rows};--cols:${s.columns}">
+    <div class="threshold" style="left:${100*(doorColumn+.5)/s.columns}%"></div><div class="fittings"></div><div class="debris-layer"></div>
     <div class="people-layer"></div><div class="blueprint"></div></div>`,
 };
 export function scene(s,ui) {
   const {id,spec}=currentArea(ui);
+  const roomName=id==='workroom'?machines[machine(s,ui.houseId).type].name:buildings[id]?.name;
   return `<section class="scene ${id}">
     <div class="viewport"><div class="world">
       <div class="scenery" aria-hidden="true" style="--cut:${spec.edge};--rim-cut:${spec.foot}">
@@ -219,7 +238,7 @@ export function scene(s,ui) {
       ${boards[id](s,ui)}
     </div></div>
     <div class="scene-hud">
-      ${buildings[id]?btn('leaveHouse',icon('arrow')+buildings[id].name,'place return-yard','aria-label="На участок"'):spec.label?territories(s,ui):`<div class="place">${icon('pin')}<span>${screens[id]}<small id="purity">Чистота ${cleanliness(s)}%</small></span>${btn('bag',icon('bag')+'<span class="pack-stock"></span>','compact-pack','aria-label="Рюкзак" title="Рюкзак"')}</div>}`}
+      ${roomName?btn('leaveHouse',icon('arrow')+roomName,'place return-yard','aria-label="На участок"'):spec.label?territories(s,ui):`<div class="place">${btn('contracts','Опт · заказы<small id="purity">Чистота '+cleanliness(s)+'%</small>','order-board')}${btn('bag',icon('bag')+'<span class="pack-stock"></span>','compact-pack','aria-label="Рюкзак" title="Рюкзак"')}</div>`}
       <div class="view-controls">
         ${btn('pan',icon('pan')+'Камера','pan','aria-pressed="false"')}
         <div class="zoom">${control('zoom:-1','minus','Уменьшить')}${btn('zoom:0','100%','','title="Исходный масштаб"')}${control('zoom:1','plus','Увеличить')}</div>

@@ -125,3 +125,6 @@ dialog[open] {animation:open .18s ease-out}
   .fixture-entry {grid-template-columns:34px minmax(0,1fr) auto;font-size:13px}
   .fixture-entry :is(.primary,.soft) {font-size:12px;padding:5px 6px}
 }
+
+.show-bought {font-size:.87rem;display:flex;align-items:center;gap:6px;cursor:pointer}
+.show-bought input {width:19px;height:19px}

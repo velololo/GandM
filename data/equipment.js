@@ -5,18 +5,20 @@ function fixture(id,name,cost,day,capacities,allowed,options={}) {
   // Per-section rules are immutable catalogue data, never trusted from an import.
   const sections=capacities.map((capacity,i)=>({capacity,allowed:options.rules?.[i]??allowed}));
   return {id,name,cost,day,category:'trade',max:10,sections,allowed,size,turns,preservation,points,layout,
-    sprite:'assets/shop/'+id+'.svg', open:'assets/shop/'+id+'-open.svg',
+    sprite:'assets/shop/'+(options.art??id)+'.svg', open:'assets/shop/'+(options.art??id)+'-open.svg',
     info:capacities.length+' секц. по '+capacities[0]+' шт.'+(preservation<1?' · хранение ×'+1/preservation:'')};
 }
 export const fixtures = {
   bin:fixture('bin','Торговая корзина',145,1,[10],produce),
   counter:fixture('counter','Овощной прилавок',540,1,[12,12,12],['root','fruit'],{
     ...doubleWidth,layout:'bins'}),
-  shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],[...produce,'egg']),
-  cooler:fixture('cooler','Холодильная витрина',950,3,[10,10,10],['greens','berry','fruit','egg','dairy'],{
+  shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],[...produce,'egg','cereal','flour']),
+  cooler:fixture('cooler','Холодильная витрина',950,3,[10,10,10],['greens','berry','fruit','egg','meat','dairy'],{
     size:[2,1],preservation:0.5,layout:'bins',points:[[0,1],[1,1]]}),
   large_bin:fixture('large_bin','Большая торговая корзина',750,1,[48],produce,{...doubleWidth,layout:'woven'}),
-  fridge:fixture('fridge','Закрытый холодильник',1750,5,[8,8,8,8],[...produce,'egg','dairy','drink'],{
+  bulkRack:fixture('bulkRack','Оптовый стеллаж',950,5,[30,30,30],[...produce,'egg','flour'],{art:'shelf'}),
+  bulkCooler:fixture('bulkCooler','Вместительный холодильник',2450,7,[30,30,30,30],['meat','dairy','egg'],{art:'fridge',preservation:.25,points:[[0,1]]}),
+  fridge:fixture('fridge','Закрытый холодильник',1750,5,[8,8,8,8],[...produce,'egg','meat','dairy','drink'],{
     preservation:0.25,points:[[0,1]]}),
 };
 export const equipment = {

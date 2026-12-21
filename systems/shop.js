@@ -18,15 +18,27 @@ export function fits(f,part,product) {
   const rule=fixtures[f.type].sections[f.sections.indexOf(part)];
   return !!products[product] && !!rule?.allowed.includes(products[product].category);
 }
-export const width=start.columns;
-export const entrance=s=>(s.rows-1)*width+Math.floor(width/2);
-export const xy=cell=>[cell%width,Math.floor(cell/width)];
-export const point=cell=>xy(cell).map(v=>v+.5);
+// The entrance stays in its original column along the southern boundary.
+export const doorColumn=Math.floor(start.columns/2);
+export const entrance=s=>(s.rows-1)*s.columns+doorColumn;
+export const xy=(s,cell)=>[cell%s.columns,Math.floor(cell/s.columns)];
+export const point=(s,cell)=>xy(s,cell).map(v=>v+.5);
+export function expandHall(s,axis) {
+  check(!rebuildIssue(s),rebuildIssue(s));
+  if(axis==='room') s.rows++;
+  else {
+    const reindex=cell=>cell+Math.floor(cell/s.columns);
+    for(const f of s.fixtures) if(f.cell!==null) f.cell=reindex(f.cell);
+    s.register=reindex(s.register);
+    s.columns++;
+  }
+  check(validLayout(s),'Нет прохода к входу');
+}
 function index(s,x,y) {
-  return x>=0 && x<width && y>=0 && y<s.rows ? y*width+x : -1;
+  return x>=0 && x<s.columns && y>=0 && y<s.rows ? y*s.columns+x : -1;
 }
 function offset(s,cell,[dx,dy]) {
-  const [x,y]=xy(cell);
+  const [x,y]=xy(s,cell);
   return index(s,x+dx,y+dy);
 }
 const directions=[[0,-1],[-1,0],[1,0],[0,1]];
@@ -65,9 +77,9 @@ export function route(s,from,goals) {
   for(let n=goal;n!=null;n=tree.get(n)) path.push(n);
   return path.reverse();
 }
-const inside=(s,n)=>Number.isInteger(n) && n>=0 && n<width*s.rows;
+const inside=(s,n)=>Number.isInteger(n) && n>=0 && n<s.columns*s.rows;
 export const reachable=(s,walls=blocked(s))=>flood(s,entrance(s),walls);
-export const dirtCell=d=>Math.floor(d.y)*width+Math.floor(d.x);
+export const dirtCell=(s,d)=>Math.floor(d.y)*s.columns+Math.floor(d.x);
 export const occupant=(s,cell)=>s.register===cell?'register':
   s.fixtures.find(f=>footprint(s,f).includes(cell))?.id;
 export const rebuildIssue=s=>s.phase==='open'?'Сначала закройте магазин':
@@ -112,7 +124,7 @@ function inspect(s) {
     if(f.cell===null) continue;
     for(const [i,p] of f.sections.entries()) {
       if(!access(s,f,p).some(n=>floor.has(n))) {
-        const [x,y]=xy(f.cell);
+        const [x,y]=xy(s,f.cell);
         return error('section',`Нет доступа к секции ${i+1} · ряд ${y+1}, место ${x+1}`,f.cell);
       }
     }
@@ -147,5 +159,6 @@ export function assign(s,{id,product}) {
 }
 export function setPrice(s,{product,price}) {
   check(Object.hasOwn(s.market.goods,product) && positive(price) && price<=market.priceLimit,`Цена от 1 до ${market.priceLimit} ₽`);
+  check(product!=='wheat' || price===1,'Закупщики пшеницы платят не более 1 ₽ за единицу');
   s.prices[product]=price;
 }

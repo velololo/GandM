@@ -2,7 +2,7 @@ import { siteLimit } from '../systems/orchard.js';
 import { time } from '../data/balance.js';
 import { categories, catalogue, supplierFor } from '../data/suppliers.js';
 import { products } from '../data/products.js';
-import { cartTotal, offers, quote, pending, needsAid } from '../systems/suppliers.js';
+import { purchased, cartTotal, offers, quote, pending, needsAid } from '../systems/suppliers.js';
 import { chart, delta } from './stock.js';
 import { profit, gross, cashFlow } from '../systems/economy.js';
 import { reasons } from '../systems/demand.js';
@@ -28,7 +28,7 @@ export function purchase(s,key) {
   const {spec,instant,cost,count,limit,reason}=quote(s,key);
   const q=s.market.supplies[key];
   return modal(picture(spec)+spec.name,`<p>${spec.info}</p>${row('В наличии',count)}
-    ${spec.size?row('Размер',spec.size.join(' × '))+row('Подходит',Object.values(products).filter(p=>spec.allowed.includes(p.category)).map(p=>p.name).join(', ')):''}
+    ${spec.size?row('Размер',spec.size.join(' × '))+row('Подходит',Object.values(products).filter(p=>!p.base && spec.allowed.includes(p.category)).map(p=>p.name).join(', ')):''}
     ${row(instant?'Получение':'Доставка',instant?'Сразу':'День '+(s.day+1))}
     ${row('Цена',rub(cost)+(q?' · '+delta(q):''))}${q?chart(s,q):''}
     ${row('Можно купить',limit)}${reason?'<p>'+reason+'</p>':''}
@@ -36,27 +36,30 @@ export function purchase(s,key) {
     <div class="actions">${counter(s,key)}${btn('back','Готово','soft')}</div>`);
 }
 const groups=[
-  {name:'Расходники',icon:'seeds',keys:['seed','sapling','feed','fodder']},
+  {name:'Расходники',icon:'seeds',keys:['seed','sapling','feed','fodder','packaging']},
   {name:'Инструменты',icon:'hoe',keys:['garden','clean']},
   {name:'Оборудование',icon:'shelf',keys:['trade','storage']},
-  {name:'Развитие',icon:'upgrade',keys:['farm','unlock','livestock']},
+  {name:'Развитие',icon:'upgrade',keys:['farm','unlock','livestock','factory']},
 ];
 export function procurement(s,ui) {
   const active=groups.find(group=>group.keys.includes(ui.category));
-  const groupsBar=groups.map(group=>btn('category:'+(group===active?ui.category:group.keys[0]),
+  const visible=Object.keys(offers).filter(id=>ui.showBought || s.cart.items[id] || !purchased(s,id));
+  const nonempty=id=>id===ui.category || visible.some(key=>offers[key].category===id);
+  const groupsBar=groups.filter(g=>g.keys.some(nonempty)).map(group=>btn('category:'+(group===active?ui.category:group.keys.find(nonempty)),
     icon(group.icon)+group.name,group===active?'primary':'soft',`aria-pressed="${group===active}"`)).join('');
-  const tabs=active.keys.map(id=>btn('category:'+id,categories[id],id===ui.category?'primary':'soft',
+  const tabs=active.keys.filter(nonempty).map(id=>btn('category:'+id,categories[id],id===ui.category?'primary':'soft',
     `aria-pressed="${id===ui.category}"`)).join('');
-  const ids=Object.keys(offers).filter(id=>offers[id].category===ui.category);
+  const ids=visible.filter(id=>offers[id].category===ui.category);
   if(ui.category==='livestock') ids.sort((a,b)=>Number(b.startsWith('up-'))-Number(a.startsWith('up-')));
-  const goods=ids.map(id=>itemRow(s,id)).join('');
+  const goods=ids.map(id=>itemRow(s,id)).join('')||'<small>Всё приобретено</small>';
   const orders=s.orders.map(o=>row(picture(catalogue[o.item])+catalogue[o.item].name+' × '+o.quantity,rub(o.quantity*o.unit))).join('');
   const aid=needsAid(s)?btn('aid',icon('seeds')+'Получить бесплатные семена','primary'):'';
   return panel('truck',`<div class="catalog-nav">
       <div class="groups" role="group" aria-label="Категории">${groupsBar}</div>
       <div class="subgroups" role="group" aria-label="${active.name}">${tabs}</div>
+      <label class="show-bought"><input type="checkbox" id="showBought" ${ui.showBought?'checked':''}> Показать приобретённое</label>
     </div>${aid}
-    <div class="card goods"><h2>${supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge?
+    <div class="card goods"><h2>${supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge && !s.gear.bulkCooler?
       '<p class="warn">До покупки хлева учтите, что для продажи молока понадобится холодильная витрина или закрытый холодильник.</p>':''}${goods}</div>
     ${orders?card('В пути · день '+(s.day+1),orders):''}
     <div class="cart-bar">${btn('review',icon('basket')+'Корзина · '+rub(cartTotal(s)),'primary',disabled(!cartTotal(s)))}</div>`,
@@ -70,9 +73,18 @@ export function reviewCart(s) {
     btn(`payCart:${s.cart.revision}:${s.day}:${total}`,'Подтвердить за '+rub(total),'primary',disabled(!total||total>s.cash)));
 }
 export function summary(e) {
-  return row('Выручка',money(e.revenue))+row('Из неё фрукты по чекам',money(e.fruitRevenue))+
+  return row('Выручка',money(e.revenue))+
+    (e.wholesale||e.operations||e.factorySales||e.animalSales||e.gardenSales||e.fruitSales||e.factoryInvestments?
+      '<details><summary>Направления продаж и производства</summary>'+
+      row('Розница',money(e.revenue-e.wholesale))+row('Опт · заказов '+e.shipped,money(e.wholesale))+
+      row('Себестоимость опта',money(e.wholesaleCost))+row('Огород',money(e.gardenSales))+
+      row('Сад',money(e.fruitSales))+row('Животноводство',money(e.animalSales))+
+      row('Цеха',money(e.factorySales))+row('Фасовка',e.packed+' шт.')+
+      row('Обработка',money(e.operations))+row('Вложения в цеха',money(e.factoryInvestments))+
+      '<small>Суммы по отраслям и каналам описывают одни и те же продажи. Внутренние перемещения не дают выручки.</small></details>':'')+
+    (e.pigCost?row('Себестоимость проданных свиней',money(e.pigCost)):'')+row('Из неё фрукты по чекам',money(e.fruitRevenue))+
     row('Себестоимость продаж',money(e.cogs))+
-    row('Валовая прибыль',money(gross(e)))+row('Расходы на семена и уход',money(e.purchases))+
+    row('Валовая прибыль',money(gross(e)))+row('Закупки и производственные операции',money(e.purchases))+
     row('Потери от списаний · '+e.discarded+' шт.',money(e.waste))+row('Вложения в хозяйство',money(e.investments))+
     row('Из них в сад и саженцы',money(e.orchardInvestments))+
     (e.ranchInvestments?row('Из них в животноводство',money(e.ranchInvestments)):'')+
@@ -85,7 +97,7 @@ export function summary(e) {
 export function breakdown(e) {
   const lost=Object.values(e.missed);
   return `<div class="sales"><small>Товар</small><small>Спрос</small><small>Продано</small><small>Упущено</small>
-    ${Object.values(products).map(p=>`<span>${icon(p.icon)}${p.name}</span><b>${e.demand[p.id]||0}</b><b>${e.sold[p.id]||0}</b>
+    ${Object.values(products).filter(p=>!p.base).map(p=>`<span>${icon(p.icon)}${p.name}</span><b>${e.demand[p.id]||0}</b><b>${e.sold[p.id]||0}</b>
       <b>${sum(Object.values(e.missed[p.id]||{}),x=>x)}</b>`).join('')}</div>
     ${e.legacyDemand?'<small>Запросы v0.1 отдельно · '+Object.entries(e.legacyDemand).map(([id,n])=>products[id].name+' × '+n).join(', ')+'</small>':''}
     <h3>Причины отказов · шт.</h3>${Object.entries(reasons).map(([id,why])=>row(why,sum(lost,l=>l[id]||0))).join('')}`;
@@ -98,7 +110,7 @@ export function statistics(s) {
     ${s.levels.orchard?card(icon('orchard')+' Сад за всё время',
       row('Деревья',s.orchard.filter(p=>p.tree).length+' / '+s.orchard.length)+
       row('Вложения',money(sum([...s.history,s.stats],e=>e.orchardInvestments)))+
-      row('Продажи фруктов',money(sum([...s.history,s.stats],e=>e.fruitRevenue)))):''}
+      row('Продажи фруктов',money(sum([...s.history,s.stats],e=>e.fruitSales||e.fruitRevenue)))):''}
     ${card('Спрос и продажи · шт.',breakdown(s.stats)+row('Общий оборот',rub(s.turnover))+'<p>'+escape(s.market.label||'Сегодня рынок спокоен')+'</p>')}
     </div>${card('История смен',history||'<p>Здесь появятся итоги завершённых дней.</p>')}`,btn('prices','Рынок и цены','primary'));
 }
@@ -118,13 +130,15 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.4.0</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.5.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`
     <ol><li>Проведите мотыгой по грядкам. Выберите семена, посадите и полейте их. Компост даёт +50% на один цикл. В режиме «Камера» коснитесь растения для прогноза.</li>
     <li>В «Закупки → Развитие» откройте сад. В «Расходниках» закажите саженцы на завтра. В «Хозяйстве» переключитесь на сад, выкопайте ямы, посадите и поливайте деревья. После сбора начнётся новый цикл.</li>
     <li>В «Развитие → Животноводство» купите луг и постройку. Коснитесь площадки, установите постройку и закажите животных и корм. Внутри наполните кормушки и поилки. Утром соберите яйца из гнёзд или подоите животных. Веник убирает грязь, грабли — подстилку, вилы — навоз. В яме нажмите на отсек для закладки и через два дня для сбора компоста.</li>
+    <li>В «Производстве» установите станок на площадку и коснитесь его. Выберите слот и партии сырья, проверьте затраты и подтвердите запуск. Заберите результат до истечения срока хранения. Свиньям нужно восемь полных дней ухода для передачи в цех.</li>
+    <li>Закажите тару в расходниках. Фасовка сохраняет возраст и объём продукции. На кассе сканируйте упаковку один раз. В магазине нажмите «Опт · заказы», примите предложение и перенесите свежие партии в зону отгрузки. Оплата приходит после отправки всего заказа.</li>
     <li>В первый день можно сразу нажать «Завершить день». Рост происходит ночью. Неполитые растения пропускают день.</li>
     <li>Инструментом «Сбор» соберите урожай. Откройте рюкзак и перенесите товар на полку или на склад.</li>
     <li>Для перестановки закройте магазин и дождитесь выхода всех покупателей. В «Перестройке» перетащите витрину или кассу либо коснитесь объекта и места. Нажмите «Поставить». «Убрать» вернёт витрину в список «Витрины».</li>

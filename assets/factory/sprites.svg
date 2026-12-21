@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="oak" x2="0" y2="1"><stop stop-color="#ffe799"/><stop offset="1" stop-color="#c57837"/></linearGradient>
+ <linearGradient id="tin"><stop stop-color="#496575"/><stop offset=".35" stop-color="#edf6e0"/><stop offset=".7" stop-color="#8cb3bb"/><stop offset="1" stop-color="#44606d"/></linearGradient>
+ <linearGradient id="ocean" x2=".2" y2="1"><stop stop-color="#70e0c8"/><stop offset=".5" stop-color="#31a29d"/><stop offset="1" stop-color="#206171"/></linearGradient>
+ <linearGradient id="coral" x2=".2" y2="1"><stop stop-color="#ffa44d"/><stop offset="1" stop-color="#b3382b"/></linearGradient>
+ <linearGradient id="rose" x2=".15" y2="1"><stop stop-color="#ffdfbc"/><stop offset=".58" stop-color="#ffab98"/><stop offset="1" stop-color="#d16b64"/></linearGradient>
+ <pattern id="brick" width="32" height="22" patternUnits="userSpaceOnUse"><rect width="32" height="22" fill="#db7246"/><path stroke="#ffb772" stroke-width="2" d="M0 1h32M0 12h32M8 0v12m16 0v10"/></pattern>
+ <g id="base" stroke="#573322" stroke-width="3" stroke-linejoin="round">
+  <ellipse cx="90" cy="129" rx="76" ry="12" fill="#45281e" opacity=".22" stroke="none"/>
+  <rect x="29" y="108" width="122" height="23" rx="5" fill="#83492a"/>
+  <rect x="21" y="105" width="138" height="17" rx="5" fill="url(#oak)"/>
+  <path d="M28 109h123" stroke="#fff0b2"/><path d="M36 116h3m102 0h3" stroke-width="5"/>
+ </g>
+ <g id="wheel" stroke="#553425" stroke-width="3.5">
+  <circle r="26" fill="#744124"/><circle r="23" fill="url(#oak)"/><circle r="15" fill="#33454b"/>
+  <path d="M-17 0h34M0-17v34M-12-12l24 24m0-24-24 24" stroke="#e8ad4c" stroke-width="5"/>
+  <circle r="7" fill="url(#tin)"/>
+ </g>
+ <g id="dial" stroke="#382f2a" stroke-width="2"><circle r="11" fill="#fff5c9"/><path d="M-8 0a8 8 0 0 1 16 0" fill="none" stroke="#73a83d" stroke-width="3"/><path d="M0 3 6-5" stroke="#d3482d" stroke-width="3"/></g>
+ <g id="belt" stroke="#543424" stroke-width="3">
+  <rect x="15" y="91" width="150" height="21" rx="10" fill="url(#tin)"/>
+  <path d="M33 95v13m14-13v13m14-13v13m14-13v13m14-13v13m14-13v13m14-13v13m14-13v13m14-13v13" stroke="#4c636b"/>
+ </g>
+ <g id="chimney" stroke="#64371f" stroke-width="3"><path d="M0 63 4 8h19l4 55" fill="url(#brick)"/><rect width="27" height="10" rx="2" fill="url(#tin)"/></g>
+ <g id="ear" fill="#ffcd3f" stroke="#874016" stroke-width="3" stroke-linejoin="round">
+  <path d="M1 4v68" fill="none"/><path d="M0 52Q-17 48-15 33Q1 37 0 52M0 37Q-18 33-15 17Q1 22 0 37M0 22Q-11 12 0 0Q11 12 0 22M0 30Q15 26 15 13Q1 15 0 30M0 47Q18 41 16 28Q0 33 0 47"/>
+ </g>
+ <g id="bag" stroke="#62391f" stroke-width="4" stroke-linejoin="round">
+  <path d="M33 28 24 11l13 3 10-7 9 8 17-5-8 20Q93 51 86 83Q58 95 14 84Q6 48 33 28Z" fill="url(#oak)"/>
+  <path d="M30 30h39M33 25h34" stroke="#a34327" stroke-width="5"/><path d="M28 42q-10 14-7 29m44 10 10-7" fill="none" stroke="#ffe8aa"/>
+ </g>
+ <g id="pigBody" stroke="#653729" stroke-width="3" stroke-linejoin="round">
+  <ellipse cx="62" cy="91" rx="51" ry="7" stroke="none" fill="#562b15" opacity=".25"/>
+  <path d="M43 69h12l-2 19H42zm42 0h12v18H86z" fill="#bb6657"/>
+  <path d="M98 41q15 3 16-9t-6-3q-1 6 10 1" fill="none"/>
+  <path d="M27 58Q19 27 64 25T107 59Q103 81 95 76l-2 15H81l-3-12H50l-5 13H33L32 75Q24 70 27 58Z" fill="url(#rose)"/>
+  <path d="M33 87h12m36-1h12" stroke-width="5"/><path d="M59 33q18-5 30 3" fill="none" stroke="#ffe9cc" stroke-width="5"/>
+ </g>
+ <g id="snout" stroke="#67312b" stroke-width="3" stroke-linejoin="round">
+  <path d="M10 45Q6 34 8 17q14 0 20 9Q41 21 49 28q4-8 18-9l-7 24Q73 75 37 79 1 78 10 45Z" fill="url(#rose)"/>
+  <path d="M15 25 22 31 16 35ZM60 26 55 36 50 32Z" fill="#cc5863" stroke="none"/>
+  <ellipse cx="30" cy="62" rx="16" ry="11" fill="#ff8590"/>
+  <path d="M24 59v5m12-5v5" stroke-width="4" stroke-linecap="round"/>
+  <path d="M17 44v3m29-4v3" stroke-width="7" stroke-linecap="round"/><path d="M16 43h1m28-1h1" stroke="white"/>
+  <ellipse cx="53" cy="55" rx="6" ry="4" fill="#fa8382" stroke="none"/>
+ </g>
+</defs>
+<symbol id="pad" viewBox="0 0 180 150">
+ <path d="M23 45h134l19 74-15 15H19L4 119Z" fill="#896245" stroke="#66452c" stroke-width="3"/>
+ <path d="M23 41h134l19 71-15 13H19L4 112Z" fill="#efd599" stroke="#8c6437" stroke-width="3"/>
+ <path d="M16 72h148M10 99h161M60 42l-8 84m64-84 7 84" stroke="#bd9b64" fill="none" stroke-width="3"/>
+</symbol>
+<symbol id="factory" viewBox="0 0 180 150">
+ <use href="#chimney" x="125" y="8"/>
+ <g stroke="#583325" stroke-width="4" stroke-linejoin="round">
+  <path fill="url(#brick)" d="M17 132V61l47-31v31l46-31v31h50v71Z"/>
+  <path fill="none" stroke="#36525a" stroke-width="8" d="m10 64 54-35v32l46-32v32h55"/>
+  <path fill="url(#tin)" d="M35 79h27v28H35zm82 0h27v28h-27z"/>
+  <rect x="73" y="83" width="34" height="49" fill="url(#ocean)"/>
+ </g>
+</symbol>
+<symbol id="crusher" viewBox="0 0 180 150">
+ <use href="#base"/>
+ <g stroke="#573222" stroke-width="4" stroke-linejoin="round">
+  <path d="M57 53h55l31-37H27Z" fill="url(#tin)"/><rect x="23" y="11" width="125" height="11" rx="4" fill="url(#oak)"/>
+  <rect x="40" y="50" width="86" height="60" rx="8" fill="url(#ocean)"/>
+  <path d="M42 54h80M61 94v12m9-12v12m9-12v12" fill="none" stroke="#98edcf"/>
+  <path d="M66 74h32l-7 12H54Z" fill="#46332c"/><path d="M54 85h38l-12 22H35Z" fill="url(#tin)"/>
+  <use href="#wheel" x="128" y="80"/>
+  <use href="#ear" transform="translate(82 25) scale(.34)"/>
+ </g>
+</symbol>
+<symbol id="mill" viewBox="0 0 180 150">
+ <use href="#base"/>
+ <g stroke="#68361f" stroke-width="3.5" stroke-linejoin="round">
+  <path fill="url(#oak)" d="M54 45h67l13 71H42Z"/>
+  <path d="M44 52 65 21 90 8l26 14 17 30Z" fill="url(#coral)"/>
+  <path d="M76 116V91q13-19 26 0v25Z" fill="#6d3925"/>
+  <g transform="translate(89 55) rotate(33)" fill="#fff3cd">
+   <path d="M0 0v-56h16v33H0M0 0v56h-16V23H0M0 0h56v16H23V0M0 0h-56v-16h33V0"/>
+   <circle r="8" fill="url(#tin)"/>
+  </g>
+  <use href="#bag" transform="translate(112 75) scale(.52)"/>
+ </g>
+</symbol>
+<symbol id="mixer" viewBox="0 0 180 150">
+ <use href="#base"/>
+ <g stroke="#583224" stroke-width="4" stroke-linejoin="round">
+  <path d="M73 40V24h36v22" fill="url(#tin)"/>
+  <rect x="55" y="9" width="72" height="21" rx="5" fill="url(#ocean)"/>
+  <path d="M24 47h131l-9 37q-3 15-33 20v12H72v-12Q35 94 32 80Z" fill="url(#coral)"/>
+  <rect x="20" y="40" width="141" height="11" rx="4" fill="url(#tin)"/>
+  <rect x="56" y="58" width="63" height="32" rx="15" fill="#653722"/>
+  <path d="M65 73h45m-31-9-6 18m22-18-6 18m21-18-6 18" stroke="#ffdf75" stroke-linecap="round"/>
+  <use href="#dial" x="136" y="69"/>
+ </g>
+</symbol>
+<symbol id="packer" viewBox="0 0 180 150">
+ <use href="#base"/>
+ <g stroke="#563423" stroke-width="4" stroke-linejoin="round">
+  <path d="M43 95V16h92v80h-16V30H59v65Z" fill="url(#ocean)"/>
+  <rect x="75" y="25" width="27" height="31" fill="url(#tin)"/>
+  <rect x="59" y="46" width="59" height="13" rx="3" fill="url(#coral)"/>
+  <path d="M65 91V63h47v28Z" fill="url(#oak)"/><path d="M85 65h9v12h-9z" fill="#fff0ad"/>
+  <rect x="123" y="30" width="28" height="36" rx="5" fill="url(#tin)"/>
+  <circle cx="137" cy="42" r="6" fill="#8ace50"/><path d="M130 57h13"/>
+ </g>
+ <use href="#belt"/>
+</symbol>
+<symbol id="butcher" viewBox="0 0 180 150">
+ <use href="#base"/>
+ <g stroke="#583428" stroke-width="4" stroke-linejoin="round">
+  <rect x="31" y="24" width="117" height="89" rx="10" fill="url(#tin)"/>
+  <rect x="22" y="16" width="134" height="22" rx="6" fill="url(#coral)"/>
+  <rect x="44" y="49" width="59" height="60" rx="6" fill="url(#ocean)"/>
+  <path d="M73 56v45M54 67l38 23m0-23L54 90" stroke="#efffff" stroke-width="6" stroke-linecap="round"/>
+  <use href="#dial" x="125" y="62"/>
+  <path d="M113 82h24m-24 9h24m-24 9h24"/>
+ </g>
+</symbol>
+<symbol id="pigsty" viewBox="0 0 180 150">
+ <use href="#base"/>
+ <g stroke="#67321f" stroke-width="4" stroke-linejoin="round">
+  <path d="M27 112V54l63-33 62 33v58Z" fill="url(#brick)"/>
+  <path d="M11 56 88 9l82 45-7 11-75-40-71 42Z" fill="url(#ocean)"/>
+  <path d="M60 111V71q30-31 60 0v40Z" fill="#543124"/>
+  <use href="#snout" transform="translate(67 54) scale(.66)"/>
+  <path d="M15 88h48v10H15zm102 0h48v10h-48zM25 79h11v40H25zm116 0h11v40h-11z" fill="url(#oak)"/>
+ </g>
+</symbol>
+<symbol id="pig" viewBox="0 0 120 100"><use href="#pigBody" transform="translate(17 24) scale(.7)"/></symbol>
+<symbol id="pigHead" viewBox="0 0 120 100"><use href="#snout" transform="translate(10 13) scale(.84)"/></symbol>
+<symbol id="pigGrowing" viewBox="0 0 120 100"><use href="#pigBody" transform="translate(9 11) scale(.86)"/></symbol>
+<symbol id="pigGrowingHead" viewBox="0 0 120 100"><use href="#snout" transform="translate(4 7) scale(.93)"/></symbol>
+<symbol id="pigAdult" viewBox="0 0 120 100"><use href="#pigBody"/></symbol>
+<symbol id="pigAdultHead" viewBox="0 0 120 100"><use href="#snout"/></symbol>
+<symbol id="shoot" viewBox="0 0 100 100"><path d="M47 95Q25 51 9 44q30 1 36 22Q27 29 45 4q12 32 9 61 14-29 41-36Q70 53 56 95Z" fill="#aed844" stroke="#487128" stroke-width="5"/></symbol>
+<symbol id="ears" viewBox="0 0 100 100"><use href="#shoot" width="100" height="100"/><use href="#ear" transform="translate(52 7)"/></symbol>
+<symbol id="wheat" viewBox="0 0 100 100"><use href="#ear" transform="translate(17 24) rotate(-23)"/><use href="#ear" transform="translate(84 18) rotate(23)"/><use href="#ear" x="48" y="5"/><path d="m30 71 42 5m-38 4 33-11" stroke="#ac4824" stroke-width="6" stroke-linecap="round"/></symbol>
+<symbol id="flour" viewBox="0 0 100 100"><use href="#bag"/><path d="M10 80q1-43 31-42 20-9 30 25 19 4 20 18Q44 94 10 80Z" fill="#fff9dc" stroke="#91542e" stroke-width="4"/><path d="m26 68 13-14m5 17 10-10" stroke="#ead5ad" stroke-width="5"/></symbol>
+<symbol id="bran" viewBox="0 0 100 100"><use href="#bag"/><path d="M11 80q8-30 30-28 25-18 50 30Z" fill="#d39745" stroke="#814317" stroke-width="4"/><path d="m27 73 12-6m6 11 8-8m3-12 9 6m5 9 8 4" stroke="#ffdb8d" stroke-width="5"/></symbol>
+<symbol id="pigFeed" viewBox="0 0 100 100"><use href="#bag"/><use href="#snout" transform="translate(25 27) scale(.67)"/></symbol>
+<symbol id="pork" viewBox="0 0 100 100"><path d="M10 68Q5 40 31 25T89 36Q99 59 75 78T10 68Z" fill="#fff0d9" stroke="#77312a" stroke-width="5"/><path d="M18 61q8-27 30-33t34 11q9 18-22 34T18 61" fill="#e0645c"/><path d="M32 44q19 0 28 24" fill="none" stroke="#ffd1a6" stroke-width="5"/><circle cx="65" cy="43" r="8" fill="#fff1d2"/></symbol>
+<symbol id="fat" viewBox="0 0 100 100"><g stroke="#773c24" stroke-width="4" stroke-linejoin="round"><path d="M8 36 60 17l30 12v39L39 84 8 72Z" fill="#ffefc7"/><path d="M8 36 39 48l51-19M39 48v36" fill="none"/><path d="m8 55 31 12 51-18m-82 20 31 12 51-18" fill="none" stroke="#d77758" stroke-width="6"/></g></symbol>
+<symbol id="offal" viewBox="0 0 100 100"><path d="M15 68Q2 36 39 26T93 48Q94 68 70 66 54 88 15 68Z" fill="#aa514b" stroke="#672e32" stroke-width="5"/><path d="M27 46q7-11 24-11" stroke="#f69979" fill="none" stroke-width="6" stroke-linecap="round"/></symbol>
+<symbol id="sack" viewBox="0 0 100 100"><use href="#bag"/><rect x="28" y="39" width="45" height="36" rx="8" fill="#fff1c1" stroke="#854222" stroke-width="3"/></symbol>
+<symbol id="crateBox" viewBox="0 0 100 100"><g stroke="#643a1e" stroke-width="4" stroke-linejoin="round"><path d="M7 25h86v58H7Z" fill="url(#oak)"/><path d="M7 42h86M7 62h86"/><path d="M13 21h9v66h-9zm65 0h9v66h-9z" fill="#f3c16e"/></g></symbol>
+<symbol id="carton" viewBox="0 0 100 100"><g fill="#eec788" stroke="#794726" stroke-width="4"><path d="M7 50h86L81 79H66l-5-7-6 7H43l-5-7-6 7H17Z"/><path d="m4 50 11-27h70l11 27z" fill="#ffe5aa"/><path d="M39 47h22v12H39z" fill="#87b847"/></g></symbol>
+<symbol id="milkBox" viewBox="0 0 100 100"><path d="M13 33 29 9h43l15 24v54H13Z" stroke="#345265" stroke-width="4" fill="#fffadb"/><path d="M13 33h74v16H13zm0 38h74v16H13zM28 9h45v10H28z" fill="#499dba"/></symbol>
+<symbol id="tray" viewBox="0 0 100 100"><rect x="7" y="19" width="86" height="65" rx="14" fill="#fff3cd" stroke="#613321" stroke-width="5"/><rect x="14" y="27" width="72" height="48" rx="9" fill="#e69778" stroke="#ba5434" stroke-width="3"/></symbol>
+</svg>

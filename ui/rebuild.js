@@ -1,12 +1,12 @@
 import { fixtures } from '../data/equipment.js';
-import { dimensions, entrance, footprint, occupant, placement, width, xy } from '../systems/shop.js';
+import { dimensions, entrance, footprint, occupant, placement, xy } from '../systems/shop.js';
 import { removalPlan } from '../systems/removal.js';
 import { btn, disabled, icon, modal } from './common.js';
 
 export const register='<img alt="Касса" draggable="false" src="assets/shop/register.svg">';
 export function coords(s,cell,[w,h]=[1,1]) {
-  const [x,y]=xy(cell);
-  return `left:${100*x/width}%;top:${100*y/s.rows}%;width:${100*w/width}%;height:${100*h/s.rows}%`;
+  const [x,y]=xy(s,cell);
+  return `left:${100*x/s.columns}%;top:${100*y/s.rows}%;width:${100*w/s.columns}%;height:${100*h/s.rows}%`;
 }
 const item=(s,id)=>s.fixtures.find(f=>f.id===id);
 export function selection(s,id) {
@@ -22,7 +22,7 @@ export function grab(s,move,cell) {
     (f?footprint(s,{...f,...move}).includes(cell):move.cell===cell);
   const selected=hits?move:selection(s,occupant(s,cell));
   if(!selected) return null;
-  const [x,y]=xy(cell),[a,b]=xy(selected.cell);
+  const [x,y]=xy(s,cell),[a,b]=xy(s,selected.cell);
   return {selected,dx:x-a,dy:y-b};
 }
 
@@ -40,15 +40,15 @@ export function rebuildBar(s,m) {
   </div>`;
 }
 
-const spot=cell=>`ряд ${xy(cell)[1]+1}, место ${xy(cell)[0]+1}`;
+const spot=(s,cell)=>`ряд ${xy(s,cell)[1]+1}, место ${xy(s,cell)[0]+1}`;
 function grid(layer,s,m,display) {
   const f=item(s,m?.id);
-  const cells=Array.from({length:width*s.rows},(_,cell)=>{
+  const cells=Array.from({length:s.columns*s.rows},(_,cell)=>{
     const result=m?placement(s,{...m,cell}):null;
     const id=occupant(s,cell);
     const label=id==='register'?'Касса':id?fixtures[item(s,id).type].name:cell===entrance(s)?'Вход':'';
     const mark=m?(result.ok?icon('plus'):icon('close')):(id?icon('pan'):'');
-    const info=[label,spot(cell),result?.reason].filter(Boolean).join(' · ');
+    const info=[label,spot(s,cell),result?.reason].filter(Boolean).join(' · ');
     const style=m?(result.ok?'valid':'invalid'):(id?'pickable':'empty-cell');
     return {result,html:btn('position:'+cell,mark,'position '+style,
       `style="${coords(s,cell)}" aria-label="${info}"`)};
@@ -97,7 +97,7 @@ export function paintBlueprint(s,ui,display) {
   if(visible) layer.children[m.cell].classList.add('target');
   const name=f?fixtures[f.type].name:'Касса';
   status.classList.toggle('warn',!result.ok && m.cell!==null);
-  status.textContent=result.ok?name+' · '+spot(m.cell):
+  status.textContent=result.ok?name+' · '+spot(s,m.cell):
     m.cell===null?name+' · Выберите место':result.reason;
   document.querySelector('[data-action="confirmPlace"]').disabled=!result.ok;
 }

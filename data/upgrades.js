@@ -1,3 +1,4 @@
+import { factoryUpgrades } from './factory.js';
 import { ranchUpgrades } from './ranch.js';
 import { orchard } from './balance.js';
 import { trees } from './trees.js';
@@ -5,10 +6,13 @@ import { trees } from './trees.js';
 const {land,expansion,place}=orchard;
 const maxPlaces=land.capacity-land.amount+expansion.max*(expansion.capacity-expansion.amount);
 export const upgrades = {
+  ...factoryUpgrades,
   ...ranchUpgrades,
+  wheat:{name:'Пшеница',icon:'wheat',cost:280,day:4,max:1,info:'Сырьё для муки и корма. Урожай 20 шт., с компостом 30. Розница не окупит семена.'},
   beds: {name:'Новые грядки', icon:'garden', cost:480, factor:2.2, max:4, amount:3, info:'Ещё три грядки в огороде.'},
   bag: {name:'Вместительный рюкзак', icon:'bag', cost:320, factor:2, max:4, amount:24, info:'Ещё 24 места под урожай.'},
-  room: {name:'Расширение магазина', icon:'shop', cost:1600, factor:2.4, max:3, amount:1, day:4, info:'Дополнительный ряд для оборудования.'},
+  widen:{name:'Магазин в ширину',icon:'shop',cost:1400,max:4,amount:1,day:4,info:'Добавляет столбец справа. Цена зависит от площади зала.'},
+  room: {name:'Магазин в длину', icon:'shop', cost:1600, max:4, amount:1, day:4, info:'Дополнительный ряд для оборудования.'},
   potato: {name:'Картофель', icon:'potato', cost:350, day:2, max:1, info:'Открывает семенной картофель у поставщика.'},
   tomato: {name:'Томаты', icon:'tomato', cost:1200, day:5, turnover:1400, max:1, info:'Плодоносят трижды с одной посадки.'},
   berry: {name:'Клубника', icon:'berry', cost:2600, day:9, turnover:4200, requires:'tomato', max:1, info:'Дорогие ягоды с повторным плодоношением.'},

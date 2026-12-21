@@ -18,7 +18,7 @@ export const cleanliness=s=>Math.max(0,Math.round(100-100*
   sum(s.dirt,d=>sum(d.parts,x=>x)/d.parts.length)/visitors.dirtLimit));
 export function soil(s,cell) {
   if(s.dirt.length>=visitors.dirtLimit || (s.dirt.length && rand(s)>visitors.dirtChance)) return;
-  const [x,y]=point(cell).map(v=>v+(rand(s)-.5)*.4);
+  const [x,y]=point(s,cell).map(v=>v+(rand(s)-.5)*.4);
   if(s.dirt.some(d=>Math.hypot(d.x-x,d.y-y)<.48)) return;
   s.dirt.push(makeStain(s,pick(s,Object.keys(stains)),x,y));
 }
@@ -35,7 +35,7 @@ export function covered([x,y],[u,v],cx,cy,r) {
 export function scrub(s,{id,tool,points=[]}) {
   const walls=blocked(s);
   if(tool==='hand') {
-    const i=s.dirt.findIndex(d=>d.id===id && d.type==='trash' && !walls.has(dirtCell(d)));
+    const i=s.dirt.findIndex(d=>d.id===id && d.type==='trash' && !walls.has(dirtCell(s,d)));
     check(i>=0,'Рукой можно поднять мусор');
     s.dirt.splice(i,1);
     return;
@@ -45,7 +45,7 @@ export function scrub(s,{id,tool,points=[]}) {
   const radius=s.gear.kit ? cleaning.wideRadius : cleaning.radius;
   const speed=s.gear.kit ? cleaning.wideSpeed : cleaning.speed;
   for(const d of s.dirt) {
-    if(stains[d.type].tool!==tool || walls.has(dirtCell(d))) continue;
+    if(stains[d.type].tool!==tool || walls.has(dirtCell(s,d))) continue;
     pattern(d.type).forEach(([dx,dy],i)=>{
       for(let j=1;j<points.length && d.parts[i]>0;j++) {
         const amount=covered(points[j-1],points[j],d.x+dx,d.y+dy,radius)*speed;

@@ -1,13 +1,17 @@
+import { products, baseId, units } from '../data/products.js';
 import {check, positive} from './utils.js';
 
 // Cash is paid in whole roubles. Batch and P&L values are integer kopecks.
+export const directions=()=>({gardenSales:0,animalSales:0,factorySales:0,fruitSales:0,wholesale:0,wholesaleCost:0,
+  operations:0,factoryInvestments:0,packed:0,shipped:0,pigCost:0});
 export function ledger(day) {
-  return {day, ranchInvestments:0, resale:0, consumedFeed:0, revenue:0, purchases:0, investments:0, orchardInvestments:0, fruitRevenue:0, cogs:0, waste:0, discarded:0,
+  return {...directions(),day, ranchInvestments:0, resale:0, consumedFeed:0, revenue:0, purchases:0, investments:0, orchardInvestments:0, fruitRevenue:0, cogs:0, waste:0, discarded:0,
     visitors:0, served:0, lost:0, sold:{}, demand:{}, missed:{}, changeError:0};
 }
 export function spend(s, amount, investment = false) {
   check(positive(amount) && s.cash >= amount, 'Недостаточно денег');
   s.cash -= amount;
+  if(investment==='factory') s.stats.factoryInvestments+=amount*100;
   if(investment==='ranch') s.stats.ranchInvestments+=amount*100;
   if(investment==='orchard') s.stats.orchardInvestments+=amount*100;
   s.stats[investment ? 'investments' : 'purchases'] += amount * 100;
@@ -26,7 +30,15 @@ export function revenue(s, amount, cost, difference) {
 }
 export function profit(entry) {
   // Seed/compost purchases enter expenses exactly once, when sold or discarded.
-  return entry.revenue + entry.resale - entry.cogs - entry.waste - entry.investments;
+  return entry.revenue + entry.resale - entry.pigCost - entry.cogs - entry.waste - entry.investments;
 }
 export const gross=e=>e.revenue-e.cogs;
 export const cashFlow=e=>e.revenue+e.resale-e.purchases-e.investments;
+
+// Attribute external sales once by source. Channel subtotals are analytical.
+export function recordSale(s,id,count,amount) {
+  const product=baseId(id),sold=s.stats.sold;
+  sold[product]=(sold[product]??0)+count*units(id);
+  const field={garden:'gardenSales',orchard:'fruitSales',ranch:'animalSales',factory:'factorySales'};
+  s.stats[field[products[product].source]]+=amount;
+}

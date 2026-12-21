@@ -43,3 +43,17 @@ export const orchard = {
   place:{cost:170,factor:1.22},
   wateringSpan:3, trafficPerTree:.025, maxTrafficBonus:.36,
 };
+
+export const hall={maxArea:56,priceStep:1.08};
+
+export const profileMix=['regular','regular','family','family','bulk','business'];
+export const profiles={
+  regular:{name:'Посетитель',budget:1,units:1,preference:.05,sensitivity:1},
+  family:{name:'Семья',budget:2.2,units:3,preference:.6,sensitivity:1.1},
+  bulk:{name:'Запасливый покупатель',budget:4,units:6,preference:.87,sensitivity:1.25},
+  business:{name:'Предприниматель',budget:7,units:12,preference:.98,sensitivity:1.45},
+};
+export const wholesale={
+  clients:['Кафе «Утро»','Ресторан «Терраса»','Пекарня «Колос»','Столовая № 5','Лавка у парка','Комбинат «Урожай»'],
+  offers:2,acceptDays:2,leadDays:5,minRate:.76,maxRate:.84,
+};

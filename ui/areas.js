@@ -1,5 +1,4 @@
 import { start } from '../data/balance.js';
-import { width as shopColumns } from '../systems/shop.js';
 import { clamp } from '../systems/utils.js';
 
 // The PNG includes the wooden frame. A 73 px frame gives a 44 px tap target.
@@ -19,15 +18,14 @@ function orchardGrid(w,h,count) {
   const cellWidth=Math.min((w*.964-gap*(columns-1))/columns,clamp(h*.39,112,248));
   return {rows:Math.ceil(count/columns),columns,cellWidth,cellHeight:cellWidth*185/180,gap};
 }
-function shopGrid(w,h,rows) {
-  const columns=shopColumns;
-  const cellWidth=Math.min(w*.86/columns,Math.max(92,h*.27));
+function shopGrid(w,h,rows,columns) {
+  const cellWidth=Math.min(w*.86/start.columns,Math.max(92,h*.27));
   const cellHeight=clamp((h*.65)/start.rows,54,cellWidth*1.6);
   return {rows,columns,cellWidth,cellHeight,gap:0};
 }
 
 // Each farming territory can supply its own renderer key, tools and map metrics.
-// Cameras and active tools live only for this UI session, never in the save.
+// The factory yard camera is also persisted. Other views keep session state.
 function paddockGrid(w,h,count) {
   const columns=w>700?Math.min(4,count):2;
   const cellWidth=Math.min((w-24)/columns,Math.max(160,Math.min(290,h*.53)));
@@ -43,6 +41,12 @@ const careTools=product=>['ration','drink',product,'sweep','rake','fork'];
 export const areas={
   garden:{label:'Огород',tools:start.tools,grid:gardenGrid,edge:.255,foot:.12},
   orchard:{label:'Сад',requires:'orchard',tools:['dig','saplings','water','feed','basket','uproot'],grid:orchardGrid,edge:.238,foot:.11},
+  factory:{label:'Цеха',requires:'factory',tools:['yard'],grid:paddockGrid,edge:.23,foot:.1},
+  workroom:{...room,tools:['yard'],grid:(w,h,count)=>{
+    const cellWidth=Math.min(w*.93,Math.max(300,Math.min(560,h*.87)));
+    return {columns:1,rows:count,cellWidth,cellHeight:cellWidth*.4,gap:12};
+  }},
+  pigsty:{...room,tools:['ration','drink','sweep','rake','fork']},
   ranch:{label:'Ферма',requires:'ranch',tools:['yard'],grid:paddockGrid,edge:.23,foot:.1},
   coop:{...room,tools:careTools('gather')},
   barn:{...room,tools:careTools('milk')},
@@ -54,7 +58,7 @@ export function createAreas() {
     [id,{id,spec,tool:spec.tools[0],pan:false,zoom:1,x:0,y:0}]));
 }
 export function currentArea(ui) {
-  const territory=ui.farmArea==='ranch' && ui.house?ui.house:ui.farmArea;
+  const territory=ui.house?ui.house:ui.farmArea;
   return ui.areas[ui.page==='garden'?territory:ui.page];
 }
 
@@ -81,7 +85,7 @@ export function layout(ui,restore=false) {
   const board=view.querySelector('.board'),world=view.querySelector('.world');
   const w=view.clientWidth,h=view.clientHeight;
   const count=Number(board.dataset.rows)||board.childElementCount;
-  const {columns,rows,gap,cellWidth,cellHeight}=spec.grid(w,h,count);
+  const {columns,rows,gap,cellWidth,cellHeight}=spec.grid(w,h,count,Number(board.dataset.columns));
   const gridWidth=columns*cellWidth+(columns-1)*gap;
   const gridHeight=rows*cellHeight+(rows-1)*gap;
   const art=Math.max(w/1.5,h,280);
@@ -89,7 +93,8 @@ export function layout(ui,restore=false) {
   const bottom=Math.min(art*spec.foot,Math.max(32,h*.13));
   const y=Math.max(top+Math.min(14,h*.025),spec.baseRows?h-bottom-spec.baseRows*cellHeight:0);
   const height=Math.max(h,y+gridHeight+bottom);
-  Object.assign(world.style,{width:w*zoom+'px',height:height*zoom+'px'});
+  const worldWidth=spec.baseRows?Math.max(w,w+gridWidth-start.columns*cellWidth):w;
+  Object.assign(world.style,{width:worldWidth*zoom+'px',height:height*zoom+'px'});
   scenery(world,art*zoom,top*zoom,bottom*zoom,height*zoom);
   Object.assign(board.style,{width:gridWidth*zoom+'px',height:gridHeight*zoom+'px',
     top:y*zoom+'px',gap:gap*zoom+'px',gridTemplateColumns:'repeat('+columns+',minmax(0,1fr))'});

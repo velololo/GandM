@@ -35,7 +35,7 @@ def load(page):
     page.evaluate("s=>localStorage.setItem('raptor.gandm.save',JSON.stringify(s))",LEGACY)
     page.reload()
     tap(page,'go:shop')
-    assert state(page)['version']==6
+    assert state(page)['version']==7
 
 
 def controls(page):

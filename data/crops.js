@@ -11,4 +11,6 @@ export const crops = Object.fromEntries([
   crop('tomato', 'Томаты', 3, 6, 64, 46, 4, 1.1, 'tomato', 2),
   crop('berry', 'Клубника', 4, 5, 86, 74, 3, 0.82, 'berry', 2),
   crop('pumpkin', 'Тыква', 5, 2, 105, 235, 10, 0.75, 'pumpkin'),
+  crop('wheat','Пшеница',2,20,50,1,24,.12,'wheat'),
 ]);
+crops.wheat.stages=['shoot','ears','wheat'];

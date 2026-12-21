@@ -3,7 +3,7 @@ import { visitors } from '../data/balance.js';
 import { check, sum } from './utils.js';
 import { queueHead, total, depart } from './customers.js';
 import { settleUnit } from './inventory.js';
-import { revenue } from './economy.js';
+import { revenue, recordSale } from './economy.js';
 
 export const changeGiven = c => sum(c.change,x=>x);
 export const due = c => c.tender-total(c);
@@ -40,8 +40,7 @@ export function pay(s,{id}) {
   for (const line of c.basket) {
     cost += settleUnit(s,line,true);
     if(products[line.product].source==='orchard') s.stats.fruitRevenue+=line.price*100;
-    const sold = s.stats.sold;
-    sold[line.product] = (sold[line.product] ?? 0) + 1;
+    recordSale(s,line.product,1,line.price*100);
   }
   const amount = total(c)+difference;
   revenue(s,amount,cost,difference);

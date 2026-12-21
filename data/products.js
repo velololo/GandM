@@ -1,9 +1,10 @@
+import { formats, packSizes, packagePrice } from './factory.js';
 import { crops } from './crops.js';
 import { trees } from './trees.js';
 
 // Every entry is a saleable product. Neither storage nor trade needs to know
 // how to plant, grow or otherwise produce it.
-const categories={radish:'root',carrot:'root',potato:'root',lettuce:'greens',berry:'berry',tomato:'fruit',pumpkin:'fruit'};
+const categories={wheat:'cereal',radish:'root',carrot:'root',potato:'root',lettuce:'greens',berry:'berry',tomato:'fruit',pumpkin:'fruit'};
 function product({id,name,life,price,demand,unlock},category,extra={}) {
   return [id,{id,name,icon:id,category,life,price,demand,unlock,...extra}];
 }
@@ -13,8 +14,28 @@ export const products=Object.fromEntries([
     [{id:'cowMilk',name:'Коровье молоко',life:2,price:21,demand:.9,unlock:'barn'},'dairy'],
     [{id:'goatMilk',name:'Козье молоко',life:3,price:27,demand:.72,unlock:'barn'},'dairy'],
   ].map(([p,category])=>product(p,category,{source:'ranch',quoteOnUnlock:true})),
-  ...Object.values(crops).map(c=>product(c,categories[c.id]??'fruit',{icon:c.stages.at(-1)})),
+  ...[
+    [{id:'flour',name:'Мука',life:15,price:14,demand:.8,unlock:'mill'},'flour'],
+    [{id:'pork',name:'Свинина',life:3,price:58,demand:1,unlock:'butcher'},'meat'],
+    [{id:'fat',name:'Сало',life:5,price:32,demand:.7,unlock:'butcher'},'meat'],
+    [{id:'offal',name:'Субпродукты',life:2,price:29,demand:.58,unlock:'butcher'},'meat'],
+  ].map(([p,category])=>product(p,category,{source:'factory',quoteOnUnlock:true})),
+  ...Object.values(crops).map(c=>product(c,categories[c.id]??'fruit',{icon:c.stages.at(-1),source:'garden',quoteOnUnlock:c.id==='wheat'})),
   ...Object.values(trees).map(t=>product(t,'fruit',{name:t.fruit,unlock:t.requires,source:'orchard',quoteOnUnlock:true})),
 ]);
-export const productAvailable=(s,p)=>!p.unlock || s.levels[p.unlock]>0;
+export const packId=(base,n)=>base+'-pack-'+n;
+export const units=id=>products[id]?.units??1;
+export const baseId=id=>products[id]?.base??id;
+export const plant=p=>!p.base && ['garden','orchard'].includes(p.source) && ['root','greens','fruit','berry'].includes(p.category);
+for(const p of Object.values(products)) {
+  const format=formats[p.category];
+  if(!format) continue;
+  for(const n of packSizes[format]??packSizes.default) {
+    const id=packId(p.id,n);
+    products[id]={...p,id,base:p.id,units:n,format,name:p.name+' × '+n,icon:id,
+      price:packagePrice(p.price,n),quoteOnUnlock:true};
+  }
+}
+export const productAvailable=(s,p)=>(!p.base || s.levels.packer>0) && (!p.unlock || s.levels[p.unlock]>0);
 export const quoted=(s,p)=>!p.quoteOnUnlock || productAvailable(s,p);
+export const formatsFor=id=>packSizes[formats[products[id].category]]??packSizes.default;

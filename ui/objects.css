@@ -28,7 +28,7 @@
 .bin .tag {bottom:-76%;right:24%;width:52%;padding:0}
 .levels .fruit-pile {inset:0 12% 21%}
 .levels .qty {left:1%}
-.large.fridge .fruit-pile {inset:0 20% 14% 12%}
+.large:is(.fridge,.bulkCooler) .fruit-pile {inset:0 20% 14% 12%}
 .part-actions {border-top:3px solid var(--rim);min-height:60px}
 .stock-tray {background:var(--paper);border-top:2px solid var(--edge)}
 .tray-head label {display:flex;align-items:center;gap:4px}

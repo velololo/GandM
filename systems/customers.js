@@ -1,9 +1,9 @@
-import { visitors as cfg, time } from '../data/balance.js';
-import { products, productAvailable } from '../data/products.js';
+import { visitors as cfg, profiles, profileMix, time } from '../data/balance.js';
+import { products, productAvailable, baseId, units } from '../data/products.js';
 import { soil, cleanliness } from './cleaning.js';
 import { available } from './storage.js';
 import { settleUnit } from './inventory.js';
-import { access, reachable, owner, entrance, queueCells, route, width } from './shop.js';
+import { access, reachable, owner, entrance, queueCells, route } from './shop.js';
 import { offerings, assortment, acceptance, budgets, traffic, missed } from './demand.js';
 import { nextID, rand, roll, between, pick, sum, clamp, log } from './utils.js';
 
@@ -21,27 +21,34 @@ function wish(s,items) {
 }
 export function arrive(s) {
   const stocked=assortment(s).filter(id=>productAvailable(s,products[id]));
-  const known=Object.keys(s.market.goods).filter(id=>productAvailable(s,products[id]));
+  const known=Object.keys(s.market.goods).filter(id=>!products[id].base && productAvailable(s,products[id]));
   const favorite=wish(s,stocked.length && rand(s)<cfg.preference?stocked:known);
   const wants=[favorite];
   if(known.length>1 && rand(s)<cfg.secondChoice) wants.push(wish(s,known.filter(id=>id!==favorite)));
+  const profile=s.levels.packer?pick(s,profileMix):'regular';
   const patience=roll(s,cfg.patience);
   s.stats.visitors++;
   s.customers.push({
-    id:nextID(s),wants,patience,left:patience,budget:roll(s,budgets(s)),
+    id:nextID(s),profile,wants,patience,left:patience,budget:Math.round(roll(s,budgets(s))*profiles[profile].budget),
     capacity:roll(s,cfg.capacity)+Math.min(cfg.maxExtra,Math.floor((traffic(s)-1)*2+.5)),
     sensitivity:between(s,cfg.sensitivity),satisfaction:1,
     stage:'entry',browse:0,method:rand(s)<cfg.cardChance?'card':'cash',
     basket:[],scanned:0,change:[],tender:0,
-    cell:entrance(s)+width,ticket:0,target:null,cursor:0,request:null,tracked:false,
+    cell:entrance(s)+s.columns,ticket:0,target:null,cursor:0,request:null,tracked:false,
   });
 }
 function request(s,c,product,substitute=false) {
-  const max=Math.min(c.capacity-c.basket.length,Math.ceil(s.market.goods[product].demand*cfg.units));
-  const count=roll(s,[1,max]);
+  const profile=profiles[c.profile??'regular'],space=c.capacity-c.basket.length;
+  const want=roll(s,[1,Math.min(space,Math.ceil(s.market.goods[product].demand*cfg.units))*profile.units]);
+  const budget=c.budget-total(c);
+  const packs=offerings(s).map(p=>p.product).filter(id=>products[id].base===product &&
+    units(id)<=want && s.prices[id]<=budget && s.prices[id]/units(id)<s.prices[product]);
+  packs.sort((a,b)=>s.prices[a]/units(a)-s.prices[b]/units(b)||units(b)-units(a));
+  const choice=packs.length && rand(s)<profile.preference?packs[0]:product;
+  const count=Math.min(space,Math.floor(want/units(choice)));
   const demand=s.stats.demand;
-  demand[product]=(demand[product]??0)+count;
-  c.request={product,remaining:count,original:count,substitute};
+  demand[product]=(demand[product]??0)+count*units(choice);
+  c.request={product:choice,remaining:count,original:count,substitute};
   c.target=null;
 }
 function refuse(s,c,reason) {
@@ -50,7 +57,7 @@ function refuse(s,c,reason) {
   c.satisfaction-=cfg.missed;
   c.request=null;
   c.target=null;
-  const alternatives=assortment(s).filter(id=>productAvailable(s,products[id]) && !c.wants.includes(id) && id!==r.product &&
+  const alternatives=assortment(s).filter(id=>productAvailable(s,products[id]) && !c.wants.includes(id) && id!==baseId(r.product) &&
     acceptance(s,id,s.prices[id],c.sensitivity,c.budget-total(c))>0);
   if(!r.substitute && alternatives.length && rand(s)<cfg.substitution)
     request(s,c,wish(s,alternatives),true);
@@ -59,7 +66,7 @@ function choose(s,c,p) {
   const {product}=c.request;
   const price=s.prices[product],budget=c.budget-total(c);
   if(budget<price) return refuse(s,c,'budget');
-  if(rand(s)>=acceptance(s,product,price,c.sensitivity,budget)) return refuse(s,c,'price');
+  if(rand(s)>=acceptance(s,product,price,c.sensitivity*profiles[c.profile??'regular'].sensitivity,budget)) return refuse(s,c,'price');
   for(const lot of p.lots) {
     while(available(lot)>0 && c.request.remaining && total(c)+price<=c.budget) {
       lot.reserved++;
@@ -137,8 +144,8 @@ export function visit(s) {
         break;
       }
       case 'exit':
-        if(c.cell===entrance(s)+width) s.customers.splice(s.customers.indexOf(c),1);
-        else if(c.cell===entrance(s)) c.cell+=width;
+        if(c.cell===entrance(s)+s.columns) s.customers.splice(s.customers.indexOf(c),1);
+        else if(c.cell===entrance(s)) c.cell+=s.columns;
         else step(s,c,[entrance(s)]);
     }
   }

@@ -1,6 +1,10 @@
+import { factoryUpgrades, machines, factoryLand, pigGrowth } from '../data/factory.js';
+import { eligible, machine, outputAge } from './factory.js';
+import { daysLeft, distribute } from './processing.js';
+import { missing } from './contracts.js';
 import { species, buildings, recipes, husbandry, ranchUpgrades } from '../data/ranch.js';
-import { places, vacancies, readyCount } from './ranch.js';
-import { start, market, time, visitors } from '../data/balance.js';
+import { houseById, places, vacancies, readyCount } from './ranch.js';
+import { start, hall, profiles, wholesale, market, time, visitors } from '../data/balance.js';
 import { equipment, fixtures } from '../data/equipment.js';
 import { upgrades } from '../data/upgrades.js';
 import { crops } from '../data/crops.js';
@@ -9,20 +13,21 @@ import { trees } from '../data/trees.js';
 import { products, quoted } from '../data/products.js';
 import { catalogue } from '../data/suppliers.js';
 import { defaults, VERSION } from './engine.js';
-import { validLayout, entrance, reachable, fits, width } from './shop.js';
-import { used, capacity } from './storage.js';
+import { validLayout, entrance, reachable, fits } from './shop.js';
+import { used, objects, capacity } from './storage.js';
 import { ledger } from './economy.js';
 import { total } from './customers.js';
 import { changeGiven } from './checkout.js';
 import { stains, pattern } from './cleaning.js';
 import { positive } from './utils.js';
 
-import { migrateV2, migrateV3, migrateV4, migrateV5 } from './migrations.js';
+import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  6: migrateV6,
   5: migrateV5,
   4: migrateV4,
   3: migrateV3,
@@ -42,7 +47,7 @@ const slowestAge=Math.min(...Object.values(fixtures).map(f=>f.preservation));
 const validCost = n => nat(n) && n<=1e13;
 const bounded = (n,min,max) => Number.isFinite(n) && n>=min && n<=max;
 function checkLedger(stat, day) {
-  verify(stat.day===day && stat.orchardInvestments+stat.ranchInvestments<=stat.investments);
+  verify(stat.day===day && stat.orchardInvestments+stat.ranchInvestments+stat.factoryInvestments<=stat.investments);
   if('legacyDemand' in stat) verify(map(stat.legacyDemand) &&
     Object.entries(stat.legacyDemand).every(([k,n])=>known(products,k) && nat(n)));
   for (const key of Object.keys(ledger(day))) {
@@ -104,6 +109,7 @@ export function validate(s) {
       continue;
     }
     checkQuote(s.market.goods[id]);
+    if(id==='wheat') verify(s.prices[id]===1 && s.market.goods[id].price===1);
     verify(positive(s.prices[id]) && s.prices[id]<=market.priceLimit && bounded(s.market.goods[id].demand,0.01,100));
   }
   for (const id of Object.keys(catalogue)) checkQuote(s.market.supplies[id]);
@@ -119,7 +125,8 @@ export function validate(s) {
   for (const [batches,order] of [[s.supplies,false],[s.orders,true]]) {
     for (const b of batches) {
       verify(known(catalogue,b.item) && positive(b.quantity) && validCost(b.unit));
-      if(species[b.item]) verify(order && s.ranch.plots.includes(species[b.item].requires));
+      if(b.cost!==undefined) verify(!order && catalogue[b.item].category==='fodder' && b.unit===0 && validCost(b.cost));
+      if(species[b.item]) verify(order && places(s,species[b.item].requires));
       if(catalogue[b.item].category==='sapling') verify(s.levels[catalogue[b.item].requires]);
       if (order) verify(b.day===s.day+1 && b.unit===s.market.supplies[b.item].price);
       if (known(equipment,b.item)) verify(order && (pending[b.item]+=b.quantity)<=equipment[b.item].max);
@@ -130,23 +137,27 @@ export function validate(s) {
     verify(positive(id) && id<=s.sequence && !ids.has(id));
     ids.add(id);
   }
-  verify(s.rows===start.rows+s.levels.room*upgrades.room.amount && nat(s.register) &&
+  verify(s.columns===start.columns+s.levels.widen && s.rows*s.columns<=hall.maxArea &&
+    s.rows===start.rows+s.levels.room*upgrades.room.amount && nat(s.register) &&
     list(s.fixtures) && s.gear.shelf>0 && validLayout(s));
   for (const id of Object.keys(fixtures)) {
     verify(s.fixtures.filter(f=>f.type===id).length===s.gear[id]);
   }
   checkRanch(s,unique);
-  function inventory(key,items,part) {
-    verify(list(items) && used(items)<=capacity(s,key));
+  function inventory(key,items,part,limit=capacity(s,key)) {
+    verify(list(items) && used(items)<=limit);
     for (const l of items) {
       unique(l.id);
       verify(known(s.market.goods,l.product) && positive(l.quantity) && nat(l.reserved) && l.reserved<=l.quantity &&
         positive(l.day) && l.day<=s.day && bounded(l.age,(s.day-l.day)*slowestAge,s.day-l.day) &&
         l.age<products[l.product].life && nat(l.age*4) && validCost(l.cost));
+      checkPack(l.product,l);
       if(part) verify(part.product===l.product);
       lots.set(l.id,{key,product:l.product,reserved:l.reserved});
     }
   }
+  checkFactory(s,unique);
+  checkContracts(s,unique,inventory);
   inventory('bag',s.bag);
   inventory('store',s.store);
   const sectionIDs=new Set();
@@ -168,13 +179,14 @@ export function validate(s) {
   verify(list(s.dirt,visitors.dirtLimit));
   for (const d of s.dirt) {
     unique(d.id);
-    verify(bounded(d.x,0,width) && bounded(d.y,0,s.rows) && d.x<width && d.y<s.rows &&
+    verify(bounded(d.x,0,s.columns) && bounded(d.y,0,s.rows) && d.x<s.columns && d.y<s.rows &&
       known(stains,d.type) &&
       list(d.parts) && d.parts.length===pattern(d.type).length && d.parts.every(n=>bounded(n,0,1)));
   }
   verify(list(s.customers) && (s.phase!=='prep' || !s.customers.length));
   for (const c of s.customers) {
     unique(c.id);
+    verify(c.profile===undefined || known(profiles,c.profile));
     const paying=['walk','queue'].includes(c.stage);
     verify(['entry','search','walk','queue','exit'].includes(c.stage) && positive(c.budget) &&
       positive(c.capacity) && c.capacity<=visitors.capacity[1]+visitors.maxExtra &&
@@ -182,7 +194,7 @@ export function validate(s) {
       c.left<=c.patience && nat(c.browse) && bounded(c.sensitivity,0,5) && bounded(c.satisfaction,-5,1) &&
       list(c.wants) && c.wants.every(id=>known(s.market.goods,id)) && ['cash','card'].includes(c.method));
     verify(nat(c.cell) && (floor.has(c.cell) ||
-      (['entry','exit'].includes(c.stage) && c.cell===entrance(s)+width)));
+      (['entry','exit'].includes(c.stage) && c.cell===entrance(s)+s.columns)));
     if(paying) unique(c.ticket);
     else verify(c.ticket===0);
     verify((paying || !c.scanned) && nat(c.cursor) && c.cursor<=c.wants.length && bool(c.tracked) &&
@@ -237,10 +249,17 @@ function checkRanch(s,unique) {
   const {plots,animals,manure,batches}=s.ranch;
   for(const [id,spec] of Object.entries(ranchUpgrades))
     if(s.levels[id] && spec.requires) verify(s.levels[spec.requires]);
-  verify(list(plots) && plots.length===husbandry.plots && nat(manure));
+  verify(list(plots) && plots.length===husbandry.plots+s.levels.ranchLand*ranchUpgrades.ranchLand.amount && nat(manure));
+  verify(list(s.ranch.buildings));
+  for(const b of s.ranch.buildings) {
+    unique(b.id);
+    verify(known(buildings,b.type) && nat(b.level) && b.level<(buildings[b.type].sizes?.length??1));
+  }
+  for(const type of Object.keys(buildings))
+    verify(s.ranch.buildings.filter(b=>b.type===type).length===s.levels[type]);
   const installed=plots.filter(h=>h!==null);
-  verify(new Set(installed).size===installed.length && installed.every(h=>known(buildings,h) && s.levels[h]));
-  verify(list(animals,places(s,'coop')+places(s,'barn')) && list(batches,places(s,'composter')));
+  verify(new Set(installed).size===installed.length && installed.every(h=>houseById(s,h)));
+  verify(list(animals,places(s,'coop')+places(s,'barn')+places(s,'pigsty')) && list(batches,places(s,'composter')));
   const occupied=new Set();
   function slot(house,i) {
     const key=house+':'+i;
@@ -251,7 +270,8 @@ function checkRanch(s,unique) {
     unique(a.id);
     verify(known(species,a.type) && typeof a.name==='string' && a.name.length<=24);
     const t=species[a.type],hen=a.type==='hen';
-    slot(t.requires,a.slot);
+    verify(houseById(s,a.house)?.type===t.requires);
+    slot(a.house,a.slot);
     verify(positive(a.price) && a.price<=Math.ceil(t.cost*market.bounds[1]) &&
       nat(a.food) && a.food<=t.ration && nat(a.water) && a.water<=t.water &&
       validCost(a.cost) && (a.food || !a.cost) && validCost(a.expenses) && nat(a.mood) && a.mood<=100);
@@ -265,11 +285,103 @@ function checkRanch(s,unique) {
         && positive(l.quantity) && l.quantity<=t.yield && validCost(l.cost));
       last=l.day;
     }
+    if(a.type==='pig') verify(nat(a.growth) && a.growth<=pigGrowth.days*100 &&
+      nat(a.weight) && a.weight>=pigGrowth.initial && a.weight<=pigGrowth.referenceWeight && !a.lots.length);
     if(hen) verify(readyCount(a)<=husbandry.nest);
   }
-  for(const h of ['coop','barn']) verify(vacancies(s,h)>=0);
+  for(const h of ['coop','barn','pigsty']) verify(vacancies(s,h)>=0);
   for(const b of batches) {
-    slot('composter',b.slot);
-    verify(known(recipes,b.recipe) && positive(b.day) && b.day<=s.day);
+    unique(b.id);
+    verify(houseById(s,b.house)?.type==='composter');
+    slot(b.house,b.slot);
+    verify(b.recipe==='compost' && positive(b.day) && b.day<=s.day);
+  }
+}
+
+function checkPack(id,l) {
+  const spec=products[id],p=l.pack;
+  if(!spec.base) return verify(p===undefined);
+  verify(l.quantity===1 && p.base===spec.base && p.units===spec.units && p.format===spec.format &&
+    validCost(p.content) && validCost(p.material) && p.operation===recipes.pack.expense*100 &&
+    l.cost===p.content+p.material+p.operation);
+}
+function checkFactory(s,unique) {
+  const f=s.factory;
+  verify(bounded(f.camera.zoom,1,2.6) && bounded(f.camera.x,0,1e7) && bounded(f.camera.y,0,1e7));
+  verify(list(f.plots) && f.plots.length===factoryLand.plots+factoryLand.extra*s.levels.factoryLand &&
+    list(f.machines) && list(f.batches));
+  for(const [id,spec] of Object.entries(factoryUpgrades))
+    if(s.levels[id] && spec.requires) verify(s.levels[spec.requires]);
+  for(const m of f.machines) {
+    unique(m.id);
+    verify(known(machines,m.type));
+  }
+  for(const id of Object.keys(machines)) verify(f.machines.filter(m=>m.type===id).length===s.levels[id]);
+  const ids=f.plots.filter(id=>id!==null);
+  verify(new Set(ids).size===ids.length && ids.every(id=>machine(s,id)));
+  const slots=new Set();
+  for(const b of f.batches) {
+    unique(b.id);
+    const m=machine(s,b.house),key=b.house+':'+b.slot;
+    verify(m && ids.includes(b.house) && known(recipes,b.recipe) && recipes[b.recipe].machine===m.type &&
+      positive(b.day) && b.day<=s.day && nat(b.slot) && b.slot<machines[m.type].slots && !slots.has(key) &&
+      validCost(b.cost) && validCost(b.expense) && b.cost>=b.expense && list(b.outputs) && b.outputs.length);
+    slots.add(key);
+    const spec=recipes[b.recipe];
+    const format=b.recipe==='pack'?b.outputs[0].item:undefined;
+    verify(list(b.inputs) && b.inputs.every(l=>known(s.market.goods,l.product) &&
+      eligible(spec,l.product,format) && positive(l.quantity) && validCost(l.cost)));
+    const inputCost=b.inputs.reduce((n,l)=>n+l.cost,0);
+    const inputCount=objects(b.inputs);
+    let factor=1;
+    if(b.recipe==='meat') {
+      unique(b.animal);
+      verify(inputCount===0 && validCost(b.basis) && b.basis+b.expense===b.cost);
+      verify(b.animal<b.id && bounded(b.factor,.1,1.1));
+      factor=b.factor;
+    }
+    if(b.recipe!=='meat' && b.recipe!=='pack') verify(inputCost+b.expense===b.cost);
+    if(b.recipe==='mix') {
+      factor=b.outputs[0].quantity;
+      verify(positive(factor) && factor<=spec.max && inputCount===factor*spec.inputs.plants);
+    } else if(!['meat','pack'].includes(b.recipe)) {
+      for(const [item,q] of Object.entries(spec.inputs)) verify(objects(b.inputs.filter(l=>l.product===item))===q);
+    }
+    verify(b.expense===spec.expense*100*(b.recipe==='mix'?factor:1));
+    if(b.recipe==='pack') {
+      const l=b.outputs[0];
+      verify(b.outputs.length===1 && known(s.market.goods,l.item) && products[l.item].base &&
+        l.cost===b.cost && positive(l.day) && l.day<=b.day && nat(l.age*4) &&
+        bounded(l.age,(b.day-l.day)*slowestAge,b.day-l.day) && outputAge(s,b,l)<products[l.item].life);
+      checkPack(l.item,l);
+      verify(l.pack.units===inputCount && l.pack.content===inputCost);
+    } else {
+      const expected=distribute(spec,b.cost,factor).filter(l=>daysLeft(s,b) ||
+        !products[l.item] || outputAge(s,b,l)<products[l.item].life);
+      verify(b.outputs.length===expected.length && expected.every((l,i)=>{
+        const o=b.outputs[i];
+        return o.item===l.item && o.cost===l.cost && o.quantity===l.quantity &&
+          o.pack===undefined && o.day===undefined && o.age===undefined;
+      }));
+    }
+  }
+}
+
+function checkContracts(s,unique,inventory) {
+  verify(list(s.contracts));
+  for(const o of s.contracts) {
+    unique(o.id);
+    verify(wholesale.clients.includes(o.client) && positive(o.day) && o.day<=s.day &&
+      o.acceptBy===o.day+wholesale.acceptDays-1 && o.due===o.day+wholesale.leadDays &&
+      list(o.lines,2) && o.lines.length && new Set(o.lines.map(l=>l.product)).size===o.lines.length &&
+      list(o.lots) && (o.status==='active' && s.day<=o.due ||
+        o.status==='offer' && !o.lots.length && s.day<=o.acceptBy ||
+        o.status==='expired' && s.day>o.due && o.lots.length));
+    for(const l of o.lines) verify(known(s.market.goods,l.product) && positive(l.quantity) &&
+      positive(l.minLife) && l.minLife<=products[l.product].life && positive(l.reference) &&
+      positive(l.payment) && bounded(l.payment,Math.floor(l.reference*wholesale.minRate),
+        Math.floor(l.reference*wholesale.maxRate)) && missing(o,l)>=0);
+    verify(o.lots.every(l=>l.reserved===0 && o.lines.some(line=>line.product===l.product)));
+    inventory('dispatch',o.lots,null,Number.MAX_SAFE_INTEGER);
   }
 }

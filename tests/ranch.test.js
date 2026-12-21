@@ -61,7 +61,7 @@ function tendAll(g) {
 test('5 → 6 keeps every original field and quote, ranch starts locked',()=>{
   const text=readFileSync(new URL('./fixtures/v5-hall.json',import.meta.url),'utf8');
   const s=decode(text);
-  assert.equal(s.version,6);
+  assert.equal(s.version,7);
   assert.equal(s.levels.ranch,0);
   assert.deepEqual(s.ranch.animals,[]);
   assert.equal(s.market.goods.eggs,undefined);
@@ -236,12 +236,12 @@ test('real animal batches, compatibility, cooling and receipts for all three pro
     for(let i=0;i<(a.type==='hen'?1:3);i++) care(g,a.type==='hen'?'gather':'milk',a.id);
   const s=g.state;
   for(const type of ['counter','bin','large_bin','cooler','fridge']) install(s,type,1);
-  for(const f of s.fixtures) for(const {product} of Object.values(species))
+  for(const f of s.fixtures) for(const {product} of Object.values(species).filter(t=>t.product))
     assert.equal(fits(f,f.sections[0],product),['cooler','fridge'].includes(f.type)||(f.type==='shelf' && product==='eggs'));
   const fridge=s.fixtures.at(-1);
   g.dispatch('place',{id:fridge.id,cell:8});
   let index=0;
-  for(const {product} of Object.values(species)) {
+  for(const {product} of Object.values(species).filter(t=>t.product)) {
     const to=product==='eggs'?s.fixtures[0].sections[0].id:fridge.sections[index++].id;
     g.dispatch('stock',{from:'bag',to,quantity:2,product});
     const state=g.state;

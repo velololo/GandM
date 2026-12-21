@@ -1,4 +1,9 @@
-import { careWarning, readyCount, resale } from '../systems/ranch.js';
+import { board, dispatchArea } from './contracts.js';
+import { findContract, missing, amount } from '../systems/contracts.js';
+import { machine } from '../systems/factory.js';
+import { packId, formatsFor } from '../data/products.js';
+import { equipmentMenu, openStation, loader, readJob, jobSummary, previewJob } from './factory.js';
+import { houseById, careWarning, readyCount, resale } from '../systems/ranch.js';
 import { construction, milking, animalInfo, stall } from './ranch.js';
 import { Game, createGame } from '../systems/engine.js';
 import { decode, SaveManager } from '../systems/save.js';
@@ -19,7 +24,7 @@ import { changeGiven, due } from '../systems/checkout.js';
 import { clamp, check } from '../systems/utils.js';
 import { ticking } from '../systems/time.js';
 import { stage, thirsty, harvestSize } from '../systems/farming.js';
-import { modal, btn, icon, escape, rub, toolNames } from './common.js';
+import { modal, btn, icon, escape, rub, row, toolNames } from './common.js';
 import { setBackground, loadBackground } from './background.js';
 import { hud, sidebar, scene, patch, bedView, tools, hints, updatePeople, furniture, display, updateDirt } from './scene.js';
 import { warehouse, bag, fixtureView, shelves, transfer, seeds, prices, priceInfo, priceView } from './stock.js';
@@ -81,6 +86,11 @@ function beep(hz=480) {
 }
 function persist() {
   if (broken || !save || stopped) return;
+  if(currentArea(ui)?.id==='factory' && $('.factory .viewport')) {
+    rememberCamera(ui);
+    const {x,y,zoom}=ui.areas.factory;
+    game.state.factory.camera={x:Math.max(0,x),y:Math.max(0,y),zoom};
+  }
   try { save.save(game.state); }
   catch (error) {
     broken=true;
@@ -169,6 +179,7 @@ function movePreview(m) {
   paintBlueprint(game.state,ui,display);
 }
 function go(name) {
+  if(currentArea(ui)?.id==='factory') persist();
   exitRebuild();
   back();
   rememberCamera(ui);
@@ -177,6 +188,7 @@ function go(name) {
   render(true);
 }
 function tip(name,force=false) {
+  if(name==='yard' && ui.farmArea==='factory') name='factory';
   if(name==='yard' && currentArea(ui)?.id==='composter') name='composting';
   if(name==='pan' && ui.page==='garden') name=ui.farmArea+'Pan';
   if(name==='water' && ui.farmArea==='orchard') name='orchardWater';
@@ -196,6 +208,7 @@ function resumePrompt() {
 function replace(state) {
   game.state=state;
   ui=initialUI();
+  Object.assign(ui.areas.factory,state.factory.camera);
   fraction=0;
   importState=null;
   broken=!save;
@@ -278,6 +291,7 @@ function workPlot(index,stroke={}) {
   }
 }
 function finish(stroke) {
+  if(currentArea(ui)?.id==='factory') persist();
   if(stroke.warning) toast(stroke.warning,true);
   else if(stroke.harvest) toast('Собрано · '+stroke.harvest+' шт.');
   if(stroke.mode==='clean') persist();
@@ -318,21 +332,81 @@ async function action(key) {
       const area=ui.areas[a];
       if(!area?.spec.label || ui.farmArea===a) return;
       if(area.spec.requires && !s.levels[area.spec.requires]) {
-        ui.category=a==='ranch'?'livestock':'farm';
+        ui.category=a==='ranch'?'livestock':a==='factory'?'factory':'farm';
         go('truck');
         return action('buy:up-'+area.spec.requires);
       }
+      if(currentArea(ui).id==='factory') persist();
       rememberCamera(ui);
       ui.house=null;
       ui.farmArea=a;
       render(true);
       return tip(area.pan?'pan':area.tool);
     }
+    case 'workshop': {
+      const m=machine(s,s.factory.plots[id]);
+      if(!m) return show(equipmentMenu(s,id));
+      rememberCamera(ui);
+      persist();
+      ui.houseId=m.id;
+      ui.house='workroom';
+      return render(true);
+    }
+    case 'install':
+    case 'startJob':
+    case 'output': {
+      if(name==='install') apply('installMachine',{id,plot:Number(b)});
+      if(name==='startJob') {
+        check(ui.pendingJob,'Проверьте загрузку');
+        apply('startJob',{...ui.pendingJob,confirm:true});
+        ui.pendingJob=null;
+      }
+      if(name==='output') apply('collectJob',{id,to:b});
+      back();
+      rememberCamera(ui);
+      return render(true);
+    }
+    case 'station':
+      show(openStation(s,ui,id));
+      return previewJob(s,ui);
+    case 'format':
+      ui.job.format=a;
+      show(loader(s,ui));
+      return previewJob(s,ui);
+    case 'reviewJob': {
+      const job=readJob(ui);
+      const review=jobSummary(s,job);
+      ui.pendingJob=job;
+      return confirmBox('Запустить партию?',review,'startJob','Запустить');
+    }
+    case 'unpack': return commit('unpack',{from:a,id:Number(b)});
+    case 'contracts': return show(board(s));
+    case 'contract': return show(dispatchArea(s,findContract(s,id)));
+    case 'ship':
+      return confirmBox('Отгрузить заказ?',row('Оплата',rub(amount(findContract(s,id)))),'confirmShip:'+id,'Отгрузить');
+    case 'confirmShip':
+      apply('contract',{id,action:'ship',confirm:true});
+      header();
+      return show(board(game.state));
+    case 'accept':
+    case 'reserve':
+    case 'restore': {
+      const lot=Number(b);
+      if(name==='reserve') {
+        const order=findContract(s,id),part=s[c].find(l=>l.id===lot);
+        const line=order.lines.find(l=>l.product===part.product);
+        apply('contract',{id,lot,from:c,action:name,quantity:Math.min(part.quantity,missing(order,line))});
+      } else apply('contract',{id,action:name==='restore'?'return':'accept',lot,to:c});
+      render();
+      const current=findContract(game.state,id);
+      return show(current?dispatchArea(game.state,current):board(game.state));
+    }
     case 'yard': {
       const house=s.ranch.plots[id];
       if(!house) return show(construction(s,id));
       rememberCamera(ui);
-      ui.house=house;
+      ui.houseId=house;
+      ui.house=houseById(s,house).type;
       render(true);
       return tip(currentArea(ui).tool);
     }
@@ -341,9 +415,11 @@ async function action(key) {
       ui.house=null;
       return render(true);
     case 'build':
+    case 'upgradeHouse':
     case 'process':
-      if(name==='build') apply('build',{house:a,plot:Number(b)});
-      else apply('processBatch',{slot:id});
+      if(name==='build') apply('build',{house:Number(a)||a,plot:Number(b)});
+      else if(name==='upgradeHouse') apply('expandHouse',{id:ui.houseId});
+      else apply('processBatch',{house:ui.houseId,slot:id,mode:isNaN(id)?a:null});
       if(dialog.open) back();
       rememberCamera(ui);
       return render(true);
@@ -408,7 +484,10 @@ async function action(key) {
       return;
     }
     case 'hint': return tip(currentArea(ui).pan?'pan':currentArea(ui).tool,true);
-    case 'zoom': return magnify(ui,id?currentArea(ui).zoom+id*.2:1);
+    case 'zoom':
+      magnify(ui,id?currentArea(ui).zoom+id*.2:1);
+      if(currentArea(ui).id==='factory') persist();
+      return;
     case 'pause':
       cancelGestures();
       commit('pause');
@@ -599,6 +678,7 @@ document.addEventListener('keydown',e=>{
   if(keys[Number(e.key)-1]) selectTool(keys[Number(e.key)-1]);
 });
 document.addEventListener('input',e=>{
+  if(e.target.matches('.ingredient input,#pig')) previewJob(game.state,ui);
   if(e.target.id==='units') ui.units=e.target.valueAsNumber;
   if(e.target.id==='price') {
     const n=e.target.valueAsNumber;
@@ -608,6 +688,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const el=e.target;
   try {
+    if(el.id==='packBase') return run('format:'+packId(el.value,formatsFor(el.value)[0]));
+    if(el.id==='showBought') {ui.showBought=el.checked;return render();}
     if(el.id==='to') {
       const field=$('#quantity');
       field.max=Math.min(Number(el.dataset.available),Number(el.selectedOptions[0].dataset.space));
@@ -690,6 +772,7 @@ window.addEventListener('message',e=>{
 try {
   save=new SaveManager(localStorage);
   game.state=save.load()??game.state;
+  Object.assign(ui.areas.factory,game.state.factory.camera);
   persist();
 } catch(error) {
   broken=true;

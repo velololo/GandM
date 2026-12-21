@@ -1,3 +1,5 @@
+import { refreshContracts } from './contracts.js';
+import { expireOutputs } from './factory.js';
 import { finishRanchDay } from './ranch.js';
 import { traffic } from './demand.js';
 import { time } from '../data/balance.js';
@@ -48,8 +50,10 @@ export function nextDay(s) {
   grow(s);
   growTrees(s);
   expire(s);
+  expireOutputs(s);
   deliver(s);
   updateMarket(s);
+  refreshContracts(s);
   const ready = s.beds.filter(ripe).length;
   const fruit=s.orchard.filter(fruitReady).length;
   const news=[ready?'Грядок для сбора · '+ready:'',fruit?'Деревьев с плодами · '+fruit:''].filter(Boolean);

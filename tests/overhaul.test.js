@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createGame, Game } from '../systems/engine.js';
 import { decode, SaveManager } from '../systems/save.js';
-import { fixture, sections, section, footprint, canPlace, blocked, neighbors, entrance, width, access } from '../systems/shop.js';
+import { fixture, sections, section, footprint, canPlace, blocked, neighbors, entrance, access } from '../systems/shop.js';
 import { available, used, remaining } from '../systems/storage.js';
 import { arrive, queue, queueHead, total } from '../systems/customers.js';
 import { cartTotal } from '../systems/suppliers.js';
@@ -26,7 +26,7 @@ function install(s,type,cell) {
 }
 test('real schema 2 migration retains farm, accounting, capacity, batches and two active tickets',()=>{
   const old=legacy(),s=reload(old);
-  assert.equal(s.version,6);
+  assert.equal(s.version,7);
   assert.deepEqual(reload(s),s);
   for(const key of ['day','cash','prices','rating','orders','beds','supplies','settings','turnover','rng'])
     assert.deepEqual(s[key],old[key]);
@@ -77,7 +77,7 @@ test('partial receipt, migration and damaged reference leave original storage un
   assert.equal(queueHead(s).scanned,1);
   assert.equal(JSON.parse(raw).version,2);
   save.save(s);
-  assert.equal(JSON.parse(raw).version,6);
+  assert.equal(JSON.parse(raw).version,7);
   old.customers[1].basket[0].lot=999;
   raw=JSON.stringify(old);
   assert.throws(()=>save.load());
@@ -165,7 +165,7 @@ test('a shopper walks from the threshold to equipment, register and door without
   arrive(s);
   const c=s.customers[0];
   c.wants=['carrot'];
-  const door=entrance(s)+width;
+  const door=entrance(s)+s.columns;
   assert.equal(c.cell,door);
   let chosen=false, paid=false,exit=false;
   for(let t=0;t<45 && g.state.customers.length;t++) {
@@ -175,7 +175,7 @@ test('a shopper walks from the threshold to equipment, register and door without
     if(!buyer) break;
     assert.ok(!blocked(g.state).has(buyer.cell));
     assert.ok(prev===buyer.cell || neighbors(g.state,prev).includes(buyer.cell) ||
-      (prev===door || buyer.cell===door) && Math.abs(prev-buyer.cell)===width);
+      (prev===door || buyer.cell===door) && Math.abs(prev-buyer.cell)===s.columns);
     if(!chosen && buyer.basket.length) {
       assert.ok(access(s,f,p).includes(buyer.cell));
       chosen=true;

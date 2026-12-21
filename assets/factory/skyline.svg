@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="150" viewBox="0 0 800 150">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#6acced"/><stop offset="1" stop-color="#fff5c3"/></linearGradient>
+ <pattern id="wall" width="180" height="120" patternUnits="userSpaceOnUse">
+  <path d="M0 68 90 23l90 45v52H0Z" fill="#d37a43" stroke="#713e2c" stroke-width="3"/>
+  <path d="m0 68 90-45 90 45" stroke="#336468" stroke-width="11" fill="none"/>
+  <path d="M18 77h31v35H18zm113 0h31v35h-31z" fill="#ffe6aa" stroke="#874728" stroke-width="5"/>
+  <path d="M65 120V75h50v45" fill="#488384" stroke="#653920" stroke-width="4"/>
+ </pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0h800v150H0z"/>
+<path d="M0 90Q110 4 200 70T420 60T610 67T800 90V150H0Z" fill="#9ebc68"/>
+<path d="M0 0h800v120H0z" fill="url(#wall)"/>
+<path d="M0 120h800v30H0z" fill="#b9d947"/>
+<path d="M0 121h800" stroke="#faf092" stroke-width="6"/>
+</svg>

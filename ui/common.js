@@ -1,9 +1,10 @@
+import { products } from '../data/products.js';
 import { trees } from '../data/trees.js';
 const orchardArt=Object.fromEntries(Object.values(trees).flatMap(t=>[[t.id,'fruit-'+t.id],[t.stock,t.stock]]));
 Object.assign(orchardArt,{orchard:'orchard',saplings:'sapling-apple',uproot:'axe'});
 
 export const screens = {
-  ranch:'Животноводство', garden:'Огород', orchard:'Фруктовый сад', shop:'Магазин', crate:'Склад', register:'Касса',
+  factory:'Производство', ranch:'Животноводство', garden:'Огород', orchard:'Фруктовый сад', shop:'Магазин', crate:'Склад', register:'Касса',
   truck:'Закупки', upgrade:'Улучшения', stats:'Статистика', settings:'Настройки',
 };
 export const toolNames = {ration:'Корм',drink:'Вода',gather:'Яйца',milk:'Доить',sweep:'Веник',rake:'Грабли',fork:'Вилы',yard:'Участок',dig:'Яма',saplings:'Саженцы',uproot:'Убрать',hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Компост',basket:'Сбор',spade:'Лопата',
@@ -42,11 +43,17 @@ const paths = {
   spot:'<path fill="#895335" d="M3 7q3-4 9 1Q23 3 20 12q-1 6-7 4Q4 23 3 7zm15-3h.1m-15 15h.1"/>',
   scan:'<path d="M3 5v14M6 5v14m4-14v14m5-14v14m3-14v14m4-14v14"/>',
 };
+const industrial=new Set(['factory','crusher','mill','mixer','butcher','packer','pad','pigsty','pig','pigHead',
+  'pigGrowing','pigGrowingHead','pigAdult','pigAdultHead','pigFeed','wheat','shoot','ears','flour','pork','fat','offal',
+  'sack','crateBox','carton','tray','milkBox','bran']);
 export function art(id,cls='') {
-  return `<svg aria-hidden="true" class="ranch-art ${cls}"><use href="assets/ranch/sprites.svg#${id}" width="100%" height="100%"/></svg>`;
+  return `<svg aria-hidden="true" class="ranch-art ${cls}"><use href="assets/${industrial.has(id)?'factory':'ranch'}/sprites.svg#${id}" width="100%" height="100%"/></svg>`;
 }
 const ranchIcons={ranch:'barn',yard:'pasture',ration:'grain',gather:'eggs',drink:'water',sweep:'broom'};
 export function icon(name, cls='') {
+  const p=products[name];
+  if(p?.base) return `<i class="pixel livestock-icon parcel-art ${cls}">${art(p.format)}${icon(p.base)}</i>`;
+  if(industrial.has(name)) return `<i class="pixel livestock-icon ${cls}">${art(name)}${name==='pig'?art('pigHead'):''}</i>`;
   if(Object.hasOwn(ranchIcons,name)) name=ranchIcons[name];
   if(['hen','cow','goat','eggs','cowMilk','goatMilk','barn','coop','composter','pasture','hay','grain','milk','fork','rake','manure'].includes(name))
     return `<i class="pixel livestock-icon ${cls}">${art(name)}${['hen','cow','goat'].includes(name)?art(name+'Head'):''}</i>`;

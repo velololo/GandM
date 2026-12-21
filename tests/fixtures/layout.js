@@ -23,7 +23,7 @@ function mountTestState(state,page) {
   go(page);
 }
 
-function tillFixture(n,animations,keys=Object.keys(crops)) {
+function tillFixture(n,animations,keys=Object.keys(crops).filter(key=>key!=='wheat')) {
   const state=createGame(22);
   state.phase='closing';
   state.settings.animations=animations;

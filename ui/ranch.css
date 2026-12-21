@@ -41,13 +41,13 @@
   .yard-dock .soft {padding-inline:6px;white-space:normal;line-height:1.15}
   .return-yard {max-width:39%;line-height:1}
 }
-:is(.barn,.coop) .world {background:#935636}
-:is(.barn,.coop) .scenery {
+:is(.barn,.coop,.pigsty,.workroom) .world {background:#935636}
+:is(.barn,.coop,.pigsty,.workroom) .scenery {
   background:linear-gradient(to bottom,#4e2c22aa,transparent var(--top)),
     repeating-linear-gradient(90deg,transparent 0 64px,#81432740 65px 66px),
     repeating-linear-gradient(#763c22 0 3px,#c28248 4px 7px,#ae6b3b 8px 27px)
 }
-:is(.barn,.coop) .scenery>:is(.horizon,.surface,.edge) {display:none}
+:is(.barn,.coop,.pigsty,.workroom) .scenery>:is(.horizon,.surface,.edge) {display:none}
 .stall {isolation:isolate;filter:drop-shadow(0 4px 2px #431d1866)}
 .stall .target,.empty-stall {position:absolute;touch-action:none}
 .empty-stall {inset:34% 10%;color:#653619;font-weight:900;font-size:10cqw}

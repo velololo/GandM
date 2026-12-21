@@ -7,7 +7,7 @@ import { products } from '../data/products.js';
 import { crops } from '../data/crops.js';
 import { catalogue } from '../data/suppliers.js';
 import { market } from '../data/balance.js';
-import { location, capacity, used, available, remaining, free } from '../systems/storage.js';
+import { location, capacity, used, roomFor, objects, available, remaining, free } from '../systems/storage.js';
 import { supplyCount } from '../systems/inventory.js';
 import { unlocked } from '../systems/farming.js';
 import { needsAid } from '../systems/suppliers.js';
@@ -29,7 +29,8 @@ function lots(s,key) {
     const left=remaining(s,key,b);
     return `<div class="entry">${icon(item.icon)}<div><b>${item.name} × ${b.quantity}</b>
       <small class="${left<=1?'warn':''}">Сбор · день ${b.day} · Осталось ${left} дн.${b.reserved?' · В резерве '+b.reserved:''}</small>
-      </div>${btn('move:'+key+':'+b.id,'Перенести','soft',disabled(!available(b)))}</div>`;
+      ${b.pack?'<small>Содержимое '+money(b.pack.content)+' · тара '+money(b.pack.material)+'</small>'+
+      btn('unpack:'+key+':'+b.id,'Распаковать','soft'):''}</div>${btn('move:'+key+':'+b.id,'Перенести','soft',disabled(!available(b)))}</div>`;
   }).join('') || '<p class="muted">Здесь пока пусто</p>';
 }
 function supplies(s) {
@@ -52,11 +53,12 @@ export function transfer(s,from,id,destination) {
   if (!l || !available(l)) return modal('Партия недоступна','Товар зарезервирован или уже продан.');
   const targets=places(s).filter(k=>k!==from && (!destination || k===destination) &&
     (typeof k!=='number' || (fits(owner(s,k),section(s,k),l.product) && (!section(s,k).lots.length || section(s,k).product===l.product))));
-  const options=targets.map(k=>`<option value="${k}" data-space="${free(s,k)}" ${disabled(!free(s,k))}>${label(s,k)}</option>`).join('');
-  const max=Math.min(available(l),free(s,targets.find(k=>free(s,k))??from));
+  const space=k=>roomFor(s,k,l.product);
+  const options=targets.map(k=>`<option value="${k}" data-space="${space(k)}" ${disabled(!space(k))}>${label(s,k)}</option>`).join('');
+  const max=Math.min(available(l),space(targets.find(space)??from));
   const item=products[l.product];
   return modal(icon(item.icon)+item.name,`<p>${nameOf(s,from)} · доступно ${available(l)} шт.</p>`+
-    (targets.some(k=>free(s,k))?`<label class="pair">Куда <select id="to" data-available="${available(l)}">${options}</select></label>
+    (targets.some(space)?`<label class="pair">Куда <select id="to" data-available="${available(l)}">${options}</select></label>
     <div class="actions">${num('quantity',max)}${btn('all','Максимум','soft')}${btn('send:'+from+':'+id,'Перенести','primary')}</div>
     <small id="limit">Вместится до ${max} шт.</small>`:'Нет подходящего места. Освободите склад или полку.'));
 }
@@ -78,8 +80,9 @@ export function chart(s,q) {
   return `<div class="chart">${q.history.map((v,i)=>`<div><span>${v}</span><b style="height:${v/max*70}px"></b>Д${s.day-q.history.length+i+1}</div>`).join('')}</div>`;
 }
 export function prices(s) {
+  const present=new Set([...s.bag,...s.store,...sections(s).flatMap(part=>part.lots)].map(l=>l.product));
   return modal(icon('stats')+'Рынок и цены',`<p>${escape(s.market.label)||'Сегодня рынок спокоен'}</p>`+
-    Object.values(products).filter(p=>s.market.goods[p.id]).map(p=>{
+    Object.values(products).filter(p=>s.market.goods[p.id] && (!p.base || present.has(p.id))).map(p=>{
       const q=s.market.goods[p.id];
       return `<div class="entry">${icon(p.icon)}<div><b>${p.name}</b>
         <small>Рынок · ${rub(q.price)} (${delta(q)})</small></div>
@@ -109,7 +112,7 @@ export function fixtureView(s,ui) {
   const items=Object.values(products).map(p=>{
     const lots=location(s,key).filter(l=>l.product===p.id);
     if(!lots.length) return '';
-    return btn('load:'+p.id,`${icon(p.icon)}<span>${p.name}<b>×${used(lots)}</b></span>`,
+    return btn('load:'+p.id,`${icon(p.icon)}<span>${p.name}<b>×${objects(lots)}</b></span>`,
       'supply'+(fits(f,part,p.id)?'':' incompatible'),`data-drag="${p.id}"`);
   }).join('');
   const shelfLife=part.lots.length?Math.min(...part.lots.map(l=>remaining(s,part.id,l))):0;
@@ -132,17 +135,22 @@ export function fixtureView(s,ui) {
 }
 export function priceInfo(s,id,price) {
   const lots=[...s.bag,...s.store,...sections(s).flatMap(p=>p.lots)].filter(l=>l.product===id);
-  const cost=used(lots)?sum(lots,l=>l.cost)/used(lots):null;
+  const cost=objects(lots)?sum(lots,l=>l.cost)/objects(lots):null;
+  const p=products[id],unit=price/(p.units??1);
   const q=s.market.goods[id];
   const diff=Math.round(100*(price/q.price-1));
   const margin=cost===null?'—':money(price*100-cost)+' · '+Math.round((1-cost/100/price)*100)+'%';
-  return row('Средняя себестоимость',cost===null?'Нет остатков':money(cost))+
+  return (p.base?row('Содержимое',p.units+' шт.')+row('Цена за единицу',rub(unit))+
+    row('Скидка к поштучной цене',Math.round((1-unit/s.prices[p.base])*100)+'%'):'')+
+    row('Средняя себестоимость',cost===null?'Нет остатков':money(cost))+
     row('Рыночная цена',rub(q.price))+row('Отклонение от рынка',(diff>0?'+':'')+diff+'%')+
     row('Маржа',margin)+row('Текущий спрос',Math.round(q.demand*100)+'%')+
     row('Вероятность покупки',Math.round(forecast(s,id,price)*100)+'%');
 }
 export function priceView(s,id) {
   const p=products[id], q=s.market.goods[id];
+  if(id==='wheat') return modal(icon('wheat')+p.name,priceInfo(s,id,1)+
+    '<small>Предельная цена — 1 ₽. Для прибыли переработайте зерно в корм или муку.</small>');
   return modal(icon(p.icon)+p.name,`<div id="predictions">${priceInfo(s,id,s.prices[id])}</div>
     <small>Прогноз для первой единицы у заинтересованного покупателя с учётом бюджета и репутации.</small>
     <div class="actions adjust">${btn('adjust:0','По рынку','soft')}${btn('adjust:-1','−','soft')}

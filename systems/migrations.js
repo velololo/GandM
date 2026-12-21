@@ -1,5 +1,10 @@
+import { emptyFactory } from './factory.js';
+import { factoryUpgrades, materials } from '../data/factory.js';
+import { directions } from './economy.js';
+import { catalogue } from '../data/suppliers.js';
+import { start } from '../data/balance.js';
 import { emptyRanch } from './ranch.js';
-import { feeds, species, ranchUpgrades } from '../data/ranch.js';
+import { buildings, feeds, species, ranchUpgrades } from '../data/ranch.js';
 import { upgrades } from '../data/upgrades.js';
 import { trees } from '../data/trees.js';
 import { initialQuote } from './market.js';
@@ -43,6 +48,7 @@ function convertRack(s,old) {
 }
 
 export function migrateV2(s) {
+  s.columns=start.columns;
   for(const lot of [...s.store,...s.bag]) lot.age=s.day-lot.day;
   s.fixtures=s.shelves.map(p=>convertRack(s,p));
   delete s.shelves;
@@ -51,7 +57,7 @@ export function migrateV2(s) {
     s.market.supplies[id]??={price:f.cost,history:[f.cost],trend:0};
   }
   s.cart={revision:0,items:{}};
-  s.dirt=s.dirt.map(d=>makeStain(s,d.type,...point(d.cell),d.left/5));
+  s.dirt=s.dirt.map(d=>makeStain(s,d.type,...point(s,d.cell),d.left/5));
   const places=queueCells(s);
   let index=0;
   for(const c of s.customers) {
@@ -102,5 +108,33 @@ export function migrateV5(s) {
   for(const [id,item] of Object.entries({...feeds,...species})) s.market.supplies[id]=initialQuote(item.cost);
   for(const entry of [...s.history,s.stats]) Object.assign(entry,{ranchInvestments:0,resale:0,consumedFeed:0});
   s.version=6;
+  return s;
+}
+
+// Retain every original animal, slot, active recipe and supplier reservation.
+// Allocate IDs only after the last ID used by the old save.
+export function migrateV6(s) {
+  const r=s.ranch;
+  r.buildings=[];
+  for(const type of Object.keys(buildings)) {
+    if(!s.levels[type]) continue;
+    const plot=r.plots.indexOf(type);
+    const id=nextID(s);
+    r.buildings.push({id,type,level:0});
+    if(plot>=0) r.plots[plot]=id;
+    for(const a of r.animals) if(species[a.type].requires===type) a.house=id;
+    if(type==='composter') for(const b of r.batches) Object.assign(b,{id:nextID(s),house:id});
+  }
+  s.levels.ranchLand=0;
+  s.columns=start.columns;
+  s.levels.widen=0;
+  s.factory=emptyFactory();
+  s.contracts=[];
+  for(const key of ['wheat','pigsty',...Object.keys(factoryUpgrades)]) s.levels[key]=0;
+  for(const id of ['bulkRack','bulkCooler']) s.gear[id]=0;
+  for(const key of ['wheat','pig','pigFeed','bulkRack','bulkCooler',...Object.keys(materials)])
+    s.market.supplies[key]=initialQuote(catalogue[key].cost);
+  for(const e of [...s.history,s.stats]) Object.assign(e,directions());
+  s.version=7;
   return s;
 }

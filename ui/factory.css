@@ -1,0 +1,70 @@
+.factory .scenery .horizon {background:url(../assets/factory/skyline.svg) center bottom / auto 100% repeat-x;height:calc(var(--top) + 1px)}
+.factory .surface {top:var(--top)}
+.factory .yard-plot>span {font-size:clamp(10px,6.2cqw,16px)}
+.factory .yard-plot>svg+svg {inset:-1% 9% 12%;width:82%;height:88%}
+.ready-jobs {position:absolute;top:3%;right:4%;padding:2px 6px;border-radius:20px;background:#ffe996}
+.order-board {flex-direction:column;gap:0;line-height:1.15;min-height:37px;font-size:clamp(11px,2.7cqw,16px)}
+.order-board small {font-size:.77em}
+.shop .scenery :is(.horizon,.surface i,.edge) {background-repeat:repeat-x}
+.shop .place {pointer-events:auto}
+.machine-bay {
+  position:relative;display:grid;grid-template-columns:26% 48% 26%;gap:0;
+  background:linear-gradient(#603623 4%,#965d38 7%,#ba8347 64%,#e0ad5b 67%,#9e5632 95%);
+  border:3px solid #63321c;border-radius:14px;box-shadow:inset 0 3px #ffd080,0 5px #663623;
+  isolation:isolate;container-type:size;font-size:clamp(12px,3cqw,16px)
+}
+.machine-bay:before {content:"";position:absolute;inset:48% 5% 30%;border:3px solid #4d3427;border-radius:8px;
+  background:repeating-linear-gradient(90deg,#54463a 0 3px,#bab59c 3px 7px,#7b8174 7px 12px);z-index:-1}
+.machine-bay>span {position:relative;display:flex;align-items:center;justify-content:center;height:100%}
+.machine-bay .device>svg {position:absolute;top:-3%;width:91%;height:90%;filter:drop-shadow(1px 3px 1px #35170855)}
+.machine-bay small,.machine-bay b {position:absolute;bottom:3%;color:#512f20;background:#fff0c1;border:2px solid #623518;
+  border-radius:8px;padding:2px 5px;font-size:clamp(10px,3.8cqw,17px)}
+.machine-bay.finished b {background:#d6f89d}
+.machine-bay :is(.hopper,.outlet)>.pixel {width:57%;height:auto;aspect-ratio:1;max-height:46%;margin-inline:-10%;filter:drop-shadow(0 3px 1px #42191655)}
+.machine-bay :is(.hopper,.outlet):has(>:nth-child(3))>.pixel {width:47%}
+.machine-bay .outlet>.symbol {color:#fef6b9;width:42%;height:42%}
+.machine-bay.running .device>svg {animation:whirr .35s ease-in-out infinite alternate}
+@keyframes whirr {to {transform:translateY(-1.5%)}}
+.ingredient,.shipment {display:flex;align-items:center;gap:6px}
+.ingredient span,.shipment span {flex:1}
+:is(.ingredient,.shipment,.contract-link) small {display:block}
+.job-preview {display:grid;gap:6px;padding:.7rem;border-radius:10px;background:var(--shade)}
+.contract-link {justify-content:space-between;text-align:left;white-space:normal;width:100%}
+.shipment .soft {padding-inline:.4em}
+.pixel.parcel-art>.pixel {position:absolute;inset:31% 26% 19%;width:48%;height:50%;margin:0;max-height:none;max-width:none;filter:none}
+:is(.composter,.factory,.workroom) .yard-dock .soft {font-size:clamp(11px,2.9cqw,16px)}
+.subgroups:has(>:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+@container(max-width:965px) {
+  .territory {font-size:12px;padding:2px 5px}
+  .territory .long-label {display:none}
+  .territory .short-label {display:inline}
+}
+@container(max-width:610px) {
+  .territory {flex-direction:column;gap:0;line-height:1;font-size:10px;padding:1px 3px}
+  .territory .pixel,.territory .symbol {width:20px;height:20px}
+  .return-yard {max-width:39%;white-space:normal;line-height:1;font-size:12px}
+}
+@container(max-width:450px) {
+  .scene-hud:has(.territories) .pan {font-size:0;width:33px;padding:0}
+  .scene-hud:has(.territories) .pan svg {width:18px;height:20px}
+  .scene-hud:has(.territories) .view-controls {gap:2px}
+  .territory {min-width:36px;font-size:9px;padding-inline:1px}
+  .scene-hud:has(.territories) .zoom .control,.scene-hud:has(.territories) .view-controls>.control {width:30px}
+  .scene-hud:has(.territories) .zoom button:nth-child(2) {width:30px;font-size:10px}
+  .pigsty .tool {font-size:9px}
+}
+@container(max-width:370px) {
+  .territory {min-width:34px}
+  .scene-hud:has(.territories) .view-controls>.control {width:27px}
+  .scene-hud:has(.territories) .pan {width:29px}
+}
+@media(max-width:550px) {
+  .subgroups:has(>:nth-child(4)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .subgroups:has(>:nth-child(5)) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .subgroups:has(>:nth-child(4)) button {font-size:12px}
+}
+@container(max-width:389px) {
+  .shop .order-board {font-size:10px}
+  .shop .order-board small {font-size:9px}
+  .shop .scene-hud .pan {padding-inline:1px}
+}

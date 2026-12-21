@@ -1,5 +1,5 @@
 import { currentArea, magnify } from './areas.js';
-import { width, blocked, dirtCell } from '../systems/shop.js';
+import { blocked, dirtCell } from '../systems/shop.js';
 import { grab } from './rebuild.js';
 import { icon } from './common.js';
 
@@ -7,7 +7,7 @@ const $=q=>document.querySelector(q);
 const center=([a,b])=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const at=([x,y])=>document.elementFromPoint(x,y);
-const floor=([x,y],r,rows)=>[(x-r.left)*width/r.width,(y-r.top)*rows/r.height];
+const floor=([x,y],r,{rows,columns})=>[(x-r.left)*columns/r.width,(y-r.top)*rows/r.height];
 
 export function gestures(screen,{data,run,work,clean,finish,report,movePreview}) {
   const targets='.viewport,.item,.belt-tap,.supply,.pick,.compartment';
@@ -76,18 +76,18 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     const tool=area?.tool;
     hand={key,tool,mode:pan?'pan':action,first:p,last:p,seen:new Set(),moved:false,hit:false,
       html:scene?'':target.querySelector('.pixel,.currency')?.outerHTML,
-      rect:scene?$('.board').getBoundingClientRect():null,rows:state.rows,
+      rect:scene?$('.board').getBoundingClientRect():null,rows:state.rows,columns:state.columns,
       path:[p],start:performance.now()};
     if(hand.mode==='rebuild') {
       hand.previous=ui.moving;
       hand.grip=grab(state,ui.moving,Number(key.split(':')[1]));
     }
     if(hand.mode==='clean') {
-      const [x,y]=floor(p,hand.rect,state.rows);
+      const [x,y]=floor(p,hand.rect,state);
       pending=[[x,y]];
       if(tool==='hand') {
         const walls=blocked(state);
-        hand.trash=state.dirt.find(d=>d.type==='trash' && !walls.has(dirtCell(d)) && Math.hypot(d.x-x,d.y-y)<.46);
+        hand.trash=state.dirt.find(d=>d.type==='trash' && !walls.has(dirtCell(state,d)) && Math.hypot(d.x-x,d.y-y)<.46);
         if(hand.trash) hand.html=icon('trash');
       }
     }
@@ -132,10 +132,11 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     hand.moved=true;
     if(hand.mode==='pan') return $('.viewport')?.scrollBy(old[0]-p[0],old[1]-p[1]);
     if(hand.mode==='rebuild') {
-      const [x,y]=floor(p,hand.rect,hand.rows).map(Math.floor);
+      const [x,y]=floor(p,hand.rect,hand).map(Math.floor);
       const {selected,dx,dy}=hand.grip??{selected:hand.previous,dx:0,dy:0};
       if(!selected) return;
       const col=x-dx,row=y-dy;
+      const width=hand.columns;
       const cell=col<0 || col>=width || row<0 || row>=hand.rows || x>=width || y>=hand.rows?-1:row*width+col;
       return movePreview({...selected,cell});
     }
@@ -150,7 +151,7 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
           if($('dialog[open]')) break;
         }
       } else if(hand.tool!=='hand') {
-        pending.push(...hand.path.slice(1).map(pt=>floor(pt,hand.rect,hand.rows)));
+        pending.push(...hand.path.slice(1).map(pt=>floor(pt,hand.rect,hand)));
       }
       hand.path=[p];
     } else {
@@ -169,7 +170,7 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
       if(!$('dialog[open]')) {
         const drop=at(h.last);
         if((h.mode==='farm'||h.mode==='pan') && !h.moved && /^(bed|site):/.test(h.key)) work(Number(h.key.split(':')[1]),h);
-        if(!h.moved && (h.mode==='farm'||(h.mode==='pan'&&!currentArea(data().ui).pan)) && /^(yard|touch|category|process):/.test(h.key)) run(h.key);
+        if(!h.moved && (h.mode==='farm'||(h.mode==='pan'&&!currentArea(data().ui).pan)) && /^(workshop|station|yard|touch|category|process):/.test(h.key)) run(h.key);
         if(h.trash && (!h.moved || drop?.closest('[data-action="tool:hand"]')))
           run('collect:'+h.trash.id);
         if(h.mode==='object' && h.moved) {

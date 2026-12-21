@@ -1,37 +1,58 @@
-import { buildings, species, husbandry, recipes } from '../data/ranch.js';
+import { beginBatch, takeBatch } from './processing.js';
+import { pigGrowth } from '../data/factory.js';
+import { buildings, species, husbandry, ranchUpgrades, recipes } from '../data/ranch.js';
 import { products } from '../data/products.js';
 import { check, nextID, sum } from './utils.js';
 import { giveSupply, useSupply, supplyCount, put } from './inventory.js';
-import { writeOff } from './economy.js';
+import { spend, writeOff } from './economy.js';
 import { free } from './storage.js';
 
-export const emptyRanch=()=>({plots:Array(husbandry.plots).fill(null),animals:[],manure:0,batches:[]});
-export const residents=(s,house)=>s.ranch.animals.filter(a=>species[a.type].requires===house);
+export const emptyRanch=()=>({plots:Array(husbandry.plots).fill(null),buildings:[],animals:[],manure:0,batches:[]});
+export const houseById=(s,id)=>s.ranch.buildings.find(b=>b.id===id);
+export const installed=(s,type)=>s.ranch.buildings.filter(b=>b.type===type && s.ranch.plots.includes(b.id));
+export const residents=(s,id)=>s.ranch.animals.filter(a=>a.house===id);
 export function places(s,house) {
-  const b=buildings[house];
-  return s.ranch.plots.includes(house)?b.capacity+(s.levels[house+'Plus']?b.extra:0):0;
+  if(typeof house==='string') return sum(installed(s,house),b=>places(s,b.id));
+  const b=houseById(s,house);
+  if(!b || !s.ranch.plots.includes(b.id)) return 0;
+  const spec=buildings[b.type];
+  return spec.sizes?spec.sizes[b.level]:spec.capacity+(s.levels[b.type+'Plus']?spec.extra:0);
 }
-export function vacancies(s,house) {
-  const pending=sum(s.orders,o=>species[o.item]?.requires===house?o.quantity:0);
-  return places(s,house)-residents(s,house).length-pending;
+export function vacancies(s,type) {
+  const pending=sum(s.orders,o=>species[o.item]?.requires===type?o.quantity:0);
+  return places(s,type)-s.ranch.animals.filter(a=>species[a.type].requires===type).length-pending;
+}
+export function ranchUpgrade(s,id) {
+  if(id==='ranchLand') s.ranch.plots.push(...Array(ranchUpgrades[id].amount).fill(null));
+  if(Object.hasOwn(buildings,id)) s.ranch.buildings.push({id:nextID(s),type:id,level:0});
+}
+export function expandHouse(s,{id}) {
+  const b=houseById(s,id),spec=buildings[b?.type];
+  check(spec?.prices?.[b.level],'Достигнут предел');
+  spend(s,spec.prices[b.level],'ranch');
+  b.level++;
 }
 export function build(s,{house,plot}) {
-  const plots=s.ranch.plots;
-  check(Object.hasOwn(buildings,house) && s.levels[house] && Number.isInteger(plot) && plots[plot]===null);
-  const old=plots.indexOf(house);
+  const {plots,buildings:list}=s.ranch;
+  const id=typeof house==='string'?(list.find(b=>b.type===house && !plots.includes(b.id))??list.find(b=>b.type===house))?.id:house;
+  check(houseById(s,id) && Number.isInteger(plot) && plots[plot]===null);
+  const old=plots.indexOf(id);
   if(old>=0) plots[old]=null;
-  plots[plot]=house;
+  plots[plot]=id;
 }
 export function admit(s,type,price) {
-  const house=species[type].requires, occupants=residents(s,house);
+  const room=installed(s,species[type].requires).find(b=>residents(s,b.id).length<places(s,b.id));
+  check(room,'Нет свободных мест');
+  const occupants=residents(s,room.id);
   let slot=0;
   while(occupants.some(a=>a.slot===slot)) slot++;
-  check(slot<places(s,house),'Нет свободных мест');
-  s.ranch.animals.push({id:nextID(s),type,slot,price,name:'',food:0,cost:0,water:0,
+  const growth=type==='pig'?{growth:0,weight:pigGrowth.initial}:{};
+  s.ranch.animals.push({...growth,id:nextID(s),type,house:room.id,slot,price,name:'',food:0,cost:0,water:0,
     dirt:[0,0,0],litter:[0,0,0],manure:0,mood:100,expenses:0,lots:[],steps:0});
 }
 export const readyCount=a=>sum(a.lots,l=>l.quantity);
-export const resale=a=>Math.floor(a.price*husbandry.resale);
+export const mature=a=>a.type==='pig' && a.growth>=pigGrowth.days*100;
+export const resale=a=>mature(a)?Math.round(pigGrowth.resale*a.weight/pigGrowth.referenceWeight):Math.floor(a.price*husbandry.resale);
 export const hygiene=a=>Math.max(0,100-Math.round(10*sum([...a.dirt,...a.litter],n=>n)/3)-5*a.manure);
 export const fed=a=>a.food===species[a.type].ration;
 export const watered=a=>a.water===species[a.type].water;
@@ -61,7 +82,14 @@ export function finishRanchDay(s) {
     const quantity=hen?Math.min(yieldCount,husbandry.nest-readyCount(a)):yieldCount;
     a.expenses+=a.cost;
     s.stats.consumedFeed+=a.cost;
-    if(quantity) a.lots.push({day:tomorrow,quantity,cost:a.cost});
+    if(a.type==='pig') {
+      if(!mature(a)) {
+        const gain=Math.min(a.mood,pigGrowth.days*100-a.growth);
+        a.growth+=gain;
+        const efficiency=pigGrowth.gainFloor+(1-pigGrowth.gainFloor)*a.mood/100;
+        a.weight=Math.min(pigGrowth.referenceWeight,a.weight+Math.round(pigGrowth.gain*gain/100*efficiency));
+      }
+    } else if(quantity) a.lots.push({day:tomorrow,quantity,cost:a.cost});
     else writeOff(s,a.cost);
     const manure=fed(a)?t.manure:0;
     a.food=a.water=a.cost=0;
@@ -91,6 +119,7 @@ export function care(s,{id,tool,name,confirm,segment}) {
       const amount=resale(a);
       s.cash+=amount;
       s.stats.resale+=100*amount;
+      if(a.type==='pig') s.stats.pigCost+=a.price*100+a.expenses;
       writeOff(s,a.cost+sum(a.lots,l=>l.cost),readyCount(a));
       s.ranch.animals.splice(s.ranch.animals.indexOf(a),1);
       return 'Продано · +'+amount+' ₽';
@@ -134,20 +163,34 @@ export function care(s,{id,tool,name,confirm,segment}) {
     default: check(false);
   }
 }
-export function processBatch(s,{slot,recipe='compost'}) {
-  check(Number.isInteger(slot) && slot>=0 && slot<places(s,'composter'));
+export function processBatch(s,{slot,recipe='compost',house=installed(s,'composter')[0]?.id,mode}) {
+  check(houseById(s,house)?.type==='composter' && places(s,house)>0);
+  if(mode) {
+    check(['load','collect'].includes(mode));
+    let n=0;
+    for(let i=0;i<places(s,house);i++) {
+      const current=s.ranch.batches.find(b=>b.house===house && b.slot===i);
+      if(mode==='load'?(!current && s.ranch.manure>=recipes.compost.inputs.manure):
+        current && s.day>=current.day+recipes.compost.days) {
+        processBatch(s,{house,slot:i});
+        n++;
+      }
+    }
+    check(n,mode==='load'?'Нет мест или навоза':'Нет готовых партий');
+    return 'Партий · '+n;
+  }
+  check(Number.isInteger(slot) && slot>=0 && slot<places(s,house));
   const batches=s.ranch.batches;
-  const batch=batches.find(b=>b.slot===slot);
+  const batch=batches.find(b=>b.house===house && b.slot===slot);
   if(batch) {
     const spec=recipes[batch.recipe];
-    check(batch.day+spec.days<=s.day,'Партия ещё не готова');
-    giveSupply(s,spec.output,spec.quantity,0);
-    batches.splice(batches.indexOf(batch),1);
-    return 'Готово · компост +'+spec.quantity;
+    takeBatch(s,batches,batch.id);
+    giveSupply(s,'fertilizer',spec.outputs.fertilizer,0);
+    return 'Готово · компост +'+spec.outputs.fertilizer;
   }
-  check(Object.hasOwn(recipes,recipe));
+  check(recipe==='compost');
   const spec=recipes[recipe];
-  check(s.ranch[spec.input]>=spec.amount,'Нужно навоза: '+spec.amount);
-  s.ranch[spec.input]-=spec.amount;
-  batches.push({slot,day:s.day,recipe});
+  check(s.ranch.manure>=spec.inputs.manure,'Нужно навоза: '+spec.inputs.manure);
+  s.ranch.manure-=spec.inputs.manure;
+  beginBatch(s,batches,house,slot,recipe);
 }
