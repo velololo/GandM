@@ -1,0 +1,114 @@
+.subgroups:has(> :nth-child(4)) {grid-template-columns:repeat(4,minmax(0,1fr))}
+.subgroups button {overflow-wrap:anywhere}
+@media(max-width:430px) {
+  .subgroups:has(> :nth-child(3)):not(:has(> :nth-child(4))) {grid-template-columns:1fr .95fr 1.18fr}
+  .subgroups:has(> :nth-child(3)) button {font-size:clamp(10px,2.95vw,12px)}
+}
+@container(max-width:700px) {
+  .territory {font-size:12px;padding:2px 6px}
+}
+@container(max-width:540px) {
+  .territory {flex-direction:column;gap:0;line-height:1;font-size:10px;padding:1px 3px}
+  .territory .pixel,.territory .symbol {width:21px;height:21px}
+}
+@container(max-width:370px) {
+  .scene-hud:has(.territories) .view-controls>.control {width:32px}
+  .scene-hud:has(.territories) .pan {font-size:0;width:32px}
+  .scene-hud:has(.territories) .pan svg {width:18px;height:20px}
+  .scene-hud:has(.territories) .zoom .control {width:30px}
+  .territory {min-width:38px;padding-inline:1px}
+}
+.ranch-art {pointer-events:none;display:block;width:100%;height:100%}
+.livestock-icon {position:relative;background:none}
+.livestock-icon svg,.critter svg,.yard-plot>svg,.stall>.planks {position:absolute;inset:0}
+.ranch .scenery {--focus:64%}
+.yard-plot,.stall {position:relative;min-width:0;min-height:0;container-type:inline-size}
+.yard-plot>svg+svg {filter:drop-shadow(0 3px 1px #49230644)}
+.yard-plot>.symbol {width:25%;height:25%;filter:drop-shadow(0 2px 0 #ffffae);color:#53742b}
+.yard-plot>span,.stall .animal>span:last-of-type {
+  position:absolute;bottom:0;background:#fff2c9;color:#53311f;font-weight:950;
+  border:2px solid #79442a;border-radius:10px;padding:2px 6px;max-width:99%;
+  box-shadow:0 2px #62331d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-size:clamp(11px,7cqw,17px)
+}
+.yard-plot b {color:#b53023}
+.return-yard {pointer-events:auto;display:flex}
+.return-yard .symbol {rotate:180deg;display:block}
+.yard-dock {width:100%;display:flex;align-items:center;justify-content:center;gap:1em;font-size:clamp(12px,3cqw,17px)}
+.yard-dock strong {white-space:nowrap}
+@container(max-width:480px) {
+  .yard-dock {gap:4px;text-align:center}
+  .yard-dock .soft {padding-inline:6px;white-space:normal;line-height:1.15}
+  .return-yard {max-width:39%;line-height:1}
+}
+:is(.barn,.coop) .world {background:#935636}
+:is(.barn,.coop) .scenery {
+  background:linear-gradient(to bottom,#4e2c22aa,transparent var(--top)),
+    repeating-linear-gradient(90deg,transparent 0 64px,#81432740 65px 66px),
+    repeating-linear-gradient(#763c22 0 3px,#c28248 4px 7px,#ae6b3b 8px 27px)
+}
+:is(.barn,.coop) .scenery>:is(.horizon,.surface,.edge) {display:none}
+.stall {isolation:isolate;filter:drop-shadow(0 4px 2px #431d1866)}
+.stall .target,.empty-stall {position:absolute;touch-action:none}
+.empty-stall {inset:34% 10%;color:#653619;font-weight:900;font-size:10cqw}
+.stall .animal {left:4%;top:3%;width:92%;height:51%;align-items:end}
+.coop .animal {width:65%}
+.stall .animal>span:last-of-type {top:0;bottom:auto;left:2%;padding:0 5px}
+.critter {position:relative;display:block;width:100%;height:83%;animation:amble 5s ease-in-out var(--delay) infinite alternate}
+.critter svg {transform-origin:center 85%;animation:breathe 2.4s ease-in-out var(--delay) infinite alternate}
+.critter .head {transform-origin:42% 52%;animation:nod 3s ease-in-out var(--delay) infinite alternate}
+.eating .head {animation:peck 2.6s ease-in-out var(--delay) infinite}
+@keyframes amble {0%,30% {translate:-5%} 60%,100% {translate:5%}}
+@keyframes breathe {to {scale:1.02 .96}}
+@keyframes nod {to {rotate:6deg}}
+@keyframes peck {0%,45%,100% {rotate:0deg} 58%,80% {rotate:-24deg;translate:0 11%} 67% {rotate:-10deg;translate:0 6%}}
+.stall .target b {
+  position:absolute;right:3%;bottom:4%;background:#49291bea;color:#fff4d6;font-size:clamp(10px,7cqw,17px);
+  border-radius:12px;padding:0 5px;line-height:1.4
+}
+.stall .animal b {top:1%;bottom:auto}
+.stall .gather {right:3%;top:17%;width:36%;height:35%}
+.gather i {position:absolute;inset:20% 5% 52%;display:flex;justify-content:center}
+.gather i svg {width:35%;flex-shrink:0;margin-inline:-6%}
+.stall :is(.sweep,.rake,.fork) {top:51%;width:31%;height:24%}
+.stall .sweep {left:4%}
+.stall .rake {left:34%}
+.stall .fork {right:4%}
+.stall :is(.ration,.drink) {bottom:2%;width:46%;height:24%}
+.stall .ration {left:3%}
+.stall .drink {right:3%}
+.stall :is(.drink,.ration) i {position:absolute;top:15%;width:calc(80% * var(--fill));height:28%;border-radius:50%;
+  background:linear-gradient(#c0ffff,#47badd);box-shadow:inset 0 2px #fff9}
+.stall .ration i {background:repeating-linear-gradient(60deg,#ffcd41 0 3px,#ed942a 4px 5px)}
+.milking {display:flex;align-items:end;justify-content:center;height:clamp(96px,25vh,175px)}
+.milking .critter {width:58%;height:100%}
+.pail {height:55%;width:24%;background:#73868d;position:relative;overflow:hidden;
+  border:5px solid #484550;box-shadow:inset 0 6px #30241f66;border-radius:8% 8% 30% 30%}
+.pail i {position:absolute;bottom:0;width:100%;background:linear-gradient(#fff,#fff1bc)}
+.pump {min-height:50px;touch-action:manipulation}
+@container(max-width:370px) {
+  .yard-dock .soft .pixel {display:none}
+  .yard-dock {font-size:11px}
+  .return-yard {padding-inline:3px;font-size:11px}
+}
+/* Each strip is its own hit target. A swipe can stop halfway and resume. */
+.stall :is(.sweep,.rake) i {position:absolute;width:33.334%;height:100%;overflow:hidden}
+.stall :is(.sweep,.rake) svg {position:absolute;inset:0;width:300%}
+.stall [data-segment="1"] svg {left:-100%}
+.stall [data-segment="2"] svg {left:-200%}
+.ranch .scenery .horizon {
+  background:url(../assets/ranch/pasture.svg) center bottom / auto 100% repeat-x;
+  height:calc(var(--top) + 1px)
+}
+.ranch .surface {top:var(--top)}
+.territory .short-label {display:none}
+@container(max-width:850px) {
+  .territory .long-label {display:none}
+  .territory .short-label {display:inline}
+}
+@container(max-width:425px) {
+  .scene-hud:has(.return-yard) .pan {flex-direction:column;gap:0;font-size:10px;padding-inline:4px}
+  .scene-hud:has(.return-yard) .zoom .control {width:31px}
+  .scene-hud:has(.return-yard) .zoom button:nth-child(2) {width:33px;font-size:11px}
+  .scene-hud:has(.return-yard) .view-controls>.control {width:34px}
+}

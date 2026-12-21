@@ -305,7 +305,7 @@ def catalogue(page):
         page.locator('.groups button').nth(index).tap()
         tap(page, f'.subgroups [data-action="category:{key}"]')
         assert page.evaluate("layoutTest.state().cart.items") == {'radish': 1}
-        assert page.locator('.subgroups button').count() == (3 if index == 0 else 2)
+        assert page.locator('.subgroups button').count() == [4,2,2,3][index]
         groups = page.evaluate("layoutTest.measure('.groups button')")
         assert len(groups) == 4 and len({r[1] for r in groups}) == 1
         page.evaluate('layoutTest.checkWidth()')

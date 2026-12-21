@@ -1,0 +1,194 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="oak" x2="0" y2="1"><stop stop-color="#ffd984"/><stop offset="1" stop-color="#b46532"/></linearGradient>
+ <linearGradient id="cream" x2=".2" y2="1"><stop stop-color="#fffef0"/><stop offset=".58" stop-color="#fff3cd"/><stop offset="1" stop-color="#d8a36f"/></linearGradient>
+ <linearGradient id="tin" x2="1" y2=".2"><stop stop-color="#527482"/><stop offset=".32" stop-color="#e5f4e3"/><stop offset=".68" stop-color="#9abac1"/><stop offset="1" stop-color="#466479"/></linearGradient>
+ <linearGradient id="brick" x2="0" y2="1"><stop stop-color="#ff9957"/><stop offset=".5" stop-color="#d54a33"/><stop offset="1" stop-color="#9d362f"/></linearGradient>
+ <pattern id="boards" width="13" height="50" patternUnits="userSpaceOnUse"><rect width="13" height="50" fill="#db5136"/><path d="M1 0v50" stroke="#92392c" stroke-width="2"/><path d="M4 0v36m5-15v22" stroke="#f28050" stroke-width="1"/></pattern>
+ <pattern id="plank" width="125" height="21" patternUnits="userSpaceOnUse"><rect width="125" height="21" fill="#d69651"/><path d="M0 1h125M38 0v21" stroke="#9b592d" stroke-width="2"/><path d="M0 4h125M76 11q12-6 28 0t21 1M9 16h18" stroke="#ecb86c" stroke-width="2" fill="none"/></pattern>
+ <g id="shade"><ellipse cx="60" cy="93" rx="48" ry="7" fill="#592910" opacity=".27" stroke="none"/></g>
+ <g id="eye"><ellipse rx="4" ry="5.6" fill="#392023" stroke="none"/><circle cx="-1" cy="-2" r="1.55" fill="white" stroke="none"/></g>
+ <g id="leg" stroke="#583320" stroke-width="3"><path fill="url(#cream)" d="M0 0h12l-2 22H0z"/><path fill="#604337" d="M0 16h11l1 7H-2z"/></g>
+ <g id="hoof" stroke="#573021" stroke-width="3" stroke-linejoin="round">
+  <use href="#shade"/><use href="#leg" x="48" y="66"/><use href="#leg" x="91" y="65"/>
+  <path d="M96 35Q115 34 111 64" fill="none"/><path d="M111 56q-10 14 4 17z" fill="#684336"/>
+  <ellipse cx="82" cy="69" rx="14" ry="10" fill="#f3a094"/><path d="M76 77v5m10-6v6" stroke-linecap="round"/>
+  <use href="#leg" x="35" y="70"/><use href="#leg" x="80" y="70"/>
+  <path fill="url(#cream)" d="M29 56Q27 29 60 29h20q27 0 25 26T68 76Q30 83 29 56Z"/>
+  <path fill="#e69f41" d="M30 59l22 4-2 6-20-4z"/><path fill="#ffda40" d="M44 65l7 1 4 10-15 1z"/>
+ </g>
+ <g id="face" stroke="#59331f" stroke-width="3" stroke-linejoin="round">
+  <path d="M25 29Q-4 18 7 37q12 11 22 2m25-10q33-12 19 10-11 8-20 1" fill="#bc784b"/>
+  <path d="M16 45Q14 20 39 20t24 25q4 24-23 23T16 45Z" fill="url(#cream)"/>
+  <use href="#eye" x="26" y="44"/><use href="#eye" x="52" y="44"/>
+ </g>
+ <g id="sunflower" stroke="#804327" stroke-width="2"><path d="M0 0v22m0-4q-12-3-10-10 8 0 10 10M1 15Q4 5 12 6q0 9-11 9" fill="#81b645"/><path d="M0-12l4 5 7-2-2 7 5 6-7 1-3 7-5-4-7 3 1-7-6-4 5-4v-7l6 4z" fill="#ffdc39"/><circle r="5" fill="#923f20"/></g>
+</defs>
+<symbol id="cow" viewBox="0 0 120 103">
+ <use href="#hoof"/><path fill="#483733" d="M59 31q2 29 16 21t21-16q-7-7-37-5m9 44q-3-24-17-12l-5 12q5 3 22 0m35-24q-25 5-11 21 15-6 11-21"/>
+</symbol>
+<symbol id="cowHead" viewBox="0 0 120 103">
+ <path fill="#ffe395" stroke="#59331f" stroke-width="3" d="M21 32Q8 23 19 8q1 14 13 14m16 0q13-3 12-15 13 17-5 25"/>
+ <use href="#face"/><path fill="#503732" d="M44 21q-7 17 10 15l7 4q-1-16-17-19"/>
+ <ellipse cx="39" cy="60" rx="23" ry="12" fill="#ffa79e" stroke="#583021" stroke-width="3"/>
+ <path d="M28 58v3m22-3v3" stroke="#753f38" stroke-width="4" stroke-linecap="round"/>
+</symbol>
+<symbol id="goat" viewBox="0 0 120 103">
+ <g transform="translate(6 10) scale(.9)"><use href="#hoof"/>
+ <path fill="#a96336" d="M62 31Q56 54 74 61t26 5Q112 27 62 31"/>
+ <path stroke="#59331f" stroke-width="3" fill="#ffecbd" d="M97 36q22-11 13-22l-17 18Z"/></g>
+</symbol>
+<symbol id="goatHead" viewBox="0 0 120 103">
+ <g stroke="#58301f" stroke-width="3" stroke-linejoin="round">
+ <path fill="#b88750" d="M23 32Q12 7 28 3q-2 12 7 20m12 0Q57 16 54 3q19 6 6 29"/>
+ <path d="M32 58l1 24 6-7 6 7 3-24" fill="#ffecbf"/>
+ <use href="#face"/>
+ <path fill="#b17140" stroke="none" d="M18 45Q15 23 36 22L24 36zm26-22q18 1 17 21L52 33z"/>
+ <path fill="#e69e77" d="M32 54h14l-7 6z"/><path fill="none" d="M39 59q-4 6-9 2m9-2q3 6 9 2"/>
+ </g>
+</symbol>
+<symbol id="hen" viewBox="0 0 120 103">
+ <use href="#shade"/>
+ <g stroke="#763a1b" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+ <path stroke-width="5" d="M46 74v17l-10 2m35-19v17l-9 2"/>
+ <path fill="#965128" d="M75 41q9-36 23-19l-7 15q25-21 19 0l-17 19"/>
+ <path fill="url(#cream)" d="M24 50q4-32 31-16 29 20 46 2 4 49-41 48Q13 85 24 50Z"/>
+ <path fill="url(#oak)" d="M48 51q8-11 37-1l-9 10 5 1q-14 14-29 5t-4-15Z"/>
+ <path stroke="#fff1ba" d="M55 51l12 2m-11 5 8 2"/>
+ </g>
+</symbol>
+<symbol id="henHead" viewBox="0 0 120 103">
+ <g stroke="#70331c" stroke-width="3" stroke-linejoin="round">
+ <path fill="#e44730" d="M20 24Q7 6 25 12q8-21 16 0 20-7 7 15M24 40q-19 25 4 19l9-13"/>
+ <path fill="url(#cream)" d="M17 33q-1-18 17-17 23 0 22 25l5 8-10 1-3 8-9-5-5 4Q13 49 17 33Z"/>
+ <path fill="#ffbf30" d="M19 30L3 38l18 3Z"/><use href="#eye" x="31" y="32"/>
+ </g>
+</symbol>
+<symbol id="barn" viewBox="0 0 200 156">
+ <ellipse cx="101" cy="140" rx="97" ry="12" fill="#472915" opacity=".3"/>
+ <g stroke="#69331e" stroke-width="4" stroke-linejoin="round">
+ <path fill="url(#boards)" d="M22 135V60l25-32 53-18 53 18 25 32v75Z"/>
+ <path fill="url(#plank)" d="M16 130h168v10H16z"/>
+ <path fill="url(#brick)" d="M4 76l33-52L100 3l63 21 33 52h-16l-25-41-55-19-55 19-25 41Z"/>
+ <path d="M18 67l24-39 58-19 58 19 24 39" stroke="#ffb562" fill="none"/>
+ <path fill="#492324" stroke="#ffe0a4" stroke-width="6" d="M79 33h42v23H79zM56 70h88v63H56z"/>
+ <path d="M100 34v21M81 44h38M55 71l45 60V71l-44 60m44-60 44 60m0-60-44 60" stroke="#ffdfa1"/>
+ <path d="M29 76v53m142-53v53" stroke="#ffe8b6" stroke-width="8"/>
+ <path fill="url(#oak)" d="M41 62h118v9H41z"/>
+ <use href="#sunflower" x="24" y="120"/><use href="#sunflower" x="177" y="110"/>
+ </g>
+</symbol>
+<symbol id="coop" viewBox="0 0 200 156">
+ <ellipse cx="100" cy="139" rx="92" ry="12" fill="#472915" opacity=".3"/>
+ <g stroke="#61351d" stroke-width="4" stroke-linejoin="round">
+ <path fill="#914b28" d="M36 97h16v42H36zm113 0h16v42h-16z"/>
+ <path fill="url(#plank)" d="M28 114V55l72-40 72 40v59Z"/>
+ <path fill="#477465" d="M6 57L100 5l94 52-6 13-88-46-88 46Z"/>
+ <path d="M11 56l89-46 88 47" stroke="#98c977" fill="none"/>
+ <path fill="#653221" d="M94 111V83a24 24 0 0 1 48 0v28z"/>
+ <path fill="#95d7db" d="M44 61h35v34H44z"/>
+ <path d="M61 61v34M44 78h34M24 106h151v9H24z" fill="#ffbc5f"/>
+ <path fill="url(#oak)" d="M90 110h54l17 35H70z"/>
+ <path d="M90 120h52m-57 11h62"/>
+ <use href="#sunflower" x="29" y="117"/><use href="#sunflower" x="54" y="109"/>
+ </g>
+ <use href="#hen" x="92" y="68" width="52" height="45"/><use href="#henHead" x="92" y="68" width="52" height="45"/>
+</symbol>
+<symbol id="composter" viewBox="0 0 200 156">
+ <ellipse cx="100" cy="138" rx="94" ry="12" fill="#472915" opacity=".3"/>
+ <g stroke="#62361d" stroke-width="4" stroke-linejoin="round">
+ <path fill="url(#plank)" d="M14 137V74l22-43h128l22 43v63Z"/>
+ <path fill="#603624" d="M19 79l20-36h122l20 36Z"/>
+ <path fill="#96512a" d="M24 79q-2-19 23-22 8-26 35-18 25-32 57 7 22-4 35 33Z"/>
+ <path fill="#87bc42" d="M90 55Q50 56 50 22q41 0 40 33m0 0q-1-47 41-49-2 40-41 49m25 15q15-35 45-23-15 28-45 23"/>
+ <path fill="url(#oak)" d="M9 75h182v12H9zm9 10h13v55H18zm151 0h13v55h-13z"/>
+ <path d="M42 96h116m-116 21h116" stroke="#864925"/>
+ <use href="#sunflower" x="19" y="115"/>
+ </g>
+</symbol>
+<symbol id="pasture" viewBox="0 0 200 156">
+ <path fill="#688635" opacity=".55" d="M5 129l14-83 160-4 16 93-97 9Z"/>
+ <path fill="#c0d95b" stroke="#688533" stroke-width="3" d="M7 126l16-78h154l16 78-95 8Z"/>
+ <g fill="url(#oak)" stroke="#743e21" stroke-width="3" stroke-linejoin="round">
+ <path d="M17 25h166v10H17zm0 20h166v10H17z"/>
+ <path d="M22 62V15l6-6 7 6v47zm48 0V15l6-6 7 6v47zm48 0V15l6-6 7 6v47zm48 0V15l6-6 7 6v47Z"/>
+ </g>
+ <path stroke="#78a33b" stroke-width="4" fill="none" d="M41 83l6 9 2-13m90 35 6 6 6-10m-47-35 5 5 3-10M28 117l6 7 4-9"/>
+ <use href="#sunflower" x="170" y="46"/><use href="#sunflower" x="22" y="80"/>
+</symbol>
+<symbol id="stall" viewBox="0 0 180 214">
+ <rect x="3" y="4" width="174" height="206" fill="url(#plank)" stroke="#703a24" stroke-width="5" rx="9"/>
+ <path fill="#a86431" d="M9 10h162v35H9z"/>
+ <path stroke="#ffcd75" stroke-width="5" d="M9 12h162M9 40h162M19 11v30m37 0V11m68 0v30m36-30v30"/>
+ <path fill="#815332" opacity=".36" d="M9 45h162v15H9zM8 53h9v151H8z"/>
+ <path fill="#efb856" d="M18 62l19-9 10 5 59-5 59 9-6 18 8 20-7 54-41 4-54-4-46 5 6-79Z"/>
+ <path stroke="#ffde88" stroke-width="4" d="M23 90l15-9m-8 22 17-11m74-28 34 14m-8 5-15 17m-53 40 33-9m-86 12 25 7M15 171l21 8m114-40 11-11"/>
+</symbol>
+<symbol id="trough" viewBox="0 0 90 60">
+ <g stroke="#64361e" stroke-width="4" stroke-linejoin="round">
+ <path fill="url(#oak)" d="M3 23L13 7h64l10 16-9 30H12z"/>
+ <path fill="#522e1d" d="M6 24l9-15h60l9 15z"/>
+ <path d="M15 25l5 27m55-27-5 27" stroke="#ffe0a2"/>
+ </g>
+</symbol>
+<symbol id="waterTub" viewBox="0 0 90 60">
+ <path fill="url(#tin)" stroke="#3b4954" stroke-width="4" d="M4 19l9 32q30 10 64 0l9-32z"/>
+ <ellipse cx="45" cy="18" rx="41" ry="12" fill="#364b56" stroke="#abcbd0" stroke-width="4"/>
+</symbol>
+<symbol id="nest" viewBox="0 0 90 60">
+ <path stroke="#763d1f" stroke-width="4" stroke-linejoin="round" fill="url(#oak)" d="M5 27Q4 10 44 12t42 16L73 50q-28 12-55 0z"/>
+ <ellipse cx="45" cy="27" rx="35" ry="11" fill="#99512b"/>
+ <path fill="none" stroke="#ffda63" stroke-width="4" d="M3 20l22 24m-15-6 29 9m-11-8 33 8m-10 2 28-14M60 45l29-30"/>
+</symbol>
+<symbol id="eggs" viewBox="0 0 60 60">
+ <path fill="url(#cream)" stroke="#814322" stroke-width="3" d="M30 4C14 4-2 53 29 56 65 56 46 4 30 4Z"/>
+ <path stroke="white" stroke-width="5" stroke-linecap="round" d="M25 15l-6 12"/>
+ <path stroke="#d88e51" stroke-width="3" stroke-linecap="round" d="M36 40h1m-6 5h1m10-11h1"/>
+</symbol>
+<symbol id="cowMilk" viewBox="0 0 60 60">
+ <path stroke="#4f4240" stroke-width="3" fill="url(#cream)" d="M20 6h20v9l6 10v27q0 5-16 5t-16-5V25l6-10Z"/>
+ <rect x="17" y="3" width="26" height="8" rx="3" fill="#6ba6c8" stroke="#58402a" stroke-width="3"/>
+ <path fill="#5a9dc7" d="M16 28h28v18H16Z"/><path fill="white" d="M30 29q-13 15 0 15t0-15"/>
+</symbol>
+<symbol id="goatMilk" viewBox="0 0 60 60">
+ <use href="#cowMilk" width="60" height="60"/><rect x="18" y="4" width="24" height="6" rx="2" fill="#9eb942"/>
+ <path fill="#779638" d="M16 28h28v18H16Z"/><path fill="#fff" d="M24 42q-3-15 14-12-2 16-14 12"/>
+</symbol>
+<symbol id="grain" viewBox="0 0 60 60">
+ <path fill="url(#oak)" stroke="#804122" stroke-width="3" d="M18 19L13 5l19 3 14-3-5 14Q67 54 32 56T18 19Z"/>
+ <path d="M15 17h30" stroke="#ae3922" stroke-width="5"/>
+ <g fill="#ffc638" stroke="#85410c" stroke-width="2"><ellipse cx="20" cy="40" rx="10" ry="7"/><ellipse cx="39" cy="42" rx="10" ry="8"/><circle cx="30" cy="32" r="8"/></g>
+</symbol>
+<symbol id="hay" viewBox="0 0 60 60">
+ <g stroke-width="3" stroke-linejoin="round"><path fill="#ffbf33" stroke="#814220" d="M4 23l10-13 36 2 7 11-3 27H6z"/>
+ <path d="M6 22h48M9 29l21 3m4 5 19-4M7 40l16 2m4 2h22" stroke="#ffe679"/>
+ <path d="M16 49V23l7-12m19 39V23l-4-12" stroke="#966128" stroke-width="5"/></g>
+</symbol>
+<symbol id="litter" viewBox="0 0 60 60">
+ <path stroke="#745223" stroke-width="7" d="M5 18l40 23m-28 8 34-28m-46 15 49-6M16 15l17 30"/>
+ <path stroke="#ca922d" stroke-width="4" d="M5 18l40 23m-28 8 34-28m-46 15 49-6M16 15l17 30"/>
+</symbol>
+<symbol id="mud" viewBox="0 0 60 60">
+ <path fill="#975427" stroke="#74391b" stroke-width="3" d="M8 41q-15-16 9-14 8-20 19-6 25-4 11 11 21 17-18 10-10 15-21-1Z"/>
+ <circle fill="#855023" cx="9" cy="14" r="5"/><circle fill="#855023" cx="48" cy="49" r="5"/>
+</symbol>
+<symbol id="manure" viewBox="0 0 60 60">
+ <path fill="#76412a" stroke="#45251b" stroke-width="4" d="M9 50q-14-12 2-18-4-12 11-12L32 8q12 4 10 16 11 1 8 12 17 10-3 15Z"/>
+ <path d="M14 35l12 1m5-13 6 2m2 12 5 3" stroke="#b87740" stroke-width="4" stroke-linecap="round"/>
+</symbol>
+<symbol id="milk" viewBox="0 0 60 60">
+ <path d="M9 29Q5-16 51 18" fill="none" stroke="#4b4142" stroke-width="4"/>
+ <path d="M5 19h50l-7 35q-17 6-36 0z" fill="url(#tin)" stroke="#3b4954" stroke-width="3"/>
+ <ellipse cx="30" cy="19" rx="25" ry="6" stroke="#466479" stroke-width="3" fill="#fffced"/>
+</symbol>
+<symbol id="fork" viewBox="0 0 60 60">
+ <path stroke="#723420" stroke-width="9" d="M23 37L53 5"/><path stroke="#efa952" stroke-width="5" d="M23 37L53 5"/>
+ <path fill="none" stroke="#3a4143" stroke-width="6" stroke-linejoin="round" d="M4 40l13-14 17 17-14 13m-8-8 13-13"/>
+ <path fill="none" stroke="#c1d9d4" stroke-width="2" d="M4 40l13-14 17 17-14 13m-8-8 13-13"/>
+</symbol>
+<symbol id="rake" viewBox="0 0 60 60">
+ <path stroke="#723420" stroke-width="9" d="M23 37L53 5"/><path stroke="#efa952" stroke-width="5" d="M23 37L53 5"/>
+ <path d="M10 19l31 30M10 19l-7 8m14-1-7 8m14-1-7 8m14-1-7 8m14-1-7 8" stroke="#64361d" stroke-width="6"/>
+ <path d="M10 19l31 30" stroke="#f8c46d" stroke-width="4"/>
+</symbol>
+</svg>

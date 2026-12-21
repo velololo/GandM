@@ -1,3 +1,4 @@
+import { projectV5 } from './fixtures/project.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -58,6 +59,7 @@ test('schema 3 migrates without rerolling or changing the active receipt and las
   assert.equal(s.levels.orchard,0);
   // Compare the entire original snapshot after projecting out the new fields.
   const projected=structuredClone(s);
+  projectV5(projected);
   projected.version=3;
   delete projected.orchard;
   delete projected.gear.large_bin;

@@ -36,10 +36,10 @@ export function purchase(s,key) {
     <div class="actions">${counter(s,key)}${btn('back','Готово','soft')}</div>`);
 }
 const groups=[
-  {name:'Расходники',icon:'seeds',keys:['seed','sapling','feed']},
+  {name:'Расходники',icon:'seeds',keys:['seed','sapling','feed','fodder']},
   {name:'Инструменты',icon:'hoe',keys:['garden','clean']},
   {name:'Оборудование',icon:'shelf',keys:['trade','storage']},
-  {name:'Развитие',icon:'upgrade',keys:['farm','unlock']},
+  {name:'Развитие',icon:'upgrade',keys:['farm','unlock','livestock']},
 ];
 export function procurement(s,ui) {
   const active=groups.find(group=>group.keys.includes(ui.category));
@@ -47,14 +47,17 @@ export function procurement(s,ui) {
     icon(group.icon)+group.name,group===active?'primary':'soft',`aria-pressed="${group===active}"`)).join('');
   const tabs=active.keys.map(id=>btn('category:'+id,categories[id],id===ui.category?'primary':'soft',
     `aria-pressed="${id===ui.category}"`)).join('');
-  const goods=Object.keys(offers).filter(id=>offers[id].category===ui.category).map(id=>itemRow(s,id)).join('');
+  const ids=Object.keys(offers).filter(id=>offers[id].category===ui.category);
+  if(ui.category==='livestock') ids.sort((a,b)=>Number(b.startsWith('up-'))-Number(a.startsWith('up-')));
+  const goods=ids.map(id=>itemRow(s,id)).join('');
   const orders=s.orders.map(o=>row(picture(catalogue[o.item])+catalogue[o.item].name+' × '+o.quantity,rub(o.quantity*o.unit))).join('');
   const aid=needsAid(s)?btn('aid',icon('seeds')+'Получить бесплатные семена','primary'):'';
   return panel('truck',`<div class="catalog-nav">
       <div class="groups" role="group" aria-label="Категории">${groupsBar}</div>
       <div class="subgroups" role="group" aria-label="${active.name}">${tabs}</div>
     </div>${aid}
-    <div class="card goods"><h2>${supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${goods}</div>
+    <div class="card goods"><h2>${supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge?
+      '<p class="warn">До покупки хлева учтите, что для продажи молока понадобится холодильная витрина или закрытый холодильник.</p>':''}${goods}</div>
     ${orders?card('В пути · день '+(s.day+1),orders):''}
     <div class="cart-bar">${btn('review',icon('basket')+'Корзина · '+rub(cartTotal(s)),'primary',disabled(!cartTotal(s)))}</div>`,
     btn('prices','Рынок','soft'));
@@ -72,6 +75,9 @@ export function summary(e) {
     row('Валовая прибыль',money(gross(e)))+row('Расходы на семена и уход',money(e.purchases))+
     row('Потери от списаний · '+e.discarded+' шт.',money(e.waste))+row('Вложения в хозяйство',money(e.investments))+
     row('Из них в сад и саженцы',money(e.orchardInvestments))+
+    (e.ranchInvestments?row('Из них в животноводство',money(e.ranchInvestments)):'')+
+    (e.consumedFeed?row('Справочно · корм за цикл',money(e.consumedFeed)):'')+
+    (e.resale?row('Выкуп животных',money(e.resale)):'')+
     row('Ошибки сдачи',money(e.changeError))+row('Чистая прибыль',money(profit(e)))+
     `<div class="total">${row('Изменение баланса',money(cashFlow(e)))}</div>`+
     row('Посетители',e.visitors)+row('Обслужено',e.served)+row('Ушли без покупки',e.lost);
@@ -112,12 +118,13 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.3.1</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.4.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`
-    <ol><li>Проведите мотыгой по грядкам. Выберите семена, посадите и полейте их. Компост увеличит урожай.</li>
+    <ol><li>Проведите мотыгой по грядкам. Выберите семена, посадите и полейте их. Компост даёт +50% на один цикл. В режиме «Камера» коснитесь растения для прогноза.</li>
     <li>В «Закупки → Развитие» откройте сад. В «Расходниках» закажите саженцы на завтра. В «Хозяйстве» переключитесь на сад, выкопайте ямы, посадите и поливайте деревья. После сбора начнётся новый цикл.</li>
+    <li>В «Развитие → Животноводство» купите луг и постройку. Коснитесь площадки, установите постройку и закажите животных и корм. Внутри наполните кормушки и поилки. Утром соберите яйца из гнёзд или подоите животных. Веник убирает грязь, грабли — подстилку, вилы — навоз. В яме нажмите на отсек для закладки и через два дня для сбора компоста.</li>
     <li>В первый день можно сразу нажать «Завершить день». Рост происходит ночью. Неполитые растения пропускают день.</li>
     <li>Инструментом «Сбор» соберите урожай. Откройте рюкзак и перенесите товар на полку или на склад.</li>
     <li>Для перестановки закройте магазин и дождитесь выхода всех покупателей. В «Перестройке» перетащите витрину или кассу либо коснитесь объекта и места. Нажмите «Поставить». «Убрать» вернёт витрину в список «Витрины».</li>

@@ -25,6 +25,7 @@ export function upgrade(s,{id}) {
   if (id === 'room') check(s.phase !== 'open' && !s.customers.length, 'Сначала закройте магазин');
   spend(s,priceOf(s,id),spec.investment??true);
   s.levels[id]++;
+  if(spec.investment==='ranch') registerGoods(s);
   if(spec.investment==='orchard') {
     const n=id==='orchardSlot'?1:spec.amount??0;
     s.orchard.push(...Array.from({length:n},emptySite));

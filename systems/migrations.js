@@ -1,3 +1,5 @@
+import { emptyRanch } from './ranch.js';
+import { feeds, species, ranchUpgrades } from '../data/ranch.js';
 import { upgrades } from '../data/upgrades.js';
 import { trees } from '../data/trees.js';
 import { initialQuote } from './market.js';
@@ -91,5 +93,14 @@ export function migrateV4(s) {
   s.gear.large_bin??=0;
   s.market.supplies.large_bin??=initialQuote(fixtures.large_bin.cost);
   s.version=5;
+  return s;
+}
+
+export function migrateV5(s) {
+  s.ranch=emptyRanch();
+  for(const id of Object.keys(ranchUpgrades)) s.levels[id]=0;
+  for(const [id,item] of Object.entries({...feeds,...species})) s.market.supplies[id]=initialQuote(item.cost);
+  for(const entry of [...s.history,s.stats]) Object.assign(entry,{ranchInvestments:0,resale:0,consumedFeed:0});
+  s.version=6;
   return s;
 }

@@ -1,3 +1,4 @@
+import { projectV5 } from './fixtures/project.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -44,6 +45,7 @@ test('schema 4 adds exactly a quote and count, preserves the expanded hall, orch
   assert.deepEqual(reload(s),s);
   delete s.gear.large_bin;
   delete s.market.supplies.large_bin;
+  projectV5(s);
   s.version=4;
   assert.deepEqual(s,old);
 });

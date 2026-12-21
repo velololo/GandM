@@ -12,11 +12,11 @@ export const fixtures = {
   bin:fixture('bin','Торговая корзина',145,1,[10],produce),
   counter:fixture('counter','Овощной прилавок',540,1,[12,12,12],['root','fruit'],{
     ...doubleWidth,layout:'bins'}),
-  shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],produce),
-  cooler:fixture('cooler','Холодильная витрина',950,3,[10,10,10],['greens','berry','fruit'],{
+  shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],[...produce,'egg']),
+  cooler:fixture('cooler','Холодильная витрина',950,3,[10,10,10],['greens','berry','fruit','egg','dairy'],{
     size:[2,1],preservation:0.5,layout:'bins',points:[[0,1],[1,1]]}),
   large_bin:fixture('large_bin','Большая торговая корзина',750,1,[48],produce,{...doubleWidth,layout:'woven'}),
-  fridge:fixture('fridge','Закрытый холодильник',1750,5,[8,8,8,8],[...produce,'dairy','drink'],{
+  fridge:fixture('fridge','Закрытый холодильник',1750,5,[8,8,8,8],[...produce,'egg','dairy','drink'],{
     preservation:0.25,points:[[0,1]]}),
 };
 export const equipment = {

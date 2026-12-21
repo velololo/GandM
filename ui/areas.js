@@ -28,16 +28,35 @@ function shopGrid(w,h,rows) {
 
 // Each farming territory can supply its own renderer key, tools and map metrics.
 // Cameras and active tools live only for this UI session, never in the save.
+function paddockGrid(w,h,count) {
+  const columns=w>700?Math.min(4,count):2;
+  const cellWidth=Math.min((w-24)/columns,Math.max(160,Math.min(290,h*.53)));
+  return {columns,rows:Math.ceil(count/columns),cellWidth,cellHeight:cellWidth*.84,gap:6};
+}
+function stallGrid(w,h,count) {
+  const columns=w>=680?Math.min(4,count):2;
+  const cellWidth=Math.min((w-18)/columns,Math.max(156,Math.min(255,h*.48)));
+  return {columns,rows:Math.ceil(count/columns),cellWidth,cellHeight:cellWidth*214/180,gap:3};
+}
+const room={edge:.14,foot:.07,grid:stallGrid};
+const careTools=product=>['ration','drink',product,'sweep','rake','fork'];
 export const areas={
   garden:{label:'Огород',tools:start.tools,grid:gardenGrid,edge:.255,foot:.12},
   orchard:{label:'Сад',requires:'orchard',tools:['dig','saplings','water','feed','basket','uproot'],grid:orchardGrid,edge:.238,foot:.11},
+  ranch:{label:'Ферма',requires:'ranch',tools:['yard'],grid:paddockGrid,edge:.23,foot:.1},
+  coop:{...room,tools:careTools('gather')},
+  barn:{...room,tools:careTools('milk')},
+  composter:{...room,grid:paddockGrid,tools:['yard']},
   shop:{tools:['cursor','shelf','stats','rebuild',...start.cleaning],grid:shopGrid,baseRows:start.rows,edge:.232,foot:.095},
 };
 export function createAreas() {
   return Object.fromEntries(Object.entries(areas).map(([id,spec])=>
     [id,{id,spec,tool:spec.tools[0],pan:false,zoom:1,x:0,y:0}]));
 }
-export const currentArea=ui=>ui.areas[ui.page==='garden'?ui.farmArea:ui.page];
+export function currentArea(ui) {
+  const territory=ui.farmArea==='ranch' && ui.house?ui.house:ui.farmArea;
+  return ui.areas[ui.page==='garden'?territory:ui.page];
+}
 
 export function rememberCamera(ui) {
   const view=document.querySelector('.viewport');

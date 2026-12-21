@@ -1,9 +1,11 @@
+import { ranchUpgrades } from './ranch.js';
 import { orchard } from './balance.js';
 import { trees } from './trees.js';
 
 const {land,expansion,place}=orchard;
 const maxPlaces=land.capacity-land.amount+expansion.max*(expansion.capacity-expansion.amount);
 export const upgrades = {
+  ...ranchUpgrades,
   beds: {name:'Новые грядки', icon:'garden', cost:480, factor:2.2, max:4, amount:3, info:'Ещё три грядки в огороде.'},
   bag: {name:'Вместительный рюкзак', icon:'bag', cost:320, factor:2, max:4, amount:24, info:'Ещё 24 места под урожай.'},
   room: {name:'Расширение магазина', icon:'shop', cost:1600, factor:2.4, max:3, amount:1, day:4, info:'Дополнительный ряд для оборудования.'},

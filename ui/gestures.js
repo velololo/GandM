@@ -72,7 +72,7 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     const key=e.target.closest('button')?.dataset.action;
     const area=currentArea(ui);
     const action=scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
-    const pan=scene && (area.pan || (action==='farm'&&!key) || (['tap','rebuild'].includes(action)&&!key));
+    const pan=scene && (area.pan || (action==='farm' && area.tool==='yard') || (action==='farm'&&!key) || (['tap','rebuild'].includes(action)&&!key));
     const tool=area?.tool;
     hand={key,tool,mode:pan?'pan':action,first:p,last:p,seen:new Set(),moved:false,hit:false,
       html:scene?'':target.querySelector('.pixel,.currency')?.outerHTML,
@@ -97,10 +97,17 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     for(let i=1;i<=n;i++) {
       const el=at([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]);
       if(hand.mode==='farm') {
-        const key=el?.closest('.bed,.site')?.dataset.action;
-        if(!key||hand.seen.has(key)) continue;
-        hand.seen.add(key);
-        work(Number(key.split(':')[1]),hand);
+        const key=el?.closest('.bed,.site,.target')?.dataset.action;
+        if(!key) continue;
+        const segment=el.closest('[data-segment]')?.dataset.segment;
+        const hit=key+':'+(segment??'stroke');
+        if(hand.seen.has(hit)) continue;
+        hand.seen.add(hit);
+        if(key.startsWith('touch:')) {
+          if(key.split(':')[2]!==hand.tool) continue;
+          if(['sweep','rake'].includes(hand.tool) && segment===undefined) continue;
+          run(hit);
+        } else work(Number(key.split(':')[1]),hand);
         if($('dialog[open]')) break;
       } else if(el?.closest('#scanner')) hand.hit=true;
     }
@@ -162,6 +169,7 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
       if(!$('dialog[open]')) {
         const drop=at(h.last);
         if((h.mode==='farm'||h.mode==='pan') && !h.moved && /^(bed|site):/.test(h.key)) work(Number(h.key.split(':')[1]),h);
+        if(!h.moved && (h.mode==='farm'||(h.mode==='pan'&&!currentArea(data().ui).pan)) && /^(yard|touch|category|process):/.test(h.key)) run(h.key);
         if(h.trash && (!h.moved || drop?.closest('[data-action="tool:hand"]')))
           run('collect:'+h.trash.id);
         if(h.mode==='object' && h.moved) {

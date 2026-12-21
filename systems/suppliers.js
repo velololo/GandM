@@ -1,3 +1,5 @@
+import { species } from '../data/ranch.js';
+import { admit, vacancies } from './ranch.js';
 import { upgrades } from '../data/upgrades.js';
 import { upgrade, priceOf, condition, install, upgradeLimit } from './progression.js';
 import { catalogue } from '../data/suppliers.js';
@@ -13,6 +15,7 @@ export function orderLimit(s, id) {
   const spec = catalogue[id];
   if (spec.category === 'seed' && !unlocked(s,crops[id])) return 0;
   if (condition(s,spec)) return 0;
+  if(species[id]) return vacancies(s,spec.requires);
   return spec.max ? spec.max - s.gear[id] - pending(s,id) : 99;
 }
 export function order(s,{item,quantity}) {
@@ -26,7 +29,9 @@ export function order(s,{item,quantity}) {
 }
 export function deliver(s) {
   for (const {item,quantity,unit} of s.orders) {
-    if (catalogue[item].max) install(s,item,quantity);
+    if(species[item]) {
+      for(let i=0;i<quantity;i++) admit(s,item,unit);
+    } else if (catalogue[item].max) install(s,item,quantity);
     else giveSupply(s,item,quantity,unit);
     log(s, `Доставка · ${catalogue[item].name} × ${quantity}`);
   }
@@ -50,9 +55,14 @@ export const offers={...catalogue,...upgradesForSale};
 export function quote(s,key,n=1) {
   check(Object.hasOwn(offers,key));
   const spec=offers[key], instant=!!upgradesForSale[key],id=instant?spec.id:key;
-  const count=instant?s.levels[id]:spec.max?s.gear[id]:sum(s.supplies,b=>b.item===id?b.quantity:0);
-  const limit=instant?upgradeLimit(s,id):orderLimit(s,id);
+  const count=species[id]?s.ranch.animals.filter(a=>a.type===id).length:instant?s.levels[id]:spec.max?s.gear[id]:sum(s.supplies,b=>b.item===id?b.quantity:0);
+  // Cows and goats compete for the same stalls. Exclude the current row.
+  const held=species[id]?sum(Object.entries(s.cart.items),([k,q])=>
+    k!==id && species[k]?.requires===spec.requires?q:0):0;
+  const limit=instant?upgradeLimit(s,id):Math.max(0,orderLimit(s,id)-held);
   const reason=condition(s,spec)||(id==='room' && (s.phase==='open'||s.customers.length)?'После закрытия':
+    species[id] && !s.ranch.plots.includes(spec.requires)?'Поставьте постройку на участке':
+    species[id] && !limit?'Нет мест с учётом заказов':
     id==='orchardSlot' && !limit && count<spec.max?'Расширьте сад':
     !limit?(spec.category==='seed'?'Откройте культуру':'Достигнут предел'):'');
   let cost=0;
@@ -82,6 +92,8 @@ export function purchaseCart(s,{revision,day,total}) {
     check(!reason && quantity<=limit,reason||'Проверьте количество');
     if(instant) for(let i=0;i<quantity;i++) upgrade(s,{id});
     else order(s,{item:key,quantity});
+    // A paid reservation is now in orders, no longer in the cart.
+    delete s.cart.items[key];
   }
   s.cart={items:{},revision:revision+1};
   return 'Покупка оплачена · '+total+' ₽';

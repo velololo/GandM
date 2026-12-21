@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="135" viewBox="0 0 640 135">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#6acbe4"/><stop offset="1" stop-color="#ffefb5"/></linearGradient>
+  <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#cadb5e"/><stop offset="1" stop-color="#73b43d"/></linearGradient>
+  <g id="tree" stroke-width="2" stroke="#487835">
+   <path d="M-5 0L-3-37H3L5 0Z" fill="#955533"/>
+   <path d="M-19-24Q-32-37-15-52Q-16-72 0-73T15-51Q35-24 13-21Q0-13-19-24" fill="#6ba731"/>
+   <path d="M-9-56Q-4-78 7-64M-17-44Q-9-53-4-46" fill="none" stroke="#badd4b" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g id="fence" fill="#e69d4b" stroke="#7e4724" stroke-width="2">
+   <path d="M0 5H80v7H0m0 7h80v6H0"/>
+   <path d="M5 32V2L10-3l6 5v30ZM45 32V2l5-5 6 5v30Z"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h640v135H0z"/>
+ <path fill="#ffffec" d="M20 40q0-12 22-13 18-33 42 1 32-1 35 12zm246-10q4-8 15-7 11-27 31-2 17 0 18 9zm199 26q6-17 26-15 17-44 53-4 44 2 45 19z"/>
+ <path fill="#75b997" d="M0 76Q85 31 182 67T400 54Q512 30 640 76V135H0Z"/>
+ <path fill="url(#hill)" d="M0 88Q120 44 300 88T640 88V135H0Z"/>
+ <path fill="#f3cb62" d="M143 81q120-34 267-9l50 39Z"/>
+ <path d="M181 81q119-23 240-5M209 88q153-17 219-6" fill="none" stroke="#fff195" stroke-width="4"/>
+ <path fill="url(#hill)" d="M0 103Q170 70 282 93T640 103V135H0Z"/>
+ <use href="#tree" x="80" y="107"/><use href="#tree" x="112" y="119"/><use href="#tree" x="528" y="110"/>
+ <g transform="translate(375 42)" stroke="#783e24" stroke-width="2" stroke-linejoin="round">
+  <path fill="#fff1bc" d="M-13 4h26l7 55h-40z"/>
+  <path fill="#da5332" d="M-19 6L0-16 19 6Z"/>
+  <path fill="#815032" d="M-6 59V46a6 6 0 0 1 12 0v13Z"/>
+  <g fill="#fff6d3" transform="rotate(32)">
+   <path d="M0 0v-37h9v25L0 0v37h-9V12ZM0 0h-37v-9h25L0 0h37v9H12Z"/>
+   <circle r="5" fill="#f4a636"/>
+  </g>
+ </g>
+ <g transform="translate(0 100)">
+  <use href="#fence"/><use href="#fence" x="80"/><use href="#fence" x="160"/><use href="#fence" x="240"/>
+  <use href="#fence" x="320"/><use href="#fence" x="400"/><use href="#fence" x="480"/><use href="#fence" x="560"/>
+ </g>
+</svg>

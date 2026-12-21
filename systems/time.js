@@ -1,3 +1,4 @@
+import { finishRanchDay } from './ranch.js';
 import { traffic } from './demand.js';
 import { time } from '../data/balance.js';
 import { check, roll, log } from './utils.js';
@@ -37,6 +38,7 @@ export function tick(s) {
 }
 export function nextDay(s) {
   check(s.phase!=='open' && !s.customers.length, 'Закройте магазин и обслужите всех покупателей');
+  finishRanchDay(s);
   s.history.push(s.stats);
   s.day++;
   s.phase='prep';

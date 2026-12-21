@@ -1,3 +1,5 @@
+import { careWarning, readyCount, resale } from '../systems/ranch.js';
+import { construction, milking, animalInfo, stall } from './ranch.js';
 import { Game, createGame } from '../systems/engine.js';
 import { decode, SaveManager } from '../systems/save.js';
 import { createAreas, currentArea, rememberCamera, layout, magnify } from './areas.js';
@@ -175,6 +177,7 @@ function go(name) {
   render(true);
 }
 function tip(name,force=false) {
+  if(name==='yard' && currentArea(ui)?.id==='composter') name='composting';
   if(name==='pan' && ui.page==='garden') name=ui.farmArea+'Pan';
   if(name==='water' && ui.farmArea==='orchard') name='orchardWater';
   if(!hints[name]) return;
@@ -238,8 +241,8 @@ function workPlot(index,stroke={}) {
     if(ui.farmArea==='orchard') return show(siteInfo(b,index));
     const crop=crops[b.crop];
     const info=crop?`<p>${icon(crop.id)} ${crop.name} · ${stage(b)}</p>
-      <p>Рост ${b.growth} из ${crop.days} дн. · урожай ${harvestSize(b)} шт.</p>
-      <p>Компост ${b.fed?'внесён':'не внесён'} · хранение ${crop.life} дн.</p>`:
+      <p>Рост ${b.growth} из ${crop.days} дн.</p><p>Ожидаемый урожай ${b.fed?crop.yieldCount+' → ':''}${harvestSize(b)} шт.</p>
+      <p>Компост ${b.fed?'внесён':'не внесён'} · хранение ${crop.life} дн.</p><small>Компост даёт +50% с округлением. Один раз за цикл, после сбора эффект сбрасывается.</small>`:
       `<p>${stage(b)}</p>`;
     return show(modal('Грядка '+(index+1),info));
   }
@@ -315,14 +318,68 @@ async function action(key) {
       const area=ui.areas[a];
       if(!area?.spec.label || ui.farmArea===a) return;
       if(area.spec.requires && !s.levels[area.spec.requires]) {
-        ui.category='farm';
+        ui.category=a==='ranch'?'livestock':'farm';
         go('truck');
         return action('buy:up-'+area.spec.requires);
       }
       rememberCamera(ui);
+      ui.house=null;
       ui.farmArea=a;
       render(true);
       return tip(area.pan?'pan':area.tool);
+    }
+    case 'yard': {
+      const house=s.ranch.plots[id];
+      if(!house) return show(construction(s,id));
+      rememberCamera(ui);
+      ui.house=house;
+      render(true);
+      return tip(currentArea(ui).tool);
+    }
+    case 'leaveHouse':
+      rememberCamera(ui);
+      ui.house=null;
+      return render(true);
+    case 'build':
+    case 'process':
+      if(name==='build') apply('build',{house:a,plot:Number(b)});
+      else apply('processBatch',{slot:id});
+      if(dialog.open) back();
+      rememberCamera(ui);
+      return render(true);
+    case 'touch':
+    case 'rename':
+    case 'resell':
+    case 'sell':
+    case 'squeeze': {
+      const animal=s.ranch.animals.find(x=>x.id===id);
+      check(animal,'Животное не найдено');
+      if(name==='touch') {
+        const tool=currentArea(ui).tool;
+        if(b==='animal') {
+          if(tool!=='milk') return show(animalInfo(animal));
+          check(readyCount(animal),'Молока пока нет');
+          return show(milking(animal));
+        }
+        check(tool===b,'Выберите инструмент «'+toolNames[b]+'»');
+        const segment=c && c!=='stroke'?Number(c):undefined;
+        apply('care',{id,tool,segment},c?0:460);
+      }
+      if(name==='rename') apply('care',{id,tool:'name',name:$('#petName').value});
+      if(name==='resell') return confirmBox('Продать животное?',
+        '<p>Поставщик заплатит '+rub(resale(animal))+'. Несобранная продукция, корм в кормушке и навоз будут потеряны.</p>',
+        'sell:'+id,'Продать','danger');
+      if(name==='sell') apply('care',{id,tool:'sell',confirm:true});
+      if(name==='squeeze') {
+        apply('care',{id,tool:'milk'},350+animal.steps*150);
+        const updated=game.state.ranch.animals.find(x=>x.id===id);
+        if(readyCount(updated)) return show(milking(updated));
+      }
+      if(dialog.open) back();
+      const updated=game.state.ranch.animals.find(x=>x.id===id);
+      const tile=$('.stall [data-action="touch:'+id+':animal"]').closest('.stall');
+      tile.outerHTML=stall(updated,animal.slot,ui.house);
+      return render();
     }
     case 'help': return show(help());
     case 'news':
@@ -366,7 +423,8 @@ async function action(key) {
       return toast('Магазин открыт');
     case 'close': return commit('close');
     case 'end':
-      return confirmBox('Завершить день '+s.day+'?',(s.orchard.some(needsWater)?'<p class="warn">Неполитые деревья пропустят день роста.</p>':'')+
+      return confirmBox('Завершить день '+s.day+'?',(careWarning(s)?'<p class="warn">'+careWarning(s)+'</p>':'')+
+        (s.orchard.some(needsWater)?'<p class="warn">Неполитые деревья пропустят день роста.</p>':'')+
         (s.orchard.some(p=>fruitReady(p) && p.ripeDays+1>=trees[p.tree].hang)?'<p class="warn">Сегодня последний день сбора. Созревшие плоды осыплются.</p>':'')+
         (s.beds.some(thirsty)?
         '<p class="warn">Неполитые растения сегодня не вырастут.</p>':'')+summary(s.stats)+

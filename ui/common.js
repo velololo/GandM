@@ -3,10 +3,10 @@ const orchardArt=Object.fromEntries(Object.values(trees).flatMap(t=>[[t.id,'frui
 Object.assign(orchardArt,{orchard:'orchard',saplings:'sapling-apple',uproot:'axe'});
 
 export const screens = {
-  garden:'Огород', orchard:'Фруктовый сад', shop:'Магазин', crate:'Склад', register:'Касса',
+  ranch:'Животноводство', garden:'Огород', orchard:'Фруктовый сад', shop:'Магазин', crate:'Склад', register:'Касса',
   truck:'Закупки', upgrade:'Улучшения', stats:'Статистика', settings:'Настройки',
 };
-export const toolNames = {dig:'Яма',saplings:'Саженцы',uproot:'Убрать',hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Компост',basket:'Сбор',spade:'Лопата',
+export const toolNames = {ration:'Корм',drink:'Вода',gather:'Яйца',milk:'Доить',sweep:'Веник',rake:'Грабли',fork:'Вилы',yard:'Участок',dig:'Яма',saplings:'Саженцы',uproot:'Убрать',hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Компост',basket:'Сбор',spade:'Лопата',
   hand:'Руками',mop:'Швабра',broom:'Веник',shelf:'Витрины',stats:'Цены',cursor:'Выбор',rebuild:'Перестройка'};
 export const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sheet = [
@@ -42,7 +42,14 @@ const paths = {
   spot:'<path fill="#895335" d="M3 7q3-4 9 1Q23 3 20 12q-1 6-7 4Q4 23 3 7zm15-3h.1m-15 15h.1"/>',
   scan:'<path d="M3 5v14M6 5v14m4-14v14m5-14v14m3-14v14m4-14v14"/>',
 };
+export function art(id,cls='') {
+  return `<svg aria-hidden="true" class="ranch-art ${cls}"><use href="assets/ranch/sprites.svg#${id}" width="100%" height="100%"/></svg>`;
+}
+const ranchIcons={ranch:'barn',yard:'pasture',ration:'grain',gather:'eggs',drink:'water',sweep:'broom'};
 export function icon(name, cls='') {
+  if(Object.hasOwn(ranchIcons,name)) name=ranchIcons[name];
+  if(['hen','cow','goat','eggs','cowMilk','goatMilk','barn','coop','composter','pasture','hay','grain','milk','fork','rake','manure'].includes(name))
+    return `<i class="pixel livestock-icon ${cls}">${art(name)}${['hen','cow','goat'].includes(name)?art(name+'Head'):''}</i>`;
   if(Object.hasOwn(orchardArt,name))
     return `<i aria-hidden="true" class="pixel ${cls}" style="background:url(assets/orchard/${orchardArt[name]}.svg) center/contain no-repeat"></i>`;
   const i=sheet.indexOf(name==='dig'||name==='pit'?'spade':name);

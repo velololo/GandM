@@ -34,7 +34,7 @@ function lots(s,key) {
 }
 function supplies(s) {
   return `<div class="chips">${Object.entries(catalogue).filter(([id])=>supplyCount(s,id)).map(([id,c])=>
-    `<span>${icon(c.icon)}${c.name} × ${supplyCount(s,id)}</span>`).join('')||'Запасов нет'}</div>${aidButton(s)}`;
+    `<span>${icon(c.icon)}${c.name} × ${supplyCount(s,id)}</span>`).join('')||'Запасов нет'}${s.levels.ranch?'<span>'+icon('manure')+'Навоз × '+s.ranch.manure+'</span>':''}</div>${aidButton(s)}`;
 }
 export function warehouse(s) {
   return panel('crate',`<div class="columns">

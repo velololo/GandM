@@ -24,11 +24,11 @@ export function siteInfo(p,i) {
   if(!t) return modal('Место '+(i+1),p.tilled?'Выберите саженец и посадите его в яму.':'Подготовьте место инструментом «Яма».');
   return modal(icon(t.id)+t.name+' · '+(i+1),
     row('Возраст',p.age+' дн.')+row('Состояние',stages[treeStage(p)])+
-    row('Цикл',p.cycles+1)+row('Урожай',fruitCount(p)+' шт.')+
+    row('Цикл',p.cycles+1)+row('Ожидаемый урожай',(p.fed?t.yieldCount+' → ':'')+fruitCount(p)+' шт.')+
     (fruitReady(p)?row('До осыпания',t.hang-p.ripeDays+' дн.'):
       row('До сбора',cycleDays(p)-p.progress+' дн. с поливом')+row('Полив',needsWater(p)?'Нужен':'Готово'))+
     row('Компост',p.fed?'Внесён':'Нет')+row('Хранение после сбора',t.life+' дн.')+
-    '<small>После сбора дерево остаётся. Компост действует один цикл.</small>');
+    '<small>После сбора дерево остаётся. Компост даёт +50% с округлением, вносится один раз за цикл и сбрасывается после сбора.</small>');
 }
 export function saplings(s) {
   const options=Object.values(trees).filter(t=>s.levels[t.requires]).map(t=>{
