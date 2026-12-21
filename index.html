@@ -16,8 +16,11 @@
   <div id="game">
     <aside id="sidebar"></aside>
     <header id="hud"></header>
-    <div id="alerts" aria-live="polite"></div>
     <main id="screen"></main>
+    <aside id="alerts">
+      <div id="save-warning" role="alert" hidden>Автосохранение отключено. Сделайте экспорт в настройках.</div>
+      <div id="notice" role="status" aria-live="polite" aria-atomic="true"></div>
+    </aside>
   </div>
   <dialog id="modal"></dialog>
   <input type="file" id="import" accept=".json,application/json" hidden>

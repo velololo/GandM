@@ -1,12 +1,36 @@
 .scene {grid-template-columns:minmax(0,1fr);position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;container-type:size}
 .viewport {position:relative;overflow:auto;overscroll-behavior:contain;touch-action:none;scrollbar-width:thin;background:#acd349}
 .viewport.panning {cursor:grab}
-.world {position:relative;background:url(../assets/meadow.png) center/100% 100%}
-.shop .world {background-image:url(../assets/shop.png)}
-[data-bg=dusk] .world:before {content:"";position:absolute;inset:0;background:#50255857}
+.world {position:relative;overflow:clip;overflow-anchor:none}
+.scenery {
+  position:absolute;inset:0;pointer-events:none;overflow:hidden;
+  --artwork:url(../assets/meadow.png);--focus:50%;
+}
+.shop .scenery {--artwork:url(../assets/shop.png)}
+.scenery :is(.horizon,.surface i,.edge) {
+  display:block;background-image:var(--artwork);background-size:auto var(--art);
+  background-repeat:no-repeat;background-position-x:var(--focus);
+}
+.horizon,.surface,.edge {position:absolute;left:0;right:0}
+.horizon {
+  top:0;height:calc(var(--top) + (.34375 - var(--cut))*var(--art) + 1px);
+  background-position-y:calc(var(--top) - var(--cut)*var(--art))
+}
+.surface {top:calc(var(--top) + (.34375 - var(--cut))*var(--art));bottom:0;overflow:hidden}
+.surface i {height:var(--band);background-position-y:calc(-.34375*var(--art))}
+.edge {
+  bottom:0;height:calc(var(--bottom) + (.34375 - var(--rim-cut))*var(--art));
+  background-position-y:bottom;mask-image:linear-gradient(transparent,#000 22%)
+}
+[data-bg=dusk] .scenery:after {content:"";position:absolute;inset:0;background:#50255857}
+[data-bg=plain] .scenery,[data-bg=custom] .garden .scenery {display:none}
 [data-bg=plain] .world {background:#9abd57}
-[data-bg=plain] .shop .world {background:#d69856}
-[data-bg=custom] .garden .world {background:var(--custom,url(../assets/meadow.png)) center/cover}
+.shop .world {background-color:#d69856}
+[data-bg=custom] .garden .world {
+  background:var(--custom,url(../assets/meadow.png)) center top/auto var(--art) repeat;
+}
+.viewport {overflow-anchor:none;scrollbar-width:none}
+.viewport::-webkit-scrollbar {display:none}
 .board {position:absolute;left:50%;transform:translateX(-50%);display:grid;grid-auto-rows:1fr}
 .scene-hud,.place,.zoom,.view-controls,.dock,.toolbar,.move-bar {display:flex;align-items:center}
 .scene-hud {position:absolute;left:1.6%;right:1.6%;top:10px;justify-content:space-between;pointer-events:none}
@@ -74,7 +98,7 @@
 }
 .soil {
   position:absolute;inset:-1.5%;
-  background:url(../assets/bed.png) center / 100% 100% no-repeat;
+  background:url(../assets/bed.png) center/contain no-repeat;
   filter:drop-shadow(0 .08em 0 #67340e) drop-shadow(0 .35em .08em #52300665);
   pointer-events:none;
 }
@@ -115,7 +139,7 @@
 .plants .pixel {width:12cqw;height:12cqw;filter:drop-shadow(0 2px 1px #371b0a90)}
 .plants.growing .pixel {width:18cqw;height:18cqw}
 .plants.ripe .pixel {width:21cqw;height:21cqw}
-.crop-label,.cell-tag,.door,.shopper {
+.crop-label {
   position:absolute;bottom:2%;
   display:flex;gap:.32em;align-items:center;justify-content:center;
   color:#fff9de;background:#47240eeb;
@@ -127,8 +151,26 @@
 }
 .crop-label .pixel {width:1.24em;height:1.24em}
 .ready .crop-label {background:#4b7f24}
-.worked {animation:bump .26s ease-out}
-@keyframes bump {30% {transform:scale(.94)} 70% {transform:scale(1.03)}}
+button.bed:active:not(:disabled) {transform:none}
+.crop-label {max-width:99%}
+@container (max-width:151px) {
+  .crop-text {display:none}
+  .crop-label {bottom:1%;right:3%;gap:2px;padding:1px 3px;border-radius:6px}
+  .sign {top:-2%;left:0;font-size:clamp(9px,9cqw,12px);height:1.45em;width:1.65em}
+  .plants .pixel {filter:drop-shadow(0 1px 1px #371b0a90)}
+}
+@container (max-width:110px) {
+  .plants {grid-template-columns:repeat(2,1fr);grid-template-rows:1fr}
+  .plants > :nth-child(n+3) {display:none}
+  .plants.ripe .pixel {width:27cqw;height:27cqw}
+  .plants.growing .pixel {width:22cqw;height:22cqw}
+  .plants.sown {grid-template-columns:repeat(3,1fr)}
+  .plants.sown > :nth-child(3) {display:block}
+  .crop-label .pixel {width:11px;height:11px}
+  .crop-label {padding:0 2px}
+  .sign {font-size:9px}
+}
+
 .bed.dry .soil:after {background-color:#efac5066}
 .bed.wet .soil:after {background-color:#281225aa}
 .bed.fed .soil:before {content:"";position:absolute;inset:23% 10% 27%;background:radial-gradient(#ffe49e 13%,transparent 18%) 0 0/8% 30%;z-index:1}
@@ -147,19 +189,25 @@
 @keyframes rain {0%{transform:translateY(-110%)}100%{transform:translateY(90%);opacity:0}}
 .still .puff {display:none}
 @media (max-aspect-ratio:1/1) {
-  .garden .world {background-size:140% 100%}
+  .garden .scenery {--focus:88%}
 }
 .shop .board {display:block}
 .fittings,.people-layer,.debris-layer,.blueprint {position:absolute;inset:0;pointer-events:none}
 .furniture,.position {position:absolute;pointer-events:auto}
-.furniture {display:grid;place-items:end center;filter:drop-shadow(2px 6px 2px #6b391c88)}
+.furniture {container-type:size;display:grid;place-items:end center;filter:drop-shadow(2px 6px 2px #6b391c88)}
 .furniture:hover {filter:brightness(1.12) drop-shadow(0 2px 3px #4e291866)}
-.furniture img,.cabinet,.cabinet>img {display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
-.furniture .cabinet,.furniture.till img {width:96%;height:110%;position:absolute;bottom:2%;left:2%}
-.furniture .cabinet.bin {height:87%;width:80%;left:10%}
-.furniture.till img {height:92%}
-.sideways {container-type:size}
-.sideways .cabinet.counter {width:96cqh;height:96cqw;left:50%;bottom:50%;transform:translate(-50%,50%) rotate(90deg)}
+/* Keep the SVG frame and its interactive bays in the same coordinate system. */
+.cabinet {display:block;position:relative;pointer-events:none}
+.cabinet>img,.furniture>img {display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.cabinet>img {position:absolute;inset:0}
+.furniture .cabinet {width:min(96cqw,88cqh);aspect-ratio:4/5;margin-bottom:2cqh}
+.furniture .cabinet.bin {width:min(80cqw,70cqh)}
+.furniture .cabinet.bins {width:min(96cqw,192cqh);aspect-ratio:7/4}
+.furniture>img {width:96%;height:92%;object-position:center bottom;margin-bottom:2cqh}
+.sideways .cabinet.counter {
+  position:absolute;width:min(96cqh,168cqw);left:50%;top:50%;
+  transform:translate(-50%,-50%) rotate(90deg)
+}
 .bays {position:absolute;inset:19% 10% 10%;display:flex;flex-direction:column}
 .bins .bays {inset:17% 5% 21%;flex-direction:row}
 .bin .bays {inset:16% 15% 45%}
@@ -190,7 +238,7 @@
 .dust {color:#b88548}
 .debris.spot .symbol {stroke:none}
 .debris.prints .symbol {rotate:-15deg}
-.threshold {position:absolute;top:100%;left:50%;transform:translateX(-50%);width:calc(152% / var(--cols));height:calc(46% / var(--rows));pointer-events:none;background:url(../assets/shop/door.svg) center/100% 100% no-repeat}
+.threshold {position:absolute;top:100%;left:50%;transform:translateX(-50%);width:calc(152% / var(--cols));height:calc(46% / var(--rows));pointer-events:none;background:url(../assets/shop/door.svg) center/contain no-repeat}
 .carrying [data-action="tool:hand"] {outline:3px solid #65af33;background:#fff2ad}
 .carrying [data-action="tool:hand"] span {display:none}
 .carrying [data-action="tool:hand"]:after {content:"Сюда"}

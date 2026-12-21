@@ -104,12 +104,12 @@ button:disabled {opacity:.55;cursor:default}
 .control {position:relative;width:2.55rem;height:2.55rem;border-radius:.72rem;flex-shrink:0}
 .control .symbol {height:1.42rem;width:1.42rem}
 #game {
-  display:grid;
+  position:relative;display:grid;
   height:100vh;
   height:100dvh;
-  grid-template-areas:'side hud' 'side alerts' 'side screen';
+  grid-template-areas:'side hud' 'side screen';
   grid-template-columns:var(--sidebar) minmax(0,1fr);
-  grid-template-rows:var(--bar) auto minmax(0,1fr);
+  grid-template-rows:var(--bar) minmax(0,1fr);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 #sidebar,#hud {background:var(--paper);position:relative;z-index:2}
@@ -202,9 +202,20 @@ nav button .symbol {margin-left:auto;width:1em;stroke-width:3}
 .side-base .soft {margin:0 6%}
 .more,.fold {display:none}
 #screen {min-width:0;min-height:0;overscroll-behavior:contain}
-#alerts {grid-area:alerts;display:grid;position:relative;z-index:1;pointer-events:none}
-#alerts .toast {border-radius:0;box-shadow:none;padding:5px 8px;max-width:100%;justify-content:center;font-size:13px;animation:none}
-.failed #alerts:before {content:'Автосохранение отключено. Сделайте экспорт в настройках.';background:#94291e;color:white;text-align:center}
+/* Out of flow, anchored to the edge of the playfield, never a pointer target. */
+#alerts {
+  grid-area:screen;position:absolute;inset:0 6px auto;z-index:5;
+  display:grid;justify-items:center;gap:4px;pointer-events:none;
+  transform:translateY(-55%);font-size:13px;
+}
+#alerts .toast,#save-warning {
+  max-width:100%;text-align:center;line-height:1.2;padding:6px 11px;
+  border-radius:12px;box-shadow:0 2px 6px #331e1338;
+}
+#notice:empty {display:none}
+#save-warning {background:#912b20;color:white}
+#notice {min-width:0}
+#notice .repeat {white-space:nowrap}
 @media(min-width:1001px) and (max-width:1360px) {
   :root {--sidebar:184px;--bar:66px}
   .numbers,.shift {gap:8px}
@@ -216,7 +227,7 @@ nav button .symbol {margin-left:auto;width:1em;stroke-width:3}
 }
 @media(max-width:1000px),(max-height:620px) {
   :root {font-size:calc(14px * var(--scale))}
-  #game {grid-template-areas:'hud' 'alerts' 'screen' 'side';grid-template-columns:100%;grid-template-rows:auto auto minmax(0,1fr) 62px}
+  #game {grid-template-areas:'hud' 'screen' 'side';grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr) 62px}
   #sidebar {border-right:none;border-top:2px solid var(--rim);justify-content:center;overflow:hidden}
   .side-base,.brand,nav button .symbol,nav :is(button:nth-child(5),button:nth-child(8))::before {display:none}
   nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:3px}
@@ -249,7 +260,7 @@ nav button .symbol {margin-left:auto;width:1em;stroke-width:3}
   #hud .shift button:not(.control){flex:1;max-width:175px}
 }
 @media(max-height:520px) and (orientation:landscape) {
-  #game {grid-template-areas:'side hud' 'side alerts' 'side screen';grid-template-columns:63px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+  #game {grid-template-areas:'side hud' 'side screen';grid-template-columns:63px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   #sidebar {border-right:2px solid var(--rim);border-top:0;overflow:auto;justify-content:center}
   nav {grid-template-columns:1fr}
   nav button {height:clamp(42px,18dvh,63px);font-size:10px}

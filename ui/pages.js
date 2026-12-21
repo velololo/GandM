@@ -33,12 +33,25 @@ export function purchase(s,key) {
     ${pending(s,key)?row('В пути',pending(s,key)):''}
     <div class="actions">${counter(s,key)}${btn('back','Готово','soft')}</div>`);
 }
+const groups=[
+  {name:'Расходники',icon:'seeds',keys:['seed','feed']},
+  {name:'Инструменты',icon:'hoe',keys:['garden','clean']},
+  {name:'Оборудование',icon:'shelf',keys:['trade','storage']},
+  {name:'Развитие',icon:'upgrade',keys:['farm','unlock']},
+];
 export function procurement(s,ui) {
-  const tabs=Object.entries(categories).map(([id,name])=>btn('category:'+id,name,id===ui.category?'primary':'soft')).join('');
+  const active=groups.find(group=>group.keys.includes(ui.category));
+  const groupsBar=groups.map(group=>btn('category:'+(group===active?ui.category:group.keys[0]),
+    icon(group.icon)+group.name,group===active?'primary':'soft',`aria-pressed="${group===active}"`)).join('');
+  const tabs=active.keys.map(id=>btn('category:'+id,categories[id],id===ui.category?'primary':'soft',
+    `aria-pressed="${id===ui.category}"`)).join('');
   const goods=Object.keys(offers).filter(id=>offers[id].category===ui.category).map(id=>itemRow(s,id)).join('');
   const orders=s.orders.map(o=>row(picture(catalogue[o.item])+catalogue[o.item].name+' × '+o.quantity,rub(o.quantity*o.unit))).join('');
   const aid=needsAid(s)?btn('aid',icon('seeds')+'Получить бесплатные семена','primary'):'';
-  return panel('truck',`<div class="tabs">${tabs}</div>${aid}
+  return panel('truck',`<div class="catalog-nav">
+      <div class="groups" role="group" aria-label="Категории">${groupsBar}</div>
+      <div class="subgroups" role="group" aria-label="${active.name}">${tabs}</div>
+    </div>${aid}
     <div class="card goods"><h2>${supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${goods}</div>
     ${orders?card('В пути · день '+(s.day+1),orders):''}
     <div class="cart-bar">${btn('review',icon('basket')+'Корзина · '+rub(cartTotal(s)),'primary',disabled(!cartTotal(s)))}</div>`,
@@ -91,7 +104,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.2.0</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.2.1</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`
@@ -99,8 +112,8 @@ export function help() {
     <li>В первый день можно сразу нажать «Завершить день». Рост происходит ночью. Неполитые растения пропускают день.</li>
     <li>Инструментом «Сбор» соберите урожай. Откройте рюкзак и перенесите товар на полку или на склад.</li>
     <li>В магазине нажмите «Цены» или нажмите ценник на открытой витрине. Откройте магазин и следите за очередью.</li>
-    <li>На кассе отсканируйте товары, примите оплату и выдайте сдачу. Покупатели могут уйти, если долго ждать.</li>
+    <li>Коснитесь ленты, чтобы сканировать ближайший товар, или перетащите товар через сканер. Примите оплату на терминале либо выдайте сдачу из ящика. Покупатели могут уйти, если долго ждать.</li>
     <li>Соберите мусор рукой, подметите пыль веником, протрите следы и пятна шваброй. Проведите несколько раз по грязи.</li>
     <li>Заказы прибудут на следующее утро. До открытия и после ухода последнего посетителя время стоит.</li></ol>
-    <p>Клавиши 1–6 выбирают инструмент, пробел включает паузу. Один палец работает инструментом. Двигайте и масштабируйте поле двумя пальцами или включите «Камера».</p>`);
+    <p>Клавиши 1–6 выбирают инструмент, пробел включает паузу. Один палец работает инструментом. Двигайте и масштабируйте поле двумя пальцами или включите «Камера». В этом режиме коснитесь грядки для подробностей.</p>`);
 }

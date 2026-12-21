@@ -1,4 +1,4 @@
-import { start } from '../data/balance.js';
+import { currentArea } from './areas.js';
 import { crops } from '../data/crops.js';
 import { fixtures } from '../data/equipment.js';
 import { used, available, capacity } from '../systems/storage.js';
@@ -11,14 +11,13 @@ import { clock } from '../systems/time.js';
 import { screens, toolNames, btn, icon, control, rub, disabled } from './common.js';
 
 export const mainPages=['garden','shop','crate','register','truck'];
-export const storeTools=['cursor','shelf','stats',...start.cleaning];
 export const hints={
   hoe:'Проведите мотыгой по грядкам',seeds:'Проведите семенами по подготовленной земле',
   water:'Полейте грядки с каплей. Затем завершите день',feed:'Внесите компост до созревания',
   spade:'Коснитесь грядки, чтобы очистить её',basket:'Соберите урожай и откройте рюкзак',
   cursor:'Нажмите на витрину, чтобы выложить товар',hand:'Коснитесь мусора или перетащите его на значок руки',
   broom:'Сметите пыль движением веника',mop:'Проведите по следам и пятнам',
-  pan:'Перетаскивайте поле. Два пальца меняют масштаб',
+  pan:'Двигайте сцену одним пальцем',gardenPan:'Двигайте поле. Коснитесь грядки для подробностей',
 };
 export function sidebar(s,ui) {
   const size=queue(s).length;
@@ -55,7 +54,7 @@ export function bedView(b,i) {
   const sprout=ready?icon(c.stages[2]):!b.growth?'<i class="grain"></i>':icon('sprout');
   return btn('bed:'+i,`<span class="soil"></span><span class="sign">${i+1}</span>
     ${c?`<span class="plants ${phase}">${sprout.repeat(6)}</span>
-      <span class="crop-label">${icon(ready?'check':thirsty(b)?'drop':c.id)} ${c.name} ${b.growth}/${c.days}${b.fed?icon('feed'):''}</span>`:
+      <span class="crop-label">${icon(ready?'check':thirsty(b)?'drop':c.id)}<span class="crop-text">${c.name} ${b.growth}/${c.days}</span>${b.fed?icon('feed'):''}</span>`:
       !b.tilled?icon('plus','cross'):''}`,
     'bed'+(b.tilled?' tilled':'')+(b.water?' wet':'')+(ready?' ready':'')+(b.fed?' fed':'')+(thirsty(b)?' dry':''),
     `title="${label}" aria-label="${label}"`);
@@ -70,8 +69,9 @@ export function tools(s,ui) {
   }
   const counts={feed:supplyCount(s,'fertilizer'),seeds:ui.seed?supplyCount(s,ui.seed):null,
     shelf:s.fixtures.some(f=>f.cell===null)?s.fixtures.filter(f=>f.cell===null).length:null};
-  const items=(shop?storeTools:start.tools).map((id,i)=>{
-    const active=!ui.pan && id===(shop?ui.cleaner:ui.tool);
+  const area=currentArea(ui);
+  const items=area.spec.tools.map((id,i)=>{
+    const active=!area.pan && id===area.tool;
     return btn('tool:'+id,`<kbd>${i+1}</kbd>${icon(id==='seeds' && ui.seed?ui.seed:id)}
     <span>${toolNames[id]}</span>${counts[id]==null?'':`<b class="counter">${counts[id]}</b>`}`,
     'tool'+(active?' selected':''),`aria-pressed="${active}" title="${toolNames[id]}"`);
@@ -167,14 +167,24 @@ export function updateDirt(s) {
     });
   }
 }
+// Keep area-specific markup separate from the shared camera, effects and controls.
+const boards={
+  garden:s=>`<div class="board">${s.beds.map(bedView).join('')}</div>`,
+  shop:s=>`<div class="board" data-rows="${s.rows}" style="--rows:${s.rows};--cols:${width}">
+    <div class="threshold"></div><div class="fittings"></div><div class="debris-layer"></div>
+    <div class="people-layer"></div><div class="blueprint"></div></div>`,
+};
 export function scene(s,ui) {
-  const shop=ui.page==='shop';
-  return `<section class="scene ${ui.page}" style="--rows:${s.rows};--cols:${width}">
-    <div class="viewport"><div class="world"><div class="board">
-      ${shop?'<div class="threshold"></div><div class="fittings"></div><div class="debris-layer"></div><div class="people-layer"></div><div class="blueprint"></div>':s.beds.map(bedView).join('')}
-    </div></div></div>
+  const {id,spec}=currentArea(ui);
+  return `<section class="scene ${id}">
+    <div class="viewport"><div class="world">
+      <div class="scenery" aria-hidden="true" style="--cut:${spec.edge};--rim-cut:${spec.foot}">
+        <div class="surface"></div><div class="horizon"></div><div class="edge"></div>
+      </div>
+      ${boards[id](s,ui)}
+    </div></div>
     <div class="scene-hud">
-      <div class="place">${icon('pin')}${screens[ui.page]}${shop?'<small id="purity">'+cleanliness(s)+'%</small>':''}</div>
+      <div class="place">${icon('pin')}${screens[id]}${id==='shop'?'<small id="purity">'+cleanliness(s)+'%</small>':''}</div>
       <div class="view-controls">
         ${btn('pan',icon('pan')+'Камера','pan','aria-pressed="false"')}
         <div class="zoom">${control('zoom:-1','minus','Уменьшить')}${btn('zoom:0','100%','','title="Исходный масштаб"')}${control('zoom:1','plus','Увеличить')}</div>

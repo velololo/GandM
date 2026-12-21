@@ -1,17 +1,17 @@
 import { Game, createGame } from '../systems/engine.js';
 import { decode, SaveManager } from '../systems/save.js';
-import { start } from '../data/balance.js';
+import { createAreas, currentArea, rememberCamera, layout, magnify } from './areas.js';
 import { scrub, cleanliness } from '../systems/cleaning.js';
 import { section } from '../systems/shop.js';
 import { offerings } from '../systems/demand.js';
-import { checkout } from './till.js';
-import { gestures, layout, magnify } from './gestures.js';
+import { checkout, updateCheckout, resizeBelts } from './till.js';
+import { gestures } from './gestures.js';
 import { crops } from '../data/crops.js';
 import { queueHead, total } from '../systems/customers.js';
 import { changeGiven, due } from '../systems/checkout.js';
 import { clamp, check } from '../systems/utils.js';
 import { ticking } from '../systems/time.js';
-import { thirsty, harvestSize } from '../systems/farming.js';
+import { stage, thirsty, harvestSize } from '../systems/farming.js';
 import { modal, btn, icon, escape, rub, toolNames } from './common.js';
 import { setBackground, loadBackground } from './background.js';
 import { hud, sidebar, scene, patch, bedView, tools, hints, updatePeople, furniture, preview, updateDirt } from './scene.js';
@@ -22,19 +22,31 @@ const $=selector=>document.querySelector(selector);
 const dialog=$('#modal'), screen=$('#screen');
 const game=new Game();
 const embedded=window.parent!==window && new URLSearchParams(location.search).has('embedded');
-const initialUI=()=>({page:'garden',tool:'hoe',seed:null,cleaner:'cursor',moving:null,
-  zoom:{garden:1,shop:1},category:'seed',fold:false,pan:false,embedded});
+const initialUI=()=>({page:'garden',farmArea:'garden',areas:createAreas(),seed:null,moving:null,
+  category:'seed',fold:false,embedded});
 let ui=initialUI(), save, broken=false, stopped=false, importState, sound, toastTimer;
 let fraction=0, lastTick=performance.now(), timer;
-const views={garden:scene,shop:scene,crate:warehouse,register:checkout,truck:procurement,
+const views={garden:scene,shop:scene,crate:warehouse,truck:procurement,
   stats:statistics,settings};
 const keyOf = value => ['store','bag','register'].includes(value)?value:Number(value);
 
 function toast(text, error=false) {
-  const box=$('#alerts');
-  box.innerHTML=`<div class="toast ${error?'error':''}">${icon(error?'info':'check')}${escape(text)}</div>`;
+  const box=$('#notice');
+  const key=String(error)+text;
+  if(box.firstChild && box.dataset.key===key) {
+    const count=Number(box.dataset.count)+1;
+    box.dataset.count=count;
+    box.querySelector('.repeat').textContent='×'+count;
+  } else {
+    box.dataset.key=key;
+    box.dataset.count=1;
+    box.innerHTML=`<div class="toast ${error?'error':''}">${icon(error?'info':'check')}<span>${escape(text)}</span><b class="repeat"></b></div>`;
+  }
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>box.replaceChildren(),3000);
+}
+function saveWarning() {
+  $('#save-warning').hidden=!broken;
 }
 function report(error) {
   if(dialog.open) {
@@ -65,7 +77,8 @@ function persist() {
   try { save.save(game.state); }
   catch (error) {
     broken=true;
-    toast('Автосохранение недоступно. '+error.message,true);
+    saveWarning();
+    toast(error.message,true);
   }
 }
 function apply(action,params={},tone=490) {
@@ -103,22 +116,22 @@ function render(reset=false) {
   document.body.dataset.theme=s.settings.theme;
   document.body.dataset.bg=s.settings.background;
   document.body.classList.toggle('still',!s.settings.animations||s.paused||stopped||document.hidden);
-  document.body.classList.toggle('failed',broken);
+  saveWarning();
   header();
   const top=screen.scrollTop;
   if(!ui.part && ['garden','shop'].includes(ui.page)) {
-    if(reset || !$('.scene.'+ui.page)) {
+    if(reset || !$('.scene.'+currentArea(ui).id)) {
       screen.innerHTML=scene(s,ui);
       patch($('.dock'),tools(s,ui));
-      layout(ui);
-      const view=$('.viewport');
-      // Keep the first row in reach even in a very tall upgraded garden.
-      view.scrollTop=Math.max(0,$('.board').offsetTop-view.clientHeight*.25-35);
+      layout(ui,true);
     }
     if(ui.page==='shop') redrawShop();
     patch($('.dock'),tools(s,ui));
-    $('.pan').setAttribute('aria-pressed',String(ui.pan));
-    $('.viewport').classList.toggle('panning',ui.pan);
+    $('.pan').setAttribute('aria-pressed',String(currentArea(ui).pan));
+    $('.viewport').classList.toggle('panning',currentArea(ui).pan);
+  } else if(ui.page==='register') {
+    if(!$('.checkout-scene')) screen.innerHTML=checkout();
+    updateCheckout(screen,s,ui);
   } else {
     const html=ui.part?fixtureView(s,ui):views[ui.page](s,ui);
     if(ui.part && !reset && $('.display-page')) {
@@ -132,30 +145,19 @@ function render(reset=false) {
       }
       for(const name of ['.part-actions','.supply-strip','.display-head'])
         patch($(name),t.content.querySelector(name).innerHTML);
-    } else if(!reset && ui.page==='register' && $('.checkout-scene')) {
-      const t=document.createElement('template');
-      t.innerHTML=html;
-      // Preserve the worktop, scanner and capture target during a sale.
-      const blocks=['.monitor','.receipt','.terminal','.conveyor','.packed'];
-      blocks.push($('.drawer') && t.content.querySelector('.drawer')?'.change-line':'.till-bottom');
-      if($('.drawer') && t.content.querySelector('.drawer')) blocks.push('.cash-slots');
-      for(const name of blocks) {
-        const el=$(name),next=t.content.querySelector(name);
-        if(el.outerHTML!==next.outerHTML) el.replaceWith(next);
-      }
     } else screen.innerHTML=html;
   }
   screen.scrollTop=reset?0:top;
 }
 function go(name) {
   back();
+  rememberCamera(ui);
   ui.page=name;
   ui.part=ui.moving=ui.transferFrom=null;
-  ui.pan=false;
-  ui.cleaner='cursor';
   render(true);
 }
 function tip(name,force=false) {
+  if(name==='pan' && ui.page==='garden') name='gardenPan';
   if(!hints[name]) return;
   const key='raptor.tip.'+name;
   try {
@@ -184,9 +186,7 @@ function selectTool(name) {
   if(name==='seeds') return show(seeds(game.state));
   if(name==='shelf') return show(shelves(game.state));
   if(name==='stats') return show(prices(game.state));
-  ui.pan=false;
-  if(ui.page==='garden') ui.tool=name;
-  else ui.cleaner=name;
+  Object.assign(currentArea(ui),{pan:false,tool:name});
   render();
   tip(name);
 }
@@ -196,11 +196,22 @@ function updateBed(index) {
   const tpl=document.createElement('template');
   tpl.innerHTML=bedView(game.state.beds[index],index);
   const updated=tpl.content.firstChild;
-  updated.classList.add('worked');
-  el.replaceWith(updated);
+  el.className=updated.className;
+  el.title=updated.title;
+  el.setAttribute('aria-label',updated.title);
+  el.replaceChildren(...updated.childNodes);
 }
 function garden(index,stroke={}) {
-  const s=game.state,b=s.beds[index],tool=ui.tool;
+  const s=game.state,b=s.beds[index],{tool,pan}=currentArea(ui);
+  if(pan) {
+    const crop=crops[b.crop];
+    const info=crop?`<p>${icon(crop.id)} ${crop.name} · ${stage(b)}</p>
+      <p>Рост ${b.growth} из ${crop.days} дн. · урожай ${harvestSize(b)} шт.</p>
+      <p>Компост ${b.fed?'внесён':'не внесён'} · хранение ${crop.life} дн.</p>`:
+      `<p>${stage(b)}</p>`;
+    return show(modal('Грядка '+(index+1),info));
+  }
+  if(tool==='hoe' && b.tilled) return;
   if(tool==='spade' && b.crop) {
     confirmBox('Убрать растение?',`<p>${crops[b.crop].name} · грядка ${index+1}. Урожай и вложенные ресурсы будут потеряны.</p>`,'remove:'+index,'Убрать','danger');
     return;
@@ -276,15 +287,22 @@ async function action(key) {
       return;
     case 'background': return $('#background').click();
     case 'menu': return show(modal('Ещё',[
+      broken?'<p class="warn">Автосохранение отключено. Скачайте копию через настройки.</p>':'',
       `<div class="pair"><span>${icon('star')}Репутация ${s.rating.toFixed(1)}</span><b>${s.phase==='open'?'Открыт':s.phase==='prep'?'Подготовка':'Закрытие'}</b></div>`,
       btn('go:stats',icon('stats')+'Статистика','soft'),btn('go:settings',icon('settings')+'Настройки','soft'),
       btn('news',icon('bell')+'Уведомления','soft'),btn('help',icon('help')+'Как играть','soft'),
       btn('pause',s.paused?'Продолжить':'Пауза','soft'),embedded?btn('exit','Закрыть игру','soft'):''
     ].join('')));
     case 'fold': ui.fold=!ui.fold;header();return;
-    case 'pan': ui.pan=!ui.pan;render();if(ui.pan)tip('pan');return;
-    case 'hint': return tip(ui.pan?'pan':ui.page==='garden'?ui.tool:ui.cleaner,true);
-    case 'zoom': return magnify(ui,id?ui.zoom[ui.page]+id*.2:1);
+    case 'pan': {
+      const area=currentArea(ui);
+      area.pan=!area.pan;
+      render();
+      if(area.pan) tip('pan');
+      return;
+    }
+    case 'hint': return tip(currentArea(ui).pan?'pan':currentArea(ui).tool,true);
+    case 'zoom': return magnify(ui,id?currentArea(ui).zoom+id*.2:1);
     case 'pause':
       cancelGestures();
       commit('pause');
@@ -306,14 +324,14 @@ async function action(key) {
       apply('nextDay',{},780);
       fraction=0;
       ui.sale=null;
-      ui.tool=game.state.beds.some(b=>b.crop && b.growth>=crops[b.crop].days)?'basket':'hoe';
+      ui.areas.garden.pan=false;
+      ui.areas.garden.tool=game.state.beds.some(b=>b.crop && b.growth>=crops[b.crop].days)?'basket':'hoe';
       go('garden');
       return toast(game.state.news[0].text);
     case 'tool': return selectTool(a);
     case 'seed':
       ui.seed=a;
-      ui.tool='seeds';
-      ui.pan=false;
+      Object.assign(currentArea(ui),{tool:'seeds',pan:false});
       back();
       render();
       return tip('seeds');
@@ -325,6 +343,7 @@ async function action(key) {
       check(s.phase!=='open' && !s.customers.length,'Перестановка доступна до или после смены');
       go('shop');
       const f=s.fixtures.find(p=>p.id===id);
+      ui.areas.shop.pan=false;
       ui.moving={id:keyOf(a),cell:f?.cell??(a==='register'?s.register:null),turn:f?.turn||0};
       render();
       return toast('Выберите свободное место в зале');
@@ -334,6 +353,7 @@ async function action(key) {
     case 'confirmPlace': apply('place',ui.moving);ui.moving=null;return render();
     case 'cancelPlace': ui.moving=null;return render();
     case 'fixture':
+      rememberCamera(ui);
       back();
       ui.part=s.fixtures.find(f=>f.id===id).sections[0].id;
       ui.fill=false;ui.units=1;ui.source='bag';
@@ -423,13 +443,13 @@ document.addEventListener('click',e=>{
   if (e.target===dialog && !dialog.querySelector(':hover')) return back();
   const button=e.target.closest('button');
   if (!button?.dataset.action) return;
-  if (e.detail && button.closest('.viewport,.item,.supply,.pick,.compartment')) return;
+  if (e.detail && button.closest('.viewport,.item,.belt-tap,.supply,.pick,.compartment')) return;
   run(button.dataset.action);
 });
 document.addEventListener('keydown',e=>{
   if (dialog.open || ui.part || e.target.matches('input,select,button') || e.ctrlKey || e.metaKey || e.altKey) return;
   if(e.code==='Space'){e.preventDefault();run('pause');}
-  const keys=ui.page==='garden'?start.tools:ui.page==='shop'?['cursor','shelf','stats',...start.cleaning]:[];
+  const keys=currentArea(ui)?.spec.tools??[];
   if(keys[Number(e.key)-1]) selectTool(keys[Number(e.key)-1]);
 });
 document.addEventListener('input',e=>{
@@ -470,7 +490,10 @@ document.addEventListener('change',async e=>{
   } catch(error) {report(error);}
 });
 const cancelGestures=gestures(screen,{data:()=>({ui,state:game.state}),run,work:garden,clean,finish,report});
-new ResizeObserver(()=>layout(ui)).observe(screen);
+new ResizeObserver(()=>{
+  layout(ui);
+  if(ui.page==='register') resizeBelts(screen,game.state);
+}).observe(screen);
 function freeze(hidden) {
   stopped=hidden;
   lastTick=performance.now();

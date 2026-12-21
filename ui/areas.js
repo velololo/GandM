@@ -1,0 +1,89 @@
+import { start } from '../data/balance.js';
+import { width as shopColumns } from '../systems/shop.js';
+import { clamp } from '../systems/utils.js';
+
+// The PNG includes the wooden frame. A 73 px frame gives a 44 px tap target.
+const bedRatio=1610/977;
+function gardenGrid(w,h,count) {
+  const gap=clamp(w*.013,4,14);
+  const inset=clamp(w*.021,6,36);
+  const columns=clamp(Math.floor((w-2*inset+gap)/(44*bedRatio+gap)),1,4);
+  const rows=Math.ceil(count/columns);
+  const cellWidth=Math.min((w-2*inset-gap*(columns-1))/columns,
+    clamp(h*.48,44*bedRatio,222));
+  return {rows,columns,cellWidth,cellHeight:cellWidth/bedRatio,gap};
+}
+function shopGrid(w,h,rows) {
+  const columns=shopColumns;
+  const cellWidth=Math.min(w*.86/columns,Math.max(92,h*.27));
+  const cellHeight=clamp((h*.65)/start.rows,54,cellWidth*1.6);
+  return {rows,columns,cellWidth,cellHeight,gap:0};
+}
+
+// Each farming territory can supply its own renderer key, tools and map metrics.
+// Cameras and active tools live only for this UI session, never in the save.
+export const areas={
+  garden:{tools:start.tools,grid:gardenGrid,edge:.255,foot:.12},
+  shop:{tools:['cursor','shelf','stats',...start.cleaning],grid:shopGrid,baseRows:start.rows,edge:.232,foot:.095},
+};
+export function createAreas() {
+  return Object.fromEntries(Object.entries(areas).map(([id,spec])=>
+    [id,{id,spec,tool:spec.tools[0],pan:false,zoom:1,x:0,y:0}]));
+}
+export const currentArea=ui=>ui.areas[ui.page==='garden'?ui.farmArea:ui.page];
+
+export function rememberCamera(ui) {
+  const view=document.querySelector('.viewport');
+  if(view) Object.assign(currentArea(ui),{x:view.scrollLeft,y:view.scrollTop});
+}
+
+// Render the centre slice of the existing illustration as many times as needed.
+// Neither the scale of the illustration nor the grid pitch depends on row count.
+function scenery(world,art,top,bottom,height) {
+  const middle=world.querySelector('.surface');
+  const band=art*.3125;
+  const repeats=Math.ceil(height/band);
+  while(middle.childElementCount<repeats) middle.append(document.createElement('i'));
+  while(middle.childElementCount>repeats) middle.lastChild.remove();
+  for(const [name,value] of Object.entries({art,top,bottom,band}))
+    world.style.setProperty('--'+name,value+'px');
+}
+export function layout(ui,restore=false) {
+  const view=document.querySelector('.viewport');
+  if(!view || !view.clientWidth || !view.clientHeight) return;
+  const area=currentArea(ui),{spec,zoom}=area;
+  const board=view.querySelector('.board'),world=view.querySelector('.world');
+  const w=view.clientWidth,h=view.clientHeight;
+  const count=Number(board.dataset.rows)||board.childElementCount;
+  const {columns,rows,gap,cellWidth,cellHeight}=spec.grid(w,h,count);
+  const gridWidth=columns*cellWidth+(columns-1)*gap;
+  const gridHeight=rows*cellHeight+(rows-1)*gap;
+  const art=Math.max(w/1.5,h,280);
+  const top=clamp(art*spec.edge,62,Math.max(62,h*.29));
+  const bottom=Math.min(art*spec.foot,Math.max(32,h*.13));
+  const y=Math.max(top+Math.min(14,h*.025),spec.baseRows?h-bottom-spec.baseRows*cellHeight:0);
+  const height=Math.max(h,y+gridHeight+bottom);
+  Object.assign(world.style,{width:w*zoom+'px',height:height*zoom+'px'});
+  scenery(world,art*zoom,top*zoom,bottom*zoom,height*zoom);
+  Object.assign(board.style,{width:gridWidth*zoom+'px',height:gridHeight*zoom+'px',
+    top:y*zoom+'px',gap:gap*zoom+'px',gridTemplateColumns:'repeat('+columns+',minmax(0,1fr))'});
+  const scene=view.closest('.scene');
+  scene.querySelector('[data-action="zoom:0"]').textContent=Math.round(zoom*100)+'%';
+  scene.querySelector('[data-action="zoom:-1"]').disabled=zoom<=1;
+  scene.querySelector('[data-action="zoom:1"]').disabled=zoom>=2.6;
+  if(restore) view.scrollTo(area.x,area.y);
+}
+export function magnify(ui,z,anchor,previous=anchor) {
+  const view=document.querySelector('.viewport');
+  if(!view) return;
+  const rect=view.getBoundingClientRect();
+  const camera=currentArea(ui);
+  anchor??=[rect.left+rect.width/2,rect.top+rect.height/2];
+  previous??=anchor;
+  const x=(view.scrollLeft+previous[0]-rect.left)/camera.zoom;
+  const y=(view.scrollTop+previous[1]-rect.top)/camera.zoom;
+  camera.zoom=clamp(z,1,2.6);
+  layout(ui);
+  view.scrollLeft=x*camera.zoom-anchor[0]+rect.left;
+  view.scrollTop=y*camera.zoom-anchor[1]+rect.top;
+}

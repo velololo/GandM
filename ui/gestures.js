@@ -1,4 +1,4 @@
-import { clamp } from '../systems/utils.js';
+import { currentArea, magnify } from './areas.js';
 import { width } from '../systems/shop.js';
 import { icon } from './common.js';
 
@@ -8,53 +8,14 @@ const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const at=([x,y])=>document.elementFromPoint(x,y);
 const floor=([x,y],r,rows)=>[(x-r.left)*width/r.width,(y-r.top)*rows/r.height];
 
-export function layout(ui) {
-  const view=$('.viewport');
-  if(!view) return;
-  const w=view.clientWidth,h=view.clientHeight,z=ui.zoom[ui.page];
-  const board=$('.board'),world=$('.world');
-  const garden=ui.page==='garden';
-  const columns=garden?(w<h*1.05?2:3):width;
-  const rows=garden?Math.ceil(board.childElementCount/columns):Number($('.scene').style.getPropertyValue('--rows'));
-  const gap=garden?clamp(.029*w,9,30):0;
-  const top=Math.max(58,h*(garden ? .255 : .232));
-  const bottom=Math.max(14,h*(garden ? .075 : .097));
-  const available=Math.max(125,h-top-bottom);
-  const initial=garden?6/columns:4;
-  const bh=Math.max(garden?65:62,(available-gap*(initial-1))/initial);
-  const bw=Math.min((w*(garden ? .92 : .86)-gap*(columns-1))/columns,bh*(garden?1.72:1.75));
-  const tileH=garden?Math.min(bh,bw*.82):bh;
-  const height=rows*tileH+(rows-1)*gap, grid=columns*bw+(columns-1)*gap;
-  // Grow the world with its background so added rows stay off the walls.
-  const worldH=Math.max(h,top+bottom+height,height/(garden ? .67 : .671));
-  const scale=Math.max(z,44/bw,44/tileH);
-  Object.assign(world.style,{width:w*scale+'px',height:worldH*scale+'px'});
-  Object.assign(board.style,{width:grid*scale+'px',height:height*scale+'px',
-    top:Math.max(worldH*(garden ? .255 : .232),top+(worldH-top-bottom-height)/2)*scale+'px',gap:gap*scale+'px',
-    gridTemplateColumns:'repeat('+columns+',minmax(0,1fr))'});
-  $('[data-action="zoom:0"]').textContent=Math.round(z*100)+'%';
-  $('[data-action="zoom:-1"]').disabled=z<=1;
-  $('[data-action="zoom:1"]').disabled=z>=2.6;
-}
-export function magnify(ui,z,anchor,previous=anchor) {
-  const view=$('.viewport');
-  if(!view) return;
-  const rect=view.getBoundingClientRect();
-  anchor??=[rect.left+rect.width/2,rect.top+rect.height/2];
-  previous??=anchor;
-  const x=(view.scrollLeft+previous[0]-rect.left)/view.scrollWidth;
-  const y=(view.scrollTop+previous[1]-rect.top)/view.scrollHeight;
-  ui.zoom[ui.page]=clamp(z,1,2.6);
-  layout(ui);
-  view.scrollLeft=x*view.scrollWidth-anchor[0]+rect.left;
-  view.scrollTop=y*view.scrollHeight-anchor[1]+rect.top;
-}
-
 export function gestures(screen,{data,run,work,clean,finish,report}) {
-  const targets='.viewport,.item,.supply,.pick,.compartment';
+  const targets='.viewport,.item,.belt-tap,.supply,.pick,.compartment';
   // Prevent a native fling from swallowing the tap immediately after a swipe.
   screen.addEventListener('touchstart',event=>{
-    if(event.cancelable && event.target.closest(targets)) event.preventDefault();
+    const target=event.target.closest(targets);
+    if(!target || !event.cancelable) return;
+    if(target.matches('.compartment') && getComputedStyle(target).touchAction==='pan-y') return;
+    event.preventDefault();
   },{passive:false});
   const pointers=new Map();
   let hand=null,multi=false,ghost=null,raf=0,pending=[];
@@ -107,9 +68,10 @@ export function gestures(screen,{data,run,work,clean,finish,report}) {
       return;
     }
     const key=e.target.closest('button')?.dataset.action;
-    const action=scene?ui.page==='garden'?'farm':ui.cleaner==='cursor'||ui.moving?'tap':'clean':'object';
-    const pan=scene && (ui.pan || (action==='farm'&&!key) || (action==='tap'&&!key));
-    const tool=ui.page==='garden'?ui.tool:ui.cleaner;
+    const area=currentArea(ui);
+    const action=scene?ui.page==='garden'?'farm':area.tool==='cursor'||ui.moving?'tap':'clean':'object';
+    const pan=scene && (area.pan || (action==='farm'&&!key) || (action==='tap'&&!key));
+    const tool=area?.tool;
     hand={key,tool,mode:pan?'pan':action,first:p,last:p,seen:new Set(),moved:false,hit:false,
       html:scene?'':target.querySelector('.pixel,.currency')?.outerHTML,
       rect:scene?$('.board').getBoundingClientRect():null,rows:state.rows,
@@ -146,7 +108,7 @@ export function gestures(screen,{data,run,work,clean,finish,report}) {
     if(multi) {
       if(pts.length===2 && $('.viewport')) {
         const next=[...pointers.values()];
-        magnify(ui,ui.zoom[ui.page]*distance(...next)/Math.max(1,distance(...pts)),center(next),center(pts));
+        magnify(ui,currentArea(ui).zoom*distance(...next)/Math.max(1,distance(...pts)),center(next),center(pts));
       }
       return;
     }
@@ -184,7 +146,7 @@ export function gestures(screen,{data,run,work,clean,finish,report}) {
       if(!h) return stop();
       if(!$('dialog[open]')) {
         const drop=at(h.last);
-        if(h.mode==='farm' && !h.moved && h.key) work(Number(h.key.split(':')[1]),h);
+        if((h.mode==='farm'||h.mode==='pan') && !h.moved && h.key?.startsWith('bed:')) work(Number(h.key.split(':')[1]),h);
         if(h.trash && (!h.moved || drop?.closest('[data-action="tool:hand"]')))
           run('collect:'+h.trash.id);
         if(h.mode==='object' && h.moved) {

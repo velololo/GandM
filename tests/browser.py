@@ -110,8 +110,8 @@ def exercise(browser, url, touch, screenshots):
             assert page.locator('.viewport').evaluate('el=>el.scrollWidth>el.clientWidth')
             tap("zoom:0")
         def row():
-            return [center(loc('bed:'+str(i))) for i in ([0,4] if touch else [0,2])]
-        selected=[0,2,4] if touch else [0,1,2]
+            return [center(loc('bed:'+str(i))) for i in [0,2]]
+        selected=[0,1,2]
         drag(row())
         assert [i for i,b in enumerate(state()['beds']) if b['tilled']]==selected
         tap('tool:seeds')
@@ -291,7 +291,7 @@ def exercise(browser, url, touch, screenshots):
             assert state()['beds'][-1]['tilled']
             print('PASS expanded garden and pan',flush=True)
         load(saved)
-        sizes=[(360,800),(390,844),(412,915),(360,530),(800,360),(844,390),(915,412)] if touch else [(1366,768),(1024,680)]
+        sizes=[(320,700),(360,800),(390,844),(412,915),(360,530),(800,360),(844,390),(915,412)] if touch else [(1366,768),(1024,680)]
         for w,h in sizes:
             page.set_viewport_size(dict(width=w,height=h))
             page.wait_for_timeout(380)
