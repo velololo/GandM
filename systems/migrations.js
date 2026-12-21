@@ -1,0 +1,72 @@
+import { fixtures } from '../data/equipment.js';
+import { check, nextID, positive } from './utils.js';
+import { fixture, point, entrance, queueCells } from './shop.js';
+import { used } from './storage.js';
+import { makeStain } from './cleaning.js';
+
+// A version 2 shelf occupies exactly one cell. The compact 3 × 8 rack
+// uses that same footprint and has interaction points on all four sides.
+function convertRack(s,old) {
+  const f=fixture(s,'shelf',old.cell);
+  f.id=old.id;
+  const lines=s.customers.flatMap(c=>c.basket).filter(l=>l.shelf===old.id);
+  // Unstocked sections accept the next compatible product directly.
+  f.sections[0].product=old.product;
+  for(const l of old.lots) {
+    check(positive(l.quantity) && l.product===old.product && Number.isSafeInteger(l.cost) && l.cost>=0);
+    const reserved=lines.filter(line=>line.lot===l.id);
+    check(reserved.length===l.reserved,'Нарушена связь корзины с полкой');
+    let left=l.quantity, cost=l.cost;
+    for(const part of f.sections) {
+      const n=Math.min(left,part.capacity-used(part.lots));
+      if(!n) continue;
+      const id=left===l.quantity?l.id:nextID(s);
+      const share=Math.floor(cost*n/left);
+      const claims=reserved.splice(0,n);
+      part.product=l.product;
+      part.lots.push({...l,id,quantity:n,cost:share,age:s.day-l.day,reserved:claims.length});
+      for(const line of claims) {
+        delete line.shelf;
+        Object.assign(line,{section:part.id,lot:id});
+      }
+      cost-=share;
+      left-=n;
+    }
+    check(!left && !cost && !reserved.length,'Переполнение старой полки');
+  }
+  return f;
+}
+
+export function migrateV2(s) {
+  for(const lot of [...s.store,...s.bag]) lot.age=s.day-lot.day;
+  s.fixtures=s.shelves.map(p=>convertRack(s,p));
+  delete s.shelves;
+  for(const [id,f] of Object.entries(fixtures)) {
+    s.gear[id]??=0;
+    s.market.supplies[id]??={price:f.cost,history:[f.cost],trend:0};
+  }
+  s.cart={revision:0,items:{}};
+  s.dirt=s.dirt.map(d=>makeStain(s,d.type,...point(d.cell),d.left/5));
+  const places=queueCells(s);
+  let index=0;
+  for(const c of s.customers) {
+    const waiting=c.stage==='queue';
+    c.cell=waiting?places[Math.min(index++,places.length-1)]:entrance(s);
+    c.ticket=waiting?nextID(s):0;
+    c.target=null;
+    c.request=null;
+    c.cursor=c.basket.length?c.wants.length:0;
+    c.tracked=false;
+    for(const line of c.basket) line.unit=nextID(s);
+  }
+  for(const c of s.customers) if(c.stage==='walk') c.ticket=nextID(s);
+  for(const e of [...s.history,s.stats]) {
+    e.visitors=e.served+e.lost+(e===s.stats?s.customers.length:0);
+    e.missed={};
+    // Previous counters were requests, not units. Preserve them independently.
+    e.legacyDemand=e.demand;
+    e.demand={};
+  }
+  s.version=3;
+  return s;
+}

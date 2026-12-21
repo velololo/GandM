@@ -1,16 +1,24 @@
+import { fixtures } from '../data/equipment.js';
+import { fits, section, sections, owner } from '../systems/shop.js';
+import { sum } from '../systems/utils.js';
+import { forecast } from '../systems/demand.js';
+import { display } from './scene.js';
 import { products } from '../data/products.js';
 import { crops } from '../data/crops.js';
 import { catalogue } from '../data/suppliers.js';
 import { market } from '../data/balance.js';
-import { location, capacity, used, available, expires, free } from '../systems/storage.js';
+import { location, capacity, used, available, remaining, free } from '../systems/storage.js';
 import { supplyCount } from '../systems/inventory.js';
 import { unlocked } from '../systems/farming.js';
 import { needsAid } from '../systems/suppliers.js';
-import { panel, card, modal, btn, icon, rub, num, empty, disabled, escape } from './common.js';
+import { panel, card, modal, btn, icon, rub, money, row, num, disabled, escape } from './common.js';
 
-const places = s => ['bag','store', ...s.shelves.filter(p=>p.cell!==null).map(p=>p.id)];
-const nameOf = (s,key) => key==='bag'?'Рюкзак':key==='store'?'Склад':'Полка '+(s.shelves.findIndex(p=>p.id===key)+1);
-const shelfFor = (s,key) => s.shelves.find(p=>p.id===key);
+const places=s=>['bag','store',...s.fixtures.filter(f=>f.cell!==null).flatMap(f=>f.sections.map(p=>p.id))];
+function nameOf(s,key) {
+  if(key==='bag'||key==='store') return key==='bag'?'Рюкзак':'Склад';
+  const f=owner(s,key);
+  return fixtures[f.type].name+' №'+(s.fixtures.indexOf(f)+1)+' / '+(f.sections.findIndex(p=>p.id===key)+1);
+}
 const label = (s,key) => `${nameOf(s,key)} · ${used(location(s,key))}/${capacity(s,key)}`;
 const aidButton = s => needsAid(s)?btn('aid',icon('seeds')+'Получить бесплатные семена','primary'):'';
 
@@ -18,7 +26,7 @@ function lots(s,key) {
   const batches=location(s,key);
   return batches.map(b=>{
     const item=products[b.product];
-    const left=expires(b)-s.day;
+    const left=remaining(s,key,b);
     return `<div class="entry">${icon(item.icon)}<div><b>${item.name} × ${b.quantity}</b>
       <small class="${left<=1?'warn':''}">Сбор · день ${b.day} · Осталось ${left} дн.${b.reserved?' · В резерве '+b.reserved:''}</small>
       </div>${btn('move:'+key+':'+b.id,'Перенести','soft',disabled(!available(b)))}</div>`;
@@ -39,34 +47,11 @@ export function warehouse(s) {
 export function bag(s) {
   return modal(icon('bag')+label(s,'bag'),lots(s,'bag')+'<h3>Семена и удобрения</h3>'+supplies(s)+btn('go:crate','Открыть склад','primary'));
 }
-function shelfList(s) {
-  return s.shelves.map(p=>`<div class="entry">${icon(products[p.product]?.icon||'shelf')}
-    <div><b>${label(s,p.id)}</b><small>${p.cell===null?'Не установлена':products[p.product]?.name||'Свободна'}</small></div>
-    ${p.cell===null?btn('place:'+p.id,'Разместить','primary'):btn('shelf:'+p.id,'Открыть','soft')}</div>`).join('');
-}
-export function shelves(s) {
-  return modal('Торговые полки',shelfList(s)+`<div class="actions">${btn('buy:shelf','Купить полку','primary')}${btn('place:register','Переместить кассу','soft')}</div>`);
-}
-export function shelfView(s,id) {
-  const p=shelfFor(s,id);
-  const options=Object.values(products).filter(item=>!crops[item.id] || unlocked(s,crops[item.id])).map(item=>
-    `<option value="${item.id}" ${p.product===item.id?'selected':''}>${item.name}</option>`).join('');
-  const assign=`<label class="pair">Назначение <select id="assignment" data-shelf="${id}" ${disabled(p.lots.length)}><option value="">Любой товар</option>${options}</select></label>`;
-  const price=p.product ? btn('price:'+p.product,'Цена · '+rub(s.prices[p.product]),'soft'):'';
-  const restock=['bag','store'].flatMap(key=>location(s,key).filter(l=>!p.product||l.product===p.product).map(l=>{
-    const item=products[l.product];
-    return `<div class="entry">${icon(item.icon)}<div>${item.name} × ${l.quantity}<small>${nameOf(s,key)} · день ${l.day}</small></div>
-    ${btn(`move:${key}:${l.id}:${id}`,'Выложить','soft',disabled(!free(s,id)))}</div>`;
-  })).join('');
-  return modal(icon('shelf')+label(s,id), assign+lots(s,id)+`
-    <div class="actions">${price}${btn('place:'+id,'Переместить полку','soft')}</div>
-    <h3>Пополнение</h3>${restock||'<p class="muted">Подходящих партий в рюкзаке и на складе нет.</p>'}`);
-}
 export function transfer(s,from,id,destination) {
   const l=location(s,from).find(l=>l.id===id);
   if (!l || !available(l)) return modal('Партия недоступна','Товар зарезервирован или уже продан.');
   const targets=places(s).filter(k=>k!==from && (!destination || k===destination) &&
-    (!shelfFor(s,k)?.product || shelfFor(s,k).product===l.product));
+    (typeof k!=='number' || (fits(owner(s,k),section(s,k),l.product) && (!section(s,k).lots.length || section(s,k).product===l.product))));
   const options=targets.map(k=>`<option value="${k}" data-space="${free(s,k)}" ${disabled(!free(s,k))}>${label(s,k)}</option>`).join('');
   const max=Math.min(available(l),free(s,targets.find(k=>free(s,k))??from));
   const item=products[l.product];
@@ -101,10 +86,62 @@ export function prices(s) {
         ${btn('price:'+p.id,rub(s.prices[p.id])+icon('arrow'),'soft')}</div>`;
     }).join(''));
 }
+function shelfList(s) {
+  return s.fixtures.map((f,i)=>{
+    const spec=fixtures[f.type],qty=sum(f.sections,p=>used(p.lots));
+    return `<div class="entry"><img src="${spec.sprite}" width="46" alt="">
+      <div>${spec.name} №${i+1}<small>${f.cell===null?'В ожидании установки':qty+' из '+sum(f.sections,p=>p.capacity)+' шт.'}</small></div>
+      ${f.cell===null?btn('place:'+f.id,'Разместить','primary'):btn('fixture:'+f.id,'Открыть','soft')}</div>`;
+  }).join('');
+}
+export function shelves(s) {
+  return modal('Оборудование',shelfList(s)+`<div class="actions">${btn('category:trade','Каталог','primary')}${btn('place:register','Переместить кассу','soft')}</div>`);
+}
+export function fixtureView(s,ui) {
+  const part=section(s,ui.part),f=owner(s,ui.part),spec=fixtures[f.type];
+  const qty=sum(part.lots,available),key=ui.source;
+  const items=Object.values(products).map(p=>{
+    const lots=location(s,key).filter(l=>l.product===p.id);
+    if(!lots.length) return '';
+    return btn('load:'+p.id,`${icon(p.icon)}<span>${p.name}<b>×${used(lots)}</b></span>`,
+      'supply'+(fits(f,part,p.id)?'':' incompatible'),`data-drag="${p.id}"`);
+  }).join('');
+  const shelfLife=part.lots.length?Math.min(...part.lots.map(l=>remaining(s,part.id,l))):0;
+  const transfer=ui.transferFrom?`<span>Выберите секцию назначения</span>${btn('shiftPart','Отмена','soft')}`:
+    part.product?`<strong>${products[part.product].name} · ${shelfLife} дн.</strong>
+    ${btn('take','Снять','soft',disabled(!qty))}${btn('take:all','Всё','soft',disabled(!qty))}
+    ${btn('shiftPart','Переложить','soft',disabled(!qty))}`:
+    '<small>Выберите товар внизу или перетащите его в секцию</small>';
+  return `<section class="display-page">
+    <div class="display-head">${btn('leaveFixture',icon('arrow'),'soft reverse','title="Назад"')}
+      <h2>${spec.name}</h2>${btn('place:'+f.id,icon('pan')+'Сдвинуть','soft',disabled(s.phase==='open'||s.customers.length))}</div>
+    <div class="showcase">${display(f,s,true,ui.part)}</div>
+    <div class="part-actions">${transfer}</div>
+    <div class="stock-tray"><div class="tray-head">
+      ${['bag','store'].map(k=>btn('source:'+k,icon(k==='store'?'crate':k)+(k==='bag'?'Рюкзак':'Склад'),key===k?'primary':'soft')).join('')}
+      <label>Шт. <input id="units" type="number" min="1" max="99" inputmode="numeric" value="${ui.units}" ${disabled(ui.fill)}></label>
+      ${btn('fill','Макс.',ui.fill?'primary':'soft','title="Заполнить свободное место"')}
+    </div><div class="supply-strip">${items||'Нет урожая в этом хранилище'}</div></div>
+  </section>`;
+}
+export function priceInfo(s,id,price) {
+  const lots=[...s.bag,...s.store,...sections(s).flatMap(p=>p.lots)].filter(l=>l.product===id);
+  const cost=used(lots)?sum(lots,l=>l.cost)/used(lots):null;
+  const q=s.market.goods[id];
+  const diff=Math.round(100*(price/q.price-1));
+  const margin=cost===null?'—':money(price*100-cost)+' · '+Math.round((1-cost/100/price)*100)+'%';
+  return row('Средняя себестоимость',cost===null?'Нет остатков':money(cost))+
+    row('Рыночная цена',rub(q.price))+row('Отклонение от рынка',(diff>0?'+':'')+diff+'%')+
+    row('Маржа',margin)+row('Текущий спрос',Math.round(q.demand*100)+'%')+
+    row('Вероятность покупки',Math.round(forecast(s,id,price)*100)+'%');
+}
 export function priceView(s,id) {
   const p=products[id], q=s.market.goods[id];
-  return modal(icon(p.icon)+p.name,`<p>Рынок · ${rub(q.price)} (${delta(q)}) · Спрос ${Math.round(q.demand*100)}%</p>
-    ${chart(s,q)}
-    <p>Розничная цена за штуку на всех полках. Чем она выше рыночной, тем реже покупают.</p>
-    <div class="actions">${num('price',market.priceLimit,s.prices[id])} ₽ ${btn('set:'+id,'Установить цену','primary')}</div>`);
+  return modal(icon(p.icon)+p.name,`<div id="predictions">${priceInfo(s,id,s.prices[id])}</div>
+    <small>Прогноз для первой единицы у заинтересованного покупателя с учётом бюджета и репутации.</small>
+    <div class="actions adjust">${btn('adjust:0','По рынку','soft')}${btn('adjust:-1','−','soft')}
+      <select id="percent" aria-label="Шаг в процентах"><option>5</option><option>10</option><option>15</option><option>25</option></select>%
+      ${btn('adjust:1','+','soft')}</div>
+    <div class="actions"><label>Цена ${num('price',market.priceLimit,s.prices[id])} ₽</label> ${btn('set:'+id,'Сохранить цену','primary')}</div>
+    <details><summary>История рынка</summary>${chart(s,q)}</details>`);
 }

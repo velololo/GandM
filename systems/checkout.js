@@ -11,18 +11,20 @@ function current(s,id) {
   check(c && c.id === id, 'Покупатель уже ушёл');
   return c;
 }
-export function scan(s,{id,index}) {
+export function scan(s,{id,index,unit}) {
   const c = current(s,id);
+  if(unit!==undefined) index=c.basket.findIndex(l=>l.unit===unit);
   check(Number.isInteger(index) && index>=c.scanned && index<c.basket.length, 'Товар уже отсканирован');
   // Keep the scanned items together at the front of the basket.
   c.basket.splice(c.scanned,0,...c.basket.splice(index,1));
   c.scanned++;
 }
-export function change(s,{id,note}) {
+export function change(s,{id,note,remove}) {
   const c = current(s,id);
   check(c.method==='cash' && c.scanned===c.basket.length);
-  if (note===0) c.change=[];
-  else if (note===-1 && s.gear.till) c.change.pop();
+  if (Number.isInteger(remove) && remove>=0 && remove<c.change.length) c.change.splice(remove,1);
+  else if (note===0) c.change=[];
+  else if (note===-1) c.change.pop();
   else {
     check(visitors.denominations.includes(note) && changeGiven(c)+note<=c.tender,'Сдача больше полученной суммы');
     c.change.push(note);

@@ -1,8 +1,8 @@
 import { upgrades } from '../data/upgrades.js';
-import { equipment } from '../data/equipment.js';
+import { equipment, fixtures } from '../data/equipment.js';
 import { spend } from './economy.js';
 import { emptyBed } from './farming.js';
-import { shelf } from './shop.js';
+import { fixture } from './shop.js';
 import { check } from './utils.js';
 
 export const priceOf = (s,id) => Math.round(upgrades[id].cost * (upgrades[id].factor ?? 1) ** s.levels[id]);
@@ -26,5 +26,5 @@ export function upgrade(s,{id}) {
 export function install(s,id,quantity) {
   check(s.gear[id] + quantity <= equipment[id].max);
   s.gear[id] += quantity;
-  if (id === 'shelf') for (let i=0;i<quantity;i++) s.shelves.push(shelf(s));
+  if (fixtures[id]) for (let i=0;i<quantity;i++) s.fixtures.push(fixture(s,id));
 }

@@ -1,24 +1,56 @@
-import { visitors } from '../data/balance.js';
-import { check, sum, rand, pick } from './utils.js';
-import { entrance } from './shop.js';
-import { start } from '../data/balance.js';
+import { visitors, cleaning } from '../data/balance.js';
+import { check, sum, rand, pick, nextID } from './utils.js';
+import { point } from './shop.js';
 
 export const stains = {
-  trash: {name:'Мусор', tool:'hand'},
-  dust: {name:'Пыль', tool:'broom'},
-  prints: {name:'Следы обуви', tool:'mop'},
-  spot: {name:'Пятно', tool:'mop'},
+  trash:{name:'Мусор',tool:'hand'},
+  dust:{name:'Пыль',tool:'broom'},
+  prints:{name:'Следы обуви',tool:'mop'},
+  spot:{name:'Пятно',tool:'mop'},
 };
-export const cleanliness = s => Math.max(0, Math.round(100 - 100 * sum(s.dirt,d=>d.left / visitors.scrubSteps) / visitors.dirtLimit));
-export function soil(s) {
-  if (s.dirt.length >= visitors.dirtLimit || (s.dirt.length && rand(s) > visitors.dirtChance)) return;
-  const occupied = [entrance(s), s.register, ...s.shelves.map(p=>p.cell), ...s.dirt.map(d=>d.cell)];
-  const cells = Array.from({length:s.rows*start.columns}, (_,i)=>i).filter(i=>!occupied.includes(i));
-  if (cells.length) s.dirt.push({cell:pick(s,cells), type:pick(s,Object.keys(stains)), left:visitors.scrubSteps});
+export const pattern = type=>type==='trash'?[[0,0]]:type==='prints'?
+  [[-.13,-.22],[.1,-.08],[-.1,.09],[.15,.22]]:
+  [[-.19,-.12],[0,-.2],[.16,-.09],[-.05,0],[.22,.08],[-.21,.13],[0,.19]];
+export function makeStain(s,type,x,y,fraction=1) {
+  return {id:nextID(s),type,x,y,parts:pattern(type).map(()=>fraction)};
 }
-export function scrub(s, {cell,tool}) {
-  const d = s.dirt.find(d=>d.cell===cell);
-  check(d && stains[d.type].tool===tool, 'Выберите подходящий инструмент');
-  d.left -= tool === 'hand' ? visitors.scrubSteps : s.gear.kit ? Math.ceil(visitors.scrubSteps/2) : 1;
-  if (d.left<=0) s.dirt.splice(s.dirt.indexOf(d),1);
+export const cleanliness=s=>Math.max(0,Math.round(100-100*
+  sum(s.dirt,d=>sum(d.parts,x=>x)/d.parts.length)/visitors.dirtLimit));
+export function soil(s,cell) {
+  if(s.dirt.length>=visitors.dirtLimit || (s.dirt.length && rand(s)>visitors.dirtChance)) return;
+  const [x,y]=point(cell).map(v=>v+(rand(s)-.5)*.4);
+  if(s.dirt.some(d=>Math.hypot(d.x-x,d.y-y)<.48)) return;
+  s.dirt.push(makeStain(s,pick(s,Object.keys(stains)),x,y));
+}
+// Length of a segment inside a circular brush around one dirt sample.
+// Subdividing a stroke into more pointer events does not change this integral.
+export function covered([x,y],[u,v],cx,cy,r) {
+  const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
+  if(!len) return 0;
+  const projection=((cx-x)*dx+(cy-y)*dy)/len;
+  const normal=((cy-y)*dx-(cx-x)*dy)/len;
+  const half=Math.sqrt(Math.max(0,r*r-normal*normal));
+  return Math.max(0,Math.min(len,projection+half)-Math.max(0,projection-half));
+}
+export function scrub(s,{id,tool,points=[]}) {
+  if(tool==='hand') {
+    const i=s.dirt.findIndex(d=>d.id===id && d.type==='trash');
+    check(i>=0,'Рукой можно поднять мусор');
+    s.dirt.splice(i,1);
+    return;
+  }
+  check(['broom','mop'].includes(tool) && points.length>=2 &&
+    points.every(p=>p.length===2 && p.every(Number.isFinite)));
+  const radius=s.gear.kit ? cleaning.wideRadius : cleaning.radius;
+  const speed=s.gear.kit ? cleaning.wideSpeed : cleaning.speed;
+  for(const d of s.dirt) {
+    if(stains[d.type].tool!==tool) continue;
+    pattern(d.type).forEach(([dx,dy],i)=>{
+      for(let j=1;j<points.length && d.parts[i]>0;j++) {
+        const amount=covered(points[j-1],points[j],d.x+dx,d.y+dy,radius)*speed;
+        d.parts[i]=Math.max(0,d.parts[i]-amount);
+      }
+    });
+  }
+  s.dirt=s.dirt.filter(d=>d.parts.some(p=>p>1e-8));
 }

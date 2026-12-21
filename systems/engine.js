@@ -4,17 +4,17 @@ import { upgrades } from '../data/upgrades.js';
 import { equipment } from '../data/equipment.js';
 import { check } from './utils.js';
 import { emptyBed, farm } from './farming.js';
-import { giveSupply, move } from './inventory.js';
-import { shelf, place, assign, setPrice } from './shop.js';
+import { giveSupply, move, stock } from './inventory.js';
+import { fixture, place, assign, setPrice } from './shop.js';
 import { updateMarket } from './market.js';
 import { ledger } from './economy.js';
 import { upgrade } from './progression.js';
-import { order, aid } from './suppliers.js';
+import { order, aid, editCart, purchaseCart } from './suppliers.js';
 import { open, close, tick, nextDay } from './time.js';
 import { change, scan, pay } from './checkout.js';
 import { scrub } from './cleaning.js';
 
-export const VERSION = 2;
+export const VERSION = 3;
 export const defaults = {scale:1, speed:1, volume:0.35, animations:true, theme:'light', background:'farm'};
 const zeroes = registry => Object.fromEntries(Object.keys(registry).map(id=>[id,0]));
 
@@ -26,17 +26,17 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
     beds:Array.from({length:start.beds},()=>emptyBed()), supplies:[],
     bag:[], store:[], orders:[], levels:zeroes(upgrades), gear:zeroes(equipment),
     rows:start.rows, register:start.registerCell, customers:[], dirt:[], prices:{},
-    history:[], stats:ledger(start.day), news:[], unread:false,
+    history:[], stats:ledger(start.day), news:[], unread:false, cart:{revision:0,items:{}},
   };
-  s.shelves = start.shelfCells.map(cell=>shelf(s,cell));
-  s.gear.shelf = s.shelves.length;
+  s.fixtures = start.shelfCells.map(cell=>fixture(s,'shelf',cell));
+  s.gear.shelf = s.fixtures.length;
   for (const [id,n] of Object.entries(start.seeds)) giveSupply(s,id,n,crops[id].seed);
   giveSupply(s,'fertilizer',start.fertilizer,market.fertilizer);
   updateMarket(s,true);
   return s;
 }
 
-export const commands = {farm, move, assign, place, setPrice, upgrade, order, aid,
+export const commands = {farm, move, stock, assign, place, setPrice, upgrade, order, aid, editCart, purchaseCart,
   open, close, nextDay, scan, change, pay, scrub,
   pause(s) { s.paused = !s.paused; },
   configure(s,options) { Object.assign(s.settings, options); },

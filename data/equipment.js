@@ -1,7 +1,26 @@
+const produce = ['root','greens','fruit','berry'];
+function fixture(id,name,cost,day,capacities,allowed,options={}) {
+  const {size=[1,1], turns=[0], preservation=1, points=[[0,1],[1,0],[-1,0],[0,-1]],layout='levels'}=options;
+  // Per-section rules are immutable catalogue data, never trusted from an import.
+  const sections=capacities.map((capacity,i)=>({capacity,allowed:options.rules?.[i]??allowed}));
+  return {id,name,cost,day,category:'trade',max:10,sections,allowed,size,turns,preservation,points,layout,
+    sprite:'assets/shop/'+id+'.svg', open:'assets/shop/'+id+'-open.svg',
+    info:capacities.length+' секц. по '+capacities[0]+' шт.'+(preservation<1?' · хранение ×'+1/preservation:'')};
+}
+export const fixtures = {
+  bin:fixture('bin','Торговая корзина',145,1,[10],produce),
+  counter:fixture('counter','Овощной прилавок',540,1,[12,12,12],['root','fruit'],{
+    size:[2,1],turns:[0,90],layout:'bins',points:[[0,1],[1,1],[0,-1],[1,-1],[-1,0],[2,0]]}),
+  shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],produce),
+  cooler:fixture('cooler','Холодильная витрина',950,3,[10,10,10],['greens','berry','fruit'],{
+    size:[2,1],preservation:0.5,layout:'bins',points:[[0,1],[1,1]]}),
+  fridge:fixture('fridge','Закрытый холодильник',1750,5,[8,8,8,8],[...produce,'dairy','drink'],{
+    preservation:0.25,points:[[0,1]]}),
+};
 export const equipment = {
-  shelf:{name:'Торговая полка', icon:'shelf', category:'trade', cost:390, capacity:24, max:10, info:'Отдельная выкладка ещё одного товара, до 24 шт.'},
+  ...fixtures,
   rack:{name:'Стеллаж', icon:'crate', category:'storage', cost:640, capacity:48, max:4, info:'Ещё 48 мест на складе.'},
   sprinkler:{name:'Широкая лейка', icon:'water', category:'garden', cost:850, day:3, max:1, info:'Полив всей строки грядок одним касанием.'},
-  kit:{name:'Набор для уборки', icon:'mop', category:'clean', cost:730, day:3, max:1, info:'Веник и швабра очищают участок за два движения.'},
-  till:{name:'Умная касса', icon:'register', category:'trade', cost:1850, day:5, max:1, info:'Подсветка подходящего номинала и отмена последней купюры.'},
+  kit:{name:'Набор для уборки', icon:'mop', category:'clean', cost:730, day:3, max:1, info:'Шире захват и быстрее уборка.'},
+  till:{name:'Умная касса', icon:'register', category:'trade', cost:1850, day:5, max:1, info:'Подсветка подходящего номинала сдачи.'},
 };

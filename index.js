@@ -5,7 +5,7 @@ function launch() {
   if (popup?.open) return;
   popup = document.createElement('dialog');
   popup.setAttribute('aria-label', "Raptor's Garden & Market");
-  popup.style.cssText = 'width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:none;margin:0;inset:0;background:#fff5da;overflow:hidden';
+  popup.style.cssText = 'width:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:none;margin:0;inset:0;background:#fff5da;overflow:hidden';
   const frame = document.createElement('iframe');
   frame.title = "Raptor's Garden & Market";
   frame.src = url.href;

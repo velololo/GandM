@@ -2,8 +2,8 @@ export const screens = {
   garden:'Огород', shop:'Магазин', crate:'Склад', register:'Касса',
   truck:'Закупки', upgrade:'Улучшения', stats:'Статистика', settings:'Настройки',
 };
-export const toolNames = {hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Удобрение',basket:'Сбор',spade:'Лопата',
-  hand:'Руками',mop:'Швабра',broom:'Веник',shelf:'Полки',stats:'Цены',cursor:'Выбор'};
+export const toolNames = {hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Компост',basket:'Сбор',spade:'Лопата',
+  hand:'Руками',mop:'Швабра',broom:'Веник',shelf:'Витрины',stats:'Цены',cursor:'Выбор'};
 export const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sheet = [
   'raptor','garden','shop','crate','register','truck','upgrade','stats',
@@ -12,6 +12,9 @@ const sheet = [
   'coin','sun','clock','star','broom','mop','shelf','drop',
 ];
 const paths = {
+  pan:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3"/>',
+  more:'<path d="M4 5h16M4 12h16M4 19h16"/>',
+  fold:'<path d="M5 15l7-7 7 7"/>',
   pause:'<rect x="5" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="15" y="4" width="4" height="16" rx="1" fill="currentColor"/>',
   play:'<path d="M6 4v16l13-8z" fill="currentColor"/>',
   minus:'<path d="M5 12h14"/>',plus:'<path d="M5 12h14M12 5v14"/>',

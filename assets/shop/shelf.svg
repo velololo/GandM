@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 300" preserveAspectRatio="none" stroke-width="4" stroke-linejoin="round">
+<defs>
+<linearGradient id="oak" x2="0" y2="100%"><stop stop-color="#ffe486"/><stop offset=".18" stop-color="#ffa943"/><stop offset=".78" stop-color="#b0581c"/><stop offset="1" stop-color="#78340f"/></linearGradient>
+<linearGradient id="ice" x2="0" y2="100%"><stop stop-color="#fff"/><stop offset=".3" stop-color="#c1eef8"/><stop offset="1" stop-color="#699abb"/></linearGradient>
+<linearGradient id="glass" x2="0" y2="100%"><stop stop-color="#216285"/><stop offset=".6" stop-color="#558ca5"/><stop offset="1" stop-color="#b6f3fb"/></linearGradient>
+<pattern id="wood" width="36" height="90" patternUnits="userSpaceOnUse"><rect width="36" height="90" fill="#84421e"/><path d="M1 0v90M23 15l-4 9 2 22M8 62l1 20" fill="none" stroke="#572812" stroke-width="3"/><path d="M5 0v90M26 44v23" stroke="#a65323" stroke-width="2"/></pattern>
+</defs>
+<rect x="22" y="252" width="24" height="44" fill="#582309" stroke="none" rx="3"/><rect x="194" y="252" width="24" height="44" fill="#582309" stroke="none" rx="3"/><rect x="13" y="20" width="214" height="265" fill="url(#oak)" stroke="#582309" rx="12"/><rect x="22" y="35" width="196" height="224" fill="url(#wood)" stroke="#582309" rx="3"/><rect x="15" y="119.33333333333333" width="210" height="15" fill="url(#oak)" stroke="#582309" rx="3"/>
+<rect x="15" y="190.66666666666666" width="210" height="15" fill="url(#oak)" stroke="#582309" rx="3"/>
+<rect x="15" y="262" width="210" height="15" fill="url(#oak)" stroke="#582309" rx="3"/><rect x="7" y="29" width="17" height="245" fill="url(#oak)" stroke="#582309" rx="3"/><rect x="216" y="29" width="17" height="245" fill="url(#oak)" stroke="#582309" rx="3"/><rect x="7" y="8" width="226" height="32" fill="url(#oak)" stroke="#582309" rx="6"/><path d="M13 6h30.642857142857146L37.142857142857146 41v9q-16.571428571428573 18 -33.142857142857146 0v-9Z" fill="#d64930" stroke="#582309"/>
+<path d="M43.642857142857146 6h30.642857142857146L70.28571428571429 41v9q-16.571428571428573 18 -33.142857142857146 0v-9Z" fill="#fff3c1" stroke="#582309"/>
+<path d="M74.28571428571429 6h30.642857142857146L103.42857142857144 41v9q-16.571428571428573 18 -33.142857142857146 0v-9Z" fill="#d64930" stroke="#582309"/>
+<path d="M104.92857142857144 6h30.642857142857146L136.57142857142858 41v9q-16.571428571428573 18 -33.142857142857146 0v-9Z" fill="#fff3c1" stroke="#582309"/>
+<path d="M135.57142857142858 6h30.642857142857146L169.71428571428572 41v9q-16.571428571428573 18 -33.142857142857146 0v-9Z" fill="#d64930" stroke="#582309"/>
+<path d="M166.21428571428572 6h30.642857142857146L202.8571428571429 41v9q-16.571428571428573 18 -33.142857142857146 0v-9Z" fill="#fff3c1" stroke="#582309"/>
+<path d="M196.8571428571429 6h30.642857142857146L236.00000000000003 41v9q-16.571428571428573 18 -33.142857142857146 0v-9Z" fill="#d64930" stroke="#582309"/><circle cx="17" cy="25" r="4" fill="#603320"/>
+<circle cx="223" cy="25" r="4" fill="#603320"/>
+<circle cx="17" cy="262" r="4" fill="#603320"/>
+<circle cx="223" cy="262" r="4" fill="#603320"/>
+</svg>

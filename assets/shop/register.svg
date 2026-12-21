@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 216" preserveAspectRatio="none" stroke-width="4" stroke-linejoin="round">
+<defs>
+<linearGradient id="oak" x2="0" y2="100%"><stop stop-color="#ffe486"/><stop offset=".18" stop-color="#ffa943"/><stop offset=".78" stop-color="#b0581c"/><stop offset="1" stop-color="#78340f"/></linearGradient>
+<linearGradient id="ice" x2="0" y2="100%"><stop stop-color="#fff"/><stop offset=".3" stop-color="#c1eef8"/><stop offset="1" stop-color="#699abb"/></linearGradient>
+<linearGradient id="glass" x2="0" y2="100%"><stop stop-color="#216285"/><stop offset=".6" stop-color="#558ca5"/><stop offset="1" stop-color="#b6f3fb"/></linearGradient>
+<pattern id="wood" width="36" height="90" patternUnits="userSpaceOnUse"><rect width="36" height="90" fill="#84421e"/><path d="M1 0v90M23 15l-4 9 2 22M8 62l1 20" fill="none" stroke="#572812" stroke-width="3"/><path d="M5 0v90M26 44v23" stroke="#a65323" stroke-width="2"/></pattern>
+</defs>
+<rect x="18" y="85" width="194" height="122" fill="url(#wood)" stroke="#582309" rx="3"/><rect x="12" y="116" width="206" height="27" fill="url(#oak)" stroke="#582309" rx="3"/><rect x="8" y="69" width="214" height="58" fill="url(#oak)" stroke="#582309" rx="3"/><rect x="38" y="63" width="151" height="53" fill="#344e6a" stroke="#253f57" rx="8"/><rect x="51" y="14" width="115" height="66" fill="url(#ice)" stroke="#253f57" rx="8"/><rect x="61" y="23" width="95" height="37" fill="#173943" stroke="#253f57" rx="3"/><rect x="84" y="34" width="58" height="10" fill="#8effb4" stroke="none" rx="3"/><rect x="59" y="78" width="15" height="11" fill="#e1e9d8" stroke="none" rx="3"/>
+<rect x="81" y="78" width="15" height="11" fill="#e1e9d8" stroke="none" rx="3"/>
+<rect x="103" y="78" width="15" height="11" fill="#e1e9d8" stroke="none" rx="3"/>
+<rect x="125" y="78" width="15" height="11" fill="#e1e9d8" stroke="none" rx="3"/>
+<rect x="59" y="94" width="15" height="11" fill="#e1e9d8" stroke="none" rx="3"/>
+<rect x="81" y="94" width="15" height="11" fill="#e1e9d8" stroke="none" rx="3"/>
+<rect x="103" y="94" width="15" height="11" fill="#e1e9d8" stroke="none" rx="3"/>
+<rect x="125" y="94" width="15" height="11" fill="#e1e9d8" stroke="none" rx="3"/><rect x="151" y="76" width="23" height="30" fill="#f29a42" stroke="none" rx="3"/><rect x="88" y="151" width="56" height="29" fill="url(#oak)" stroke="#582309" rx="3"/><rect x="103" y="159" width="27" height="9" fill="#582309" stroke="none" rx="3"/>
+</svg>

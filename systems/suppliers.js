@@ -1,8 +1,9 @@
+import { upgrades } from '../data/upgrades.js';
+import { upgrade, priceOf, condition, install } from './progression.js';
 import { catalogue } from '../data/suppliers.js';
 import { crops } from '../data/crops.js';
 import { start } from '../data/balance.js';
 import { sum, check, positive, log } from './utils.js';
-import { condition, install } from './progression.js';
 import { spend } from './economy.js';
 import { giveSupply } from './inventory.js';
 import { unlocked } from './farming.js';
@@ -41,4 +42,46 @@ export function aid(s) {
   giveSupply(s,'radish',start.rescueSeeds,0);
   s.aidDay = s.day;
   return 'Получены бесплатные семена редиса';
+}
+// Prefix upgrades because a seed and its unlock can have the same ID.
+export const upgradesForSale=Object.fromEntries(Object.entries(upgrades).map(([id,spec])=>
+  ['up-'+id,{...spec,id,category:crops[id]?'unlock':'farm'}]));
+export const offers={...catalogue,...upgradesForSale};
+export function quote(s,key,n=1) {
+  check(Object.hasOwn(offers,key));
+  const spec=offers[key], instant=!!upgradesForSale[key],id=instant?spec.id:key;
+  const count=instant?s.levels[id]:spec.max?s.gear[id]:sum(s.supplies,b=>b.item===id?b.quantity:0);
+  const limit=instant?spec.max-count:orderLimit(s,id);
+  const reason=condition(s,spec)||(id==='room' && (s.phase==='open'||s.customers.length)?'После закрытия':
+    !limit?(spec.category==='seed'?'Откройте культуру':'Достигнут предел'):'');
+  let cost=0;
+  if(instant) {
+    for(let i=0;i<Math.min(n,spec.max);i++) cost+=priceOf({...s,levels:{...s.levels,[id]:count+i}},id);
+  } else cost=s.market.supplies[id].price*n;
+  return {id,spec,count,reason,limit,cost,instant};
+}
+export function cartTotal(s) {
+  return sum(Object.entries(s.cart.items),([key,n])=>quote(s,key,n).cost);
+}
+export function editCart(s,{key,quantity}) {
+  const {limit,reason}=quote(s,key);
+  const decreasing=quantity<(s.cart.items[key]||0);
+  check(quantity===0 || (positive(quantity) && (decreasing || (!reason && quantity<=limit))),
+    reason||'Достигнут предел заказа');
+  if(quantity) s.cart.items[key]=quantity;
+  else delete s.cart.items[key];
+  s.cart.revision++;
+}
+export function purchaseCart(s,{revision,day,total}) {
+  const rows=Object.entries(s.cart.items);
+  check(revision===s.cart.revision && rows.length && day===s.day && cartTotal(s)===total,'Корзина изменилась');
+  check(s.cash>=total,'Недостаточно денег');
+  for(const [key,quantity] of rows) {
+    const {id,reason,limit,instant}=quote(s,key,quantity);
+    check(!reason && quantity<=limit,reason||'Проверьте количество');
+    if(instant) for(let i=0;i<quantity;i++) upgrade(s,{id});
+    else order(s,{item:key,quantity});
+  }
+  s.cart={items:{},revision:revision+1};
+  return 'Покупка оплачена · '+total+' ₽';
 }

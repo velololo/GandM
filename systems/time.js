@@ -1,4 +1,5 @@
-import { time, visitors } from '../data/balance.js';
+import { traffic } from './demand.js';
+import { time } from '../data/balance.js';
 import { check, roll, log } from './utils.js';
 import { arrive, visit } from './customers.js';
 import { expire } from './storage.js';
@@ -30,7 +31,7 @@ export function tick(s) {
   if (s.elapsed>=time.shiftSeconds) return close(s);
   if (s.elapsed>=s.nextArrival) {
     arrive(s);
-    s.nextArrival += Math.round(roll(s,time.arrivals)*(1+(4-s.rating)*visitors.popularity));
+    s.nextArrival += Math.round(roll(s,time.arrivals)/traffic(s));
   }
 }
 export function nextDay(s) {
