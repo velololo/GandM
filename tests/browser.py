@@ -222,7 +222,7 @@ def exercise(browser, url, touch, screenshots):
         old=json.loads((Path(__file__).parent/'fixtures'/'v2-queue.json').read_text())
         old['settings']['speed']=0.5
         load(old)
-        assert state()['version']==4
+        assert state()['version']==5
         tap('go:register')
         shot('drawer')
         tap('return:8:0')
@@ -246,13 +246,18 @@ def exercise(browser, url, touch, screenshots):
         load(saved)
         tap('go:shop')
         tap('fixture:1')
-        tap('place:1')
+        assert not page.locator('[data-action="place:1"]').count()
+        tap('leaveFixture')
+        tap('tool:rebuild')
+        tap('position:6')
         assert page.locator('.position').count()==20
         tap('position:17')
         assert loc('confirmPlace').is_disabled()
         tap('position:8')
         tap('confirmPlace')
-        assert state()['fixtures'][0]['cell']==8 and not page.locator('.position').count()
+        assert state()['fixtures'][0]['cell']==8 and not page.locator('.preview').count()
+        tap('endRebuild')
+        assert not page.locator('.position').count()
         for scale in [1,1.4]:
             dirt=json.loads(json.dumps(saved))
             dirt['sequence']+=1

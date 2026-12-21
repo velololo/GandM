@@ -7,7 +7,7 @@ export const screens = {
   truck:'Закупки', upgrade:'Улучшения', stats:'Статистика', settings:'Настройки',
 };
 export const toolNames = {dig:'Яма',saplings:'Саженцы',uproot:'Убрать',hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Компост',basket:'Сбор',spade:'Лопата',
-  hand:'Руками',mop:'Швабра',broom:'Веник',shelf:'Витрины',stats:'Цены',cursor:'Выбор'};
+  hand:'Руками',mop:'Швабра',broom:'Веник',shelf:'Витрины',stats:'Цены',cursor:'Выбор',rebuild:'Перестройка'};
 export const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sheet = [
   'raptor','garden','shop','crate','register','truck','upgrade','stats',
@@ -16,6 +16,8 @@ const sheet = [
   'coin','sun','clock','star','broom','mop','shelf','drop',
 ];
 const paths = {
+  rotate:'<path d="M3 11a9 9 0 1 1 4 9M3 4v7h7"/><rect x="10" y="9" width="5" height="7" stroke-width="1.5"/>',
+  rebuild:'<path fill="#e2bb79" stroke="#674025" d="M3 20 17 6l3 3L6 23H3z"/><path fill="#97bad0" stroke="#473735" d="M4 6 9 1l4 4 2-1 6 6-4 4-6-6-2 2z"/>',
   pan:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3"/>',
   more:'<path d="M4 5h16M4 12h16M4 19h16"/>',
   fold:'<path d="M5 15l7-7 7 7"/>',

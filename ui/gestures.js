@@ -1,5 +1,6 @@
 import { currentArea, magnify } from './areas.js';
-import { width } from '../systems/shop.js';
+import { width, blocked, dirtCell } from '../systems/shop.js';
+import { grab } from './rebuild.js';
 import { icon } from './common.js';
 
 const $=q=>document.querySelector(q);
@@ -8,7 +9,7 @@ const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const at=([x,y])=>document.elementFromPoint(x,y);
 const floor=([x,y],r,rows)=>[(x-r.left)*width/r.width,(y-r.top)*rows/r.height];
 
-export function gestures(screen,{data,run,work,clean,finish,report}) {
+export function gestures(screen,{data,run,work,clean,finish,report,movePreview}) {
   const targets='.viewport,.item,.belt-tap,.supply,.pick,.compartment';
   // Prevent a native fling from swallowing the tap immediately after a swipe.
   screen.addEventListener('touchstart',event=>{
@@ -20,6 +21,7 @@ export function gestures(screen,{data,run,work,clean,finish,report}) {
   const pointers=new Map();
   let hand=null,multi=false,ghost=null,raf=0,pending=[];
   function clear() {
+    if(hand?.mode==='rebuild' && hand.moved && !hand.released) movePreview(hand.previous);
     cancelAnimationFrame(raf);
     raf=0;
     ghost?.remove();
@@ -69,18 +71,23 @@ export function gestures(screen,{data,run,work,clean,finish,report}) {
     }
     const key=e.target.closest('button')?.dataset.action;
     const area=currentArea(ui);
-    const action=scene?ui.page==='garden'?'farm':area.tool==='cursor'||ui.moving?'tap':'clean':'object';
-    const pan=scene && (area.pan || (action==='farm'&&!key) || (action==='tap'&&!key));
+    const action=scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
+    const pan=scene && (area.pan || (action==='farm'&&!key) || (['tap','rebuild'].includes(action)&&!key));
     const tool=area?.tool;
     hand={key,tool,mode:pan?'pan':action,first:p,last:p,seen:new Set(),moved:false,hit:false,
       html:scene?'':target.querySelector('.pixel,.currency')?.outerHTML,
       rect:scene?$('.board').getBoundingClientRect():null,rows:state.rows,
       path:[p],start:performance.now()};
+    if(hand.mode==='rebuild') {
+      hand.previous=ui.moving;
+      hand.grip=grab(state,ui.moving,Number(key.split(':')[1]));
+    }
     if(hand.mode==='clean') {
       const [x,y]=floor(p,hand.rect,state.rows);
       pending=[[x,y]];
       if(tool==='hand') {
-        hand.trash=state.dirt.find(d=>d.type==='trash' && Math.hypot(d.x-x,d.y-y)<.46);
+        const walls=blocked(state);
+        hand.trash=state.dirt.find(d=>d.type==='trash' && !walls.has(dirtCell(d)) && Math.hypot(d.x-x,d.y-y)<.46);
         if(hand.trash) hand.html=icon('trash');
       }
     }
@@ -117,6 +124,14 @@ export function gestures(screen,{data,run,work,clean,finish,report}) {
     if(!hand.moved && distance(hand.first,p)<5) return;
     hand.moved=true;
     if(hand.mode==='pan') return $('.viewport')?.scrollBy(old[0]-p[0],old[1]-p[1]);
+    if(hand.mode==='rebuild') {
+      const [x,y]=floor(p,hand.rect,hand.rows).map(Math.floor);
+      const {selected,dx,dy}=hand.grip??{selected:hand.previous,dx:0,dy:0};
+      if(!selected) return;
+      const col=x-dx,row=y-dy;
+      const cell=col<0 || col>=width || row<0 || row>=hand.rows || x>=width || y>=hand.rows?-1:row*width+col;
+      return movePreview({...selected,cell});
+    }
     if(hand.mode==='tap') return;
     if(hand.mode==='farm'||hand.mode==='clean') {
       if(hand.trash) screen.classList.add('carrying');
@@ -157,7 +172,8 @@ export function gestures(screen,{data,run,work,clean,finish,report}) {
           else if(dest && h.key.startsWith('part:')) run('between:'+h.key.split(':')[1]+':'+dest);
           else if(h.key.startsWith('part:') && drop?.closest('.stock-tray')) run('take:drag:'+h.key.split(':')[1]);
         }
-        if(!h.moved && h.key && ['object','tap'].includes(h.mode)) run(h.key);
+        if(h.mode==='rebuild') h.released=true;
+        if(!h.moved && h.key && ['object','tap','rebuild'].includes(h.mode)) run(h.key);
       }
       if(raf) {cancelAnimationFrame(raf);draw();}
       finish(h);

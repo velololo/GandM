@@ -7,7 +7,7 @@ import { trees } from '../data/trees.js';
 import { products, quoted } from '../data/products.js';
 import { catalogue } from '../data/suppliers.js';
 import { defaults, VERSION } from './engine.js';
-import { validLayout, entrance, blocked, fits, width } from './shop.js';
+import { validLayout, entrance, reachable, fits, width } from './shop.js';
 import { used, capacity } from './storage.js';
 import { ledger } from './economy.js';
 import { total } from './customers.js';
@@ -15,12 +15,13 @@ import { changeGiven } from './checkout.js';
 import { stains, pattern } from './cleaning.js';
 import { positive } from './utils.js';
 
-import { migrateV2, migrateV3 } from './migrations.js';
+import { migrateV2, migrateV3, migrateV4 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  4: migrateV4,
   3: migrateV3,
   2: migrateV2,
   1: old => ({...old, version:2, settings:{...defaults,...old.settings},
@@ -151,18 +152,19 @@ export function validate(s) {
     verify(list(f.sections) && f.sections.length===spec.sections.length);
     f.sections.forEach((p,i)=>{
       unique(p.id);
-      sectionIDs.add(p.id);
+      if(f.cell!==null) sectionIDs.add(p.id);
+      else verify(!p.lots.length);
       verify(p.capacity===spec.sections[i].capacity && (p.product===null ||
         (known(s.market.goods,p.product) && fits(f,p,p.product))));
       inventory(p.id,p.lots,p);
     });
   }
-  const walls=blocked(s);
+  const floor=reachable(s);
   verify(list(s.dirt,visitors.dirtLimit));
   for (const d of s.dirt) {
     unique(d.id);
     verify(bounded(d.x,0,width) && bounded(d.y,0,s.rows) && d.x<width && d.y<s.rows &&
-      !walls.has(Math.floor(d.y)*width+Math.floor(d.x)) && known(stains,d.type) &&
+      known(stains,d.type) &&
       list(d.parts) && d.parts.length===pattern(d.type).length && d.parts.every(n=>bounded(n,0,1)));
   }
   verify(list(s.customers) && (s.phase!=='prep' || !s.customers.length));
@@ -174,7 +176,7 @@ export function validate(s) {
       nat(c.left) && (c.left>0 || c.stage==='exit') && positive(c.patience) &&
       c.left<=c.patience && nat(c.browse) && bounded(c.sensitivity,0,5) && bounded(c.satisfaction,-5,1) &&
       list(c.wants) && c.wants.every(id=>known(s.market.goods,id)) && ['cash','card'].includes(c.method));
-    verify(nat(c.cell) && !walls.has(c.cell) && (c.cell<width*s.rows ||
+    verify(nat(c.cell) && (floor.has(c.cell) ||
       (['entry','exit'].includes(c.stage) && c.cell===entrance(s)+width)));
     if(paying) unique(c.ticket);
     else verify(c.ticket===0);

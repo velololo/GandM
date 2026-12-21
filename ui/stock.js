@@ -1,5 +1,5 @@
 import { fixtures } from '../data/equipment.js';
-import { fits, section, sections, owner } from '../systems/shop.js';
+import { fits, section, sections, owner, rebuildIssue } from '../systems/shop.js';
 import { sum } from '../systems/utils.js';
 import { forecast } from '../systems/demand.js';
 import { display } from './scene.js';
@@ -41,7 +41,7 @@ export function warehouse(s) {
     ${card(icon('bag')+label(s,'bag'),lots(s,'bag'))}
     ${card(icon('crate')+label(s,'store'),lots(s,'store'))}
     ${card(icon('seeds')+'Припасы для хозяйства',supplies(s)+btn('go:truck','Заказать','soft'))}
-    ${card(icon('shelf')+'В торговом зале',shelfList(s))}
+    ${card(icon('shelf')+'Витрины',shelfList(s))}
     </div>`,btn('prices','Рыночные цены','soft'));
 }
 export function bag(s) {
@@ -87,15 +87,21 @@ export function prices(s) {
     }).join(''));
 }
 function shelfList(s) {
-  return s.fixtures.map((f,i)=>{
-    const spec=fixtures[f.type],qty=sum(f.sections,p=>used(p.lots));
-    return `<div class="entry"><img src="${spec.sprite}" width="46" alt="">
-      <div>${spec.name} №${i+1}<small>${f.cell===null?'В ожидании установки':qty+' из '+sum(f.sections,p=>p.capacity)+' шт.'}</small></div>
-      ${f.cell===null?btn('place:'+f.id,'Разместить','primary'):btn('fixture:'+f.id,'Открыть','soft')}</div>`;
-  }).join('');
+  const group=(installed,label)=>{
+    const entries=s.fixtures.map((f,i)=>{
+      if((f.cell!==null)!==installed) return '';
+      const spec=fixtures[f.type],qty=sum(f.sections,p=>used(p.lots));
+      return `<div class="entry fixture-entry"><img src="${spec.sprite}" width="46" alt="">
+        <div>${spec.name} №${i+1}<small>${qty} из ${sum(f.sections,p=>p.capacity)} шт.</small></div>
+        ${installed?btn('fixture:'+f.id,'Открыть','soft'):btn('place:'+f.id,'Разместить','primary',disabled(!!rebuildIssue(s)))}</div>`;
+    }).join('');
+    return `<section class="fixture-group"><h3>${label}</h3>${entries||'<small>Пока нет</small>'}</section>`;
+  };
+  const problem=rebuildIssue(s);
+  return (problem?'<small>'+problem+'</small>':'')+group(false,'Не установлено')+group(true,'В торговом зале');
 }
 export function shelves(s) {
-  return modal('Оборудование',shelfList(s)+`<div class="actions">${btn('category:trade','Каталог','primary')}${btn('place:register','Переместить кассу','soft')}</div>`);
+  return modal('Витрины',shelfList(s)+`<div class="actions">${btn('category:trade','Каталог','primary')}</div>`);
 }
 export function fixtureView(s,ui) {
   const part=section(s,ui.part),f=owner(s,ui.part),spec=fixtures[f.type];
@@ -114,7 +120,7 @@ export function fixtureView(s,ui) {
     '<small>Выберите товар внизу или перетащите его в секцию</small>';
   return `<section class="display-page">
     <div class="display-head">${btn('leaveFixture',icon('arrow'),'soft reverse','title="Назад"')}
-      <h2>${spec.name}</h2>${btn('place:'+f.id,icon('pan')+'Сдвинуть','soft',disabled(s.phase==='open'||s.customers.length))}</div>
+      <h2>${spec.name}</h2></div>
     <div class="showcase">${display(f,s,true,ui.part)}</div>
     <div class="part-actions">${transfer}</div>
     <div class="stock-tray"><div class="tray-head">

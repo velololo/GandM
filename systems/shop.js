@@ -46,11 +46,12 @@ export function access(s,f,part) {
   const position=(i+.5)*spec.size[0]/f.sections.length;
   // Prefer the side of the counter nearest this particular compartment.
   return spec.points.slice().sort(([a],[b])=>Math.abs(a+.5-position)-Math.abs(b+.5-position))
-    .map(([x,y])=>offset(s,f.cell,f.turn===90?[-y,x]:[x,y])).filter(n=>n>=0);
+    .map(([x,y])=>offset(s,f.cell,f.turn===90?[spec.size[1]-1-y,x]:[x,y])).filter(n=>n>=0);
 }
 export const blocked=s=>new Set([s.register,...s.fixtures.flatMap(f=>footprint(s,f))]);
 
 function flood(s,from,walls) {
+  if(!inside(s,from) || walls.has(from)) return new Map();
   const parent=new Map([[from,null]]);
   for(const p of parent.keys()) {
     for(const n of neighbors(s,p)) if(!walls.has(n) && !parent.has(n)) parent.set(n,p);
@@ -64,35 +65,78 @@ export function route(s,from,goals) {
   for(let n=goal;n!=null;n=tree.get(n)) path.push(n);
   return path.reverse();
 }
+const inside=(s,n)=>Number.isInteger(n) && n>=0 && n<width*s.rows;
+export const reachable=(s,walls=blocked(s))=>flood(s,entrance(s),walls);
+export const dirtCell=d=>Math.floor(d.y)*width+Math.floor(d.x);
+export const occupant=(s,cell)=>s.register===cell?'register':
+  s.fixtures.find(f=>footprint(s,f).includes(cell))?.id;
+export const rebuildIssue=s=>s.phase==='open'?'Сначала закройте магазин':
+  s.customers.length?'Дождитесь выхода всех покупателей':'';
+
+// Keep the order of the original queue on connected maps, including active receipts.
+function queueHeadCell(s,floor) {
+  return neighbors(s,s.register).find(p=>floor.has(p));
+}
 export function queueCells(s) {
   const walls=blocked(s);
-  const head=neighbors(s,s.register).find(p=>!walls.has(p));
+  const head=queueHeadCell(s,reachable(s,walls));
   if(head===undefined) return [];
   const path=route(s,head,[entrance(s)]);
   return [...new Set([...path,...flood(s,head,walls).keys()])];
 }
-export function validLayout(s) {
-  const cells=[s.register,...s.fixtures.flatMap(f=>footprint(s,f))];
-  const walls=new Set(cells);
-  if(walls.size!==cells.length || walls.has(entrance(s)) ||
-    cells.some(n=>!Number.isInteger(n)||n<0||n>=width*s.rows)) return false;
-  const floor=flood(s,entrance(s),walls);
-  return floor.size+walls.size===s.rows*width && neighbors(s,s.register).some(n=>floor.has(n)) &&
-    s.fixtures.every(f=>fixtures[f.type]?.turns.includes(f.turn) && (f.cell===null ||
-      f.sections.every(p=>access(s,f,p).some(n=>floor.has(n)))));
+
+const error=(code,reason,obstacle)=>({ok:false,code,reason,obstacle});
+const outside=()=>error('bounds','За границами зала');
+function inspect(s) {
+  const walls=new Set();
+  for(const f of s.fixtures) {
+    if(!Object.hasOwn(fixtures,f.type) || !fixtures[f.type].turns.includes(f.turn))
+      return error('turn','Недопустимый поворот');
+    if(f.cell===null) continue;
+    if(!inside(s,f.cell)) return outside();
+    for(const n of footprint(s,f)) {
+      if(!inside(s,n)) return outside();
+      if(walls.has(n) || n===s.register) return error('overlap','Пересечение с оборудованием',n);
+      walls.add(n);
+    }
+  }
+  if(!inside(s,s.register)) return outside();
+  walls.add(s.register);
+  if(walls.has(entrance(s))) return error('door','Перекрыт вход',entrance(s));
+
+  // Links are bidirectional. Only customers' destinations must share the door's component.
+  const floor=reachable(s,walls);
+  if(queueHeadCell(s,floor)===undefined) return error('register','Нет прохода к кассе',s.register);
+  if(floor.size<2) return error('queue','Нет места для очереди',s.register);
+  for(const f of s.fixtures) {
+    if(f.cell===null) continue;
+    for(const [i,p] of f.sections.entries()) {
+      if(!access(s,f,p).some(n=>floor.has(n))) {
+        const [x,y]=xy(f.cell);
+        return error('section',`Нет доступа к секции ${i+1} · ряд ${y+1}, место ${x+1}`,f.cell);
+      }
+    }
+  }
+  return {ok:true,reason:''};
 }
-export function canPlace(s,{id,cell,turn=0}) {
-  if(s.phase==='open'||s.customers.length||!Number.isInteger(cell)||cell<0||cell>=width*s.rows) return false;
-  const f=s.fixtures.find(f=>f.id===id);
-  if(id!=='register' && !f) return false;
-  const moved={...f,cell,turn};
-  const cells=f?footprint(s,moved):[cell];
-  if(s.dirt.some(d=>cells.includes(Math.floor(d.y)*width+Math.floor(d.x)))) return false;
-  return validLayout({...s,register:f?s.register:cell,fixtures:s.fixtures.map(p=>p===f?moved:p)});
+export const validLayout=s=>inspect(s).ok;
+
+// This is the single placement decision used by the board, preview and commit.
+export function placement(s,{id,cell,turn=0}) {
+  const issue=rebuildIssue(s);
+  if(issue) return error('busy',issue);
+  if(cell===null) return error('pick','Выберите место');
+  if(!inside(s,cell)) return outside();
+  if(id==='register') return turn?error('turn','Касса не поворачивается'):inspect({...s,register:cell});
+  const f=s.fixtures.find(p=>p.id===id);
+  if(!f) return error('missing','Оборудование не найдено');
+  return inspect({...s,fixtures:s.fixtures.map(p=>p===f?{...f,cell,turn}:p)});
 }
+export const canPlace=(s,options)=>placement(s,options).ok;
 export function place(s, options) {
   const {id,cell,turn=0}=options;
-  check(canPlace(s,options),'Выберите свободное чистое место с проходом к кассе и товару');
+  const result=placement(s,options);
+  check(result.ok,result.reason);
   if(id==='register') s.register=cell;
   else Object.assign(s.fixtures.find(p=>p.id===id),{cell,turn});
 }

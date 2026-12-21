@@ -31,7 +31,7 @@ function shopGrid(w,h,rows) {
 export const areas={
   garden:{label:'Огород',tools:start.tools,grid:gardenGrid,edge:.255,foot:.12},
   orchard:{label:'Сад',requires:'orchard',tools:['dig','saplings','water','feed','basket','uproot'],grid:orchardGrid,edge:.238,foot:.11},
-  shop:{tools:['cursor','shelf','stats',...start.cleaning],grid:shopGrid,baseRows:start.rows,edge:.232,foot:.095},
+  shop:{tools:['cursor','shelf','stats','rebuild',...start.cleaning],grid:shopGrid,baseRows:start.rows,edge:.232,foot:.095},
 };
 export function createAreas() {
   return Object.fromEntries(Object.entries(areas).map(([id,spec])=>

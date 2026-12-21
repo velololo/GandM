@@ -1,6 +1,6 @@
 import { visitors, cleaning } from '../data/balance.js';
 import { check, sum, rand, pick, nextID } from './utils.js';
-import { point } from './shop.js';
+import { point, dirtCell, blocked } from './shop.js';
 
 export const stains = {
   trash:{name:'Мусор',tool:'hand'},
@@ -33,8 +33,9 @@ export function covered([x,y],[u,v],cx,cy,r) {
   return Math.max(0,Math.min(len,projection+half)-Math.max(0,projection-half));
 }
 export function scrub(s,{id,tool,points=[]}) {
+  const walls=blocked(s);
   if(tool==='hand') {
-    const i=s.dirt.findIndex(d=>d.id===id && d.type==='trash');
+    const i=s.dirt.findIndex(d=>d.id===id && d.type==='trash' && !walls.has(dirtCell(d)));
     check(i>=0,'Рукой можно поднять мусор');
     s.dirt.splice(i,1);
     return;
@@ -44,7 +45,7 @@ export function scrub(s,{id,tool,points=[]}) {
   const radius=s.gear.kit ? cleaning.wideRadius : cleaning.radius;
   const speed=s.gear.kit ? cleaning.wideSpeed : cleaning.speed;
   for(const d of s.dirt) {
-    if(stains[d.type].tool!==tool) continue;
+    if(stains[d.type].tool!==tool || walls.has(dirtCell(d))) continue;
     pattern(d.type).forEach(([dx,dy],i)=>{
       for(let j=1;j<points.length && d.parts[i]>0;j++) {
         const amount=covered(points[j-1],points[j],d.x+dx,d.y+dy,radius)*speed;

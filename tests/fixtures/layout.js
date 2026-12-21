@@ -1,4 +1,4 @@
-// Appended to the served app module by tests/layout.py only. Do not write
+// Appended to the served app module by browser tests only. Do not write
 // oversized test gardens or baskets to localStorage or change game limits.
 import { upgrade as testUpgrade } from '../systems/progression.js';
 import { nextDay as testNext } from '../systems/time.js';
@@ -96,6 +96,7 @@ window.layoutTest={
     s.rows=rows;
     mountTestState(s,'shop');
   },
+  put,
   state:()=>game.state,
   head:()=>queueHead(game.state),
   action,

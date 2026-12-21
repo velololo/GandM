@@ -70,7 +70,7 @@ def cycle(page, session):
         next_day(page)
         assert page.locator('.site.'+phase).count() == 3
         shot(page, 'cycle-'+phase)
-    # Resume in the normal app with a real schema-4 save. No test-only state after reload.
+    # Resume in the normal app with a real schema-5 save. No test-only state after reload.
     page.evaluate("localStorage.setItem('raptor.gandm.save',JSON.stringify(layoutTest.state()))")
     page.reload()
     press(page, 'area:orchard')

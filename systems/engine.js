@@ -14,9 +14,10 @@ import { open, close, tick, nextDay } from './time.js';
 import { change, scan, pay } from './checkout.js';
 import { scrub } from './cleaning.js';
 
+import { dismantle } from './removal.js';
 import { tend } from './orchard.js';
 
-export const VERSION = 4;
+export const VERSION = 5;
 export const defaults = {scale:1, speed:1, volume:0.35, animations:true, theme:'light', background:'farm'};
 const zeroes = registry => Object.fromEntries(Object.keys(registry).map(id=>[id,0]));
 
@@ -38,7 +39,7 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
   return s;
 }
 
-export const commands = {farm, tend, move, stock, assign, place, setPrice, upgrade, order, aid, editCart, purchaseCart,
+export const commands = {farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
   open, close, nextDay, scan, change, pay, scrub,
   pause(s) { s.paused = !s.paused; },
   configure(s,options) { Object.assign(s.settings, options); },

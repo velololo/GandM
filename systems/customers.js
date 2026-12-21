@@ -3,7 +3,7 @@ import { products, productAvailable } from '../data/products.js';
 import { soil, cleanliness } from './cleaning.js';
 import { available } from './storage.js';
 import { settleUnit } from './inventory.js';
-import { access, blocked, owner, entrance, queueCells, route, width } from './shop.js';
+import { access, reachable, owner, entrance, queueCells, route, width } from './shop.js';
 import { offerings, assortment, acceptance, budgets, traffic, missed } from './demand.js';
 import { nextID, rand, roll, between, pick, sum, clamp, log } from './utils.js';
 
@@ -119,8 +119,8 @@ function search(s,c) {
     c.browse=time.browse;
   }
   const f=owner(s,p.id);
-  const walls=blocked(s);
-  const target=access(s,f,p).find(cell=>!walls.has(cell));
+  const floor=reachable(s);
+  const target=access(s,f,p).find(cell=>floor.has(cell));
   if(step(s,c,[target]) && --c.browse<=0) choose(s,c,p);
 }
 export function visit(s) {

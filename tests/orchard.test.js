@@ -60,6 +60,8 @@ test('schema 3 migrates without rerolling or changing the active receipt and las
   const projected=structuredClone(s);
   projected.version=3;
   delete projected.orchard;
+  delete projected.gear.large_bin;
+  delete projected.market.supplies.large_bin;
   for(const key in projected.levels) if(!Object.hasOwn(old.levels,key)) delete projected.levels[key];
   for(const t of Object.values(trees)) delete projected.market.supplies[t.stock];
   for(const entry of [projected.stats,...projected.history]) {

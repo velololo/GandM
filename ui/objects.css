@@ -324,3 +324,31 @@
   .compartment:last-child {grid-column:span 2}
   .change-line .primary,.change-line .soft {padding-inline:4px}
 }
+/* The floor basket and the close-up have different perspectives and rim heights. */
+.cabinet.large.woven {aspect-ratio:14/9;width:min(97cqw,148cqh,730px)}
+.woven .bays {inset:13% 10% 40%}
+.woven.large .bays {inset:11% 11% 37%}
+.woven .mini-pile,.woven .fruit-pile {position:absolute;inset:0}
+.woven :is(.fruit-pile,.mini-pile)>span {position:absolute;width:19%;transform:translateX(-50%);aspect-ratio:1}
+.woven :is(.fruit-pile,.mini-pile) .pixel {
+  display:block;width:100%;height:100%;max-height:none;margin:0;
+  filter:drop-shadow(1px 3px 2px #41170999)
+}
+.woven .slot.chosen {border-color:#ffdc76}
+.woven .slot .qty,.woven .slot .tag {
+  bottom:auto;top:125%;transform:translateY(-50%);min-height:36px;font-size:clamp(12px,4cqw,20px)
+}
+.woven .slot .qty {left:4%;display:grid;align-content:center;padding:1px 6px}
+.woven .slot .tag {right:4%;padding:1px 10px}
+.bin-count {
+  position:absolute;top:139%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;
+  border-radius:4px;padding:1px 4px;background:#fff2bf;color:#572709;font-size:clamp(9px,7cqw,15px);
+  font-weight:1000;line-height:1.15;box-shadow:0 1px 2px #6a350e
+}
+.bin-count span:before {content:' · '}
+.sideways .bin-count {
+  left:100%;top:79%;z-index:4;transform:translate(-50%,-50%) rotate(-90deg);
+  text-align:center
+}
+.sideways .bin-count span {display:block}
+.sideways .bin-count span:before {content:none}

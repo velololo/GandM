@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+  <linearGradient id="cane" x2=".18" y2="1"><stop stop-color="#fff6bb"/><stop offset=".22" stop-color="#febf53"/><stop offset=".6" stop-color="#d47a25"/><stop offset="1" stop-color="#8f3b12"/></linearGradient>
+  <linearGradient id="shadow" x2="0" y2="100%"><stop stop-color="#401b0c"/><stop offset=".34" stop-color="#77350f"/><stop offset="1" stop-color="#d78a37"/></linearGradient>
+  <pattern id="wicker" width="56" height="32" patternUnits="userSpaceOnUse">
+   <rect width="56" height="32" fill="#743611"/>
+   <path fill="#b6601e" d="M8 0h13v32H8zM36 0h13v32H36z"/>
+   <path fill="url(#cane)" stroke="#652e10" stroke-width="2" d="M0 3Q13-1 29 3V15Q13 11 0 15zM28 18Q44 14 56 18V31Q40 26 28 31z"/>
+   <path stroke="#ffcf65" stroke-width="2" d="M3 5H25M31 20H53M13 18v10M41 2v10"/>
+  </pattern>
+  <path id="lip" d="M45 42Q49 17 86 17H474Q511 17 515 42L544 203Q547 236 505 238H55Q13 236 16 203Z"/>
+  <g id="band" stroke="#622a0d" stroke-width="4">
+   <path fill="url(#cane)" d="M60 221h34l10 117H71z"/>
+   <path stroke="#ffdf87" d="M68 231l9 98"/>
+   <circle cx="78" cy="241" r="6" fill="#885222"/><circle cx="85" cy="315" r="6" fill="#885222"/>
+  </g>
+ </defs>
+ <ellipse cx="280" cy="336" rx="231" ry="21" fill="#37170a" opacity=".42"/>
+ <g stroke="#532208" stroke-width="6">
+  <path fill="url(#wicker)" d="M16 211 37 306Q42 342 91 342H469Q518 342 523 306L544 211Z"/>
+  <path fill="url(#cane)" d="M39 307Q51 328 91 328H469Q509 328 521 307L515 330Q505 348 469 348H91Q55 348 45 330Z"/>
+  <use href="#lip" fill="url(#shadow)"/>
+  <path fill="url(#wicker)" d="M81 93Q85 79 110 79H450Q475 79 479 93L508 231H52Z"/>
+  <path fill="#451707" opacity=".5" d="M81 93Q85 79 110 79H450Q475 79 479 93L508 231H52Z"/>
+  <path fill="none" stroke="#391407" stroke-width="8" d="M86 46H474M78 64H482"/>
+  <path fill="none" stroke="#f8b957" stroke-width="4" d="M90 41H470M82 59H478"/>
+  <use href="#lip" fill="none" stroke-width="31"/>
+  <use href="#lip" fill="none" stroke="url(#cane)" stroke-width="23"/>
+  <use href="#lip" fill="none" stroke="#8d4316" stroke-dasharray="4 14" stroke-width="23"/>
+  <path fill="none" stroke="#ffe697" stroke-width="5" d="M80 10H480M48 230H512"/>
+  <use href="#band"/><use href="#band" transform="translate(560 0) scale(-1 1)"/>
+  <path fill="url(#cane)" d="M7 126Q4 104 15 92L32 83 21 148Z M553 126Q556 104 545 92L528 83 539 148Z"/>
+  <rect x="139" y="247" width="282" height="84" rx="12" fill="url(#cane)"/>
+  <rect x="148" y="255" width="264" height="66" rx="9" fill="#623318"/>
+  <circle cx="161" cy="286" r="5" fill="#ffd47a" stroke-width="2"/><circle cx="399" cy="286" r="5" fill="#ffd47a" stroke-width="2"/>
+ </g>
+</svg>

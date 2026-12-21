@@ -2,7 +2,9 @@ import { Game, createGame } from '../systems/engine.js';
 import { decode, SaveManager } from '../systems/save.js';
 import { createAreas, currentArea, rememberCamera, layout, magnify } from './areas.js';
 import { scrub, cleanliness } from '../systems/cleaning.js';
-import { section } from '../systems/shop.js';
+import { used, capacity } from '../systems/storage.js';
+import { section, occupant, rebuildIssue } from '../systems/shop.js';
+import { selection, paintBlueprint, removalDialog } from './rebuild.js';
 import { offerings } from '../systems/demand.js';
 import { checkout, updateCheckout, resizeBelts } from './till.js';
 import { gestures } from './gestures.js';
@@ -17,7 +19,7 @@ import { ticking } from '../systems/time.js';
 import { stage, thirsty, harvestSize } from '../systems/farming.js';
 import { modal, btn, icon, escape, rub, toolNames } from './common.js';
 import { setBackground, loadBackground } from './background.js';
-import { hud, sidebar, scene, patch, bedView, tools, hints, updatePeople, furniture, preview, updateDirt } from './scene.js';
+import { hud, sidebar, scene, patch, bedView, tools, hints, updatePeople, furniture, display, updateDirt } from './scene.js';
 import { warehouse, bag, fixtureView, shelves, transfer, seeds, prices, priceInfo, priceView } from './stock.js';
 import { purchase, procurement, reviewCart, summary, statistics, settings, help, breakdown } from './pages.js';
 
@@ -108,7 +110,8 @@ function header() {
 function redrawShop() {
   const s=game.state;
   patch($('.fittings'),furniture(s));
-  patch($('.blueprint'),preview(s,ui));
+  patch($('.pack-stock'),used(s.bag)+'/'+capacity(s,'bag'));
+  paintBlueprint(s,ui,display);
   updateDirt(s);
   patch($('#purity'),'Чистота '+cleanliness(s)+'%');
   updatePeople(s);
@@ -128,8 +131,8 @@ function render(reset=false) {
       patch($('.dock'),tools(s,ui));
       layout(ui,true);
     }
-    if(ui.page==='shop') redrawShop();
     patch($('.dock'),tools(s,ui));
+    if(ui.page==='shop') redrawShop();
     $('.pan').setAttribute('aria-pressed',String(currentArea(ui).pan));
     $('.viewport').classList.toggle('panning',currentArea(ui).pan);
   } else if(ui.page==='register') {
@@ -152,7 +155,19 @@ function render(reset=false) {
   }
   screen.scrollTop=reset?0:top;
 }
+function exitRebuild() {
+  ui.moving=null;
+  if(ui.areas.shop.tool==='rebuild') Object.assign(ui.areas.shop,{tool:'cursor',pan:false});
+}
+function movePreview(m) {
+  if(ui.page!=='shop'||ui.areas.shop.tool!=='rebuild'||ui.part) return;
+  if(ui.moving?.id===m?.id && ui.moving?.turn===m?.turn && ui.moving?.cell===m?.cell) return;
+  ui.moving=m;
+  patch($('.dock'),tools(game.state,ui));
+  paintBlueprint(game.state,ui,display);
+}
 function go(name) {
+  exitRebuild();
   back();
   rememberCamera(ui);
   ui.page=name;
@@ -187,10 +202,15 @@ function replace(state) {
   if (state.paused) resumePrompt();
 }
 function selectTool(name) {
+  if(name==='rebuild') {
+    const issue=rebuildIssue(game.state);
+    if(issue) return toast(issue,true);
+  }
   if(name==='saplings') return show(saplings(game.state));
   if(name==='seeds') return show(seeds(game.state));
   if(name==='shelf') return show(shelves(game.state));
   if(name==='stats') return show(prices(game.state));
+  exitRebuild();
   Object.assign(currentArea(ui),{pan:false,tool:name});
   render();
   tip(name);
@@ -341,6 +361,7 @@ async function action(key) {
       if (!a && !offerings(s).length) {
         return confirmBox('Витрины пусты','<p>Покупатели уйдут без покупок. Можно завершить день без открытия магазина и дождаться урожая.</p>','open:force','Всё равно открыть');
       }
+      exitRebuild();
       commit('open');
       return toast('Магазин открыт');
     case 'close': return commit('close');
@@ -381,19 +402,44 @@ async function action(key) {
     case 'bag': return show(bag(s));
     case 'collect': return commit('scrub',{tool:'hand',id});
     case 'place': {
-      check(s.phase!=='open' && !s.customers.length,'Перестановка доступна до или после смены');
+      check(!rebuildIssue(s),rebuildIssue(s));
+      const m=selection(s,keyOf(a));
+      check(m,'Оборудование не найдено');
       go('shop');
-      const f=s.fixtures.find(p=>p.id===id);
-      ui.areas.shop.pan=false;
-      ui.moving={id:keyOf(a),cell:f?.cell??(a==='register'?s.register:null),turn:f?.turn||0};
-      render();
-      return toast('Выберите свободное место в зале');
+      Object.assign(ui.areas.shop,{tool:'rebuild',pan:false});
+      ui.moving=m;
+      return render();
     }
-    case 'turn': ui.moving.turn=ui.moving.turn?0:90;return render();
-    case 'position': ui.moving.cell=id;return render();
-    case 'confirmPlace': apply('place',ui.moving);ui.moving=null;return render();
-    case 'cancelPlace': ui.moving=null;return render();
+    case 'position':
+      if(ui.areas.shop.tool!=='rebuild' || ui.areas.shop.pan) return;
+      return movePreview(ui.moving?{...ui.moving,cell:id}:selection(s,occupant(s,id)));
+    case 'turn':
+      if(ui.moving) movePreview({...ui.moving,turn:ui.moving.turn?0:90});
+      return;
+    case 'confirmPlace':
+      if(!ui.moving) return;
+      apply('place',ui.moving);
+      ui.moving=null;
+      ui.areas.shop.pan=false;
+      return render();
+    case 'cancelPlace':
+      ui.moving=null;
+      ui.areas.shop.pan=false;
+      return render();
+    case 'endRebuild':
+      exitRebuild();
+      return render();
+    case 'removeFixture':
+      return show(removalDialog(s,ui.moving.id));
+    case 'dismantle':
+      check(ui.moving?.id===id,'Выберите оборудование');
+      apply('dismantle',{id,to:b});
+      ui.moving=null;
+      ui.areas.shop.pan=false;
+      back();
+      return render();
     case 'fixture':
+      exitRebuild();
       rememberCamera(ui);
       back();
       ui.part=s.fixtures.find(f=>f.id===id).sections[0].id;
@@ -488,6 +534,7 @@ document.addEventListener('click',e=>{
   run(button.dataset.action);
 });
 document.addEventListener('keydown',e=>{
+  if(!dialog.open && e.key==='Escape' && ui.areas.shop.tool==='rebuild') return run(ui.moving?'cancelPlace':'endRebuild');
   if (dialog.open || ui.part || e.target.matches('input,select,button') || e.ctrlKey || e.metaKey || e.altKey) return;
   if(e.code==='Space'){e.preventDefault();run('pause');}
   const keys=currentArea(ui)?.spec.tools??[];
@@ -530,7 +577,7 @@ document.addEventListener('change',async e=>{
     }
   } catch(error) {report(error);}
 });
-const cancelGestures=gestures(screen,{data:()=>({ui,state:game.state}),run,work:workPlot,clean,finish,report});
+const cancelGestures=gestures(screen,{data:()=>({ui,state:game.state}),run,work:workPlot,clean,finish,report,movePreview});
 new ResizeObserver(()=>{
   layout(ui);
   if(ui.page==='register') resizeBelts(screen,game.state);

@@ -1,4 +1,5 @@
 const produce = ['root','greens','fruit','berry'];
+const doubleWidth={size:[2,1],turns:[0,90],points:[[0,1],[1,1],[0,-1],[1,-1],[-1,0],[2,0]]};
 function fixture(id,name,cost,day,capacities,allowed,options={}) {
   const {size=[1,1], turns=[0], preservation=1, points=[[0,1],[1,0],[-1,0],[0,-1]],layout='levels'}=options;
   // Per-section rules are immutable catalogue data, never trusted from an import.
@@ -10,10 +11,11 @@ function fixture(id,name,cost,day,capacities,allowed,options={}) {
 export const fixtures = {
   bin:fixture('bin','Торговая корзина',145,1,[10],produce),
   counter:fixture('counter','Овощной прилавок',540,1,[12,12,12],['root','fruit'],{
-    size:[2,1],turns:[0,90],layout:'bins',points:[[0,1],[1,1],[0,-1],[1,-1],[-1,0],[2,0]]}),
+    ...doubleWidth,layout:'bins'}),
   shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],produce),
   cooler:fixture('cooler','Холодильная витрина',950,3,[10,10,10],['greens','berry','fruit'],{
     size:[2,1],preservation:0.5,layout:'bins',points:[[0,1],[1,1]]}),
+  large_bin:fixture('large_bin','Большая торговая корзина',750,1,[48],produce,{...doubleWidth,layout:'woven'}),
   fridge:fixture('fridge','Закрытый холодильник',1750,5,[8,8,8,8],[...produce,'dairy','drink'],{
     preservation:0.25,points:[[0,1]]}),
 };

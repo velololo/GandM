@@ -86,3 +86,10 @@ export function migrateV3(s) {
   s.version=4;
   return s;
 }
+// The new fixture needs a count and a quotation, without a new day or RNG draw.
+export function migrateV4(s) {
+  s.gear.large_bin??=0;
+  s.market.supplies.large_bin??=initialQuote(fixtures.large_bin.cost);
+  s.version=5;
+  return s;
+}

@@ -113,3 +113,15 @@ dialog[open] {animation:open .18s ease-out}
   .groups button {flex-direction:column;gap:2px;padding:4px 0;font-size:clamp(10px,3.2vw,14px);border-radius:10px}
   .groups .pixel {width:26px;height:26px}
 }
+.fixture-group {display:grid;gap:4px}
+.fixture-group h3 {font-size:1em}
+.fixture-entry {display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:7px;overflow-wrap:anywhere}
+.fixture-entry img {width:100%;max-height:52px}
+.fixture-entry :is(.primary,.soft) {padding:5px 8px;min-height:38px}
+.removal-choice {display:flex;align-items:center;gap:10px}
+.removal-choice button {flex:none;min-width:7.5em}
+.removal-choice span {font-size:.92em}
+@media (max-width:480px) {
+  .fixture-entry {grid-template-columns:34px minmax(0,1fr) auto;font-size:13px}
+  .fixture-entry :is(.primary,.soft) {font-size:12px;padding:5px 6px}
+}
