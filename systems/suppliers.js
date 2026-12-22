@@ -1,3 +1,6 @@
+import { limits } from '../data/scale.js';
+import { fixtures } from '../data/equipment.js';
+import { machines } from '../data/factory.js';
 import { species, buildings } from '../data/ranch.js';
 import { admit, vacancies, places } from './ranch.js';
 import { upgrades } from '../data/upgrades.js';
@@ -15,8 +18,9 @@ export function orderLimit(s, id) {
   const spec = catalogue[id];
   if (spec.category === 'seed' && !unlocked(s,crops[id])) return 0;
   if (condition(s,spec)) return 0;
-  if(species[id]) return Math.min(99,vacancies(s,spec.requires));
-  return spec.max ? spec.max - s.gear[id] - pending(s,id) : 99;
+  if(species[id]) return vacancies(s,spec.requires);
+  if(fixtures[id]) return limits.fixtures-s.fixtures.length-sum(s.orders,o=>fixtures[o.item]?o.quantity:0);
+  return spec.max ? spec.max - s.gear[id] - pending(s,id) : limits.order-pending(s,id);
 }
 export function order(s,{item,quantity}) {
   check(Object.hasOwn(catalogue,item) && positive(quantity) && quantity <= orderLimit(s,item),'Заказ недоступен');
@@ -65,12 +69,28 @@ export function quote(s,key,n=1) {
       s={...s,[dim]:s[dim]+nOther,levels:{...s.levels,[other]:s.levels[other]+nOther}};
     }
   }
+  // Earlier rows determine price. All other rows reserve shared capacity.
+  let reserved=0;
+  if(spec.group) {
+    const field=spec.group==='garden'?'amount':'capacity';
+    let earlier=true;
+    const levels={...s.levels};
+    for(const [k,q] of Object.entries(s.cart.items)) {
+      if(k===key) {earlier=false;continue;}
+      if(offers[k].group!==spec.group) continue;
+      if(earlier) levels[offers[k].id]+=q;
+      else reserved+=q*offers[k][field];
+    }
+    s={...s,levels};
+  }
   const count=species[id]?s.ranch.animals.filter(a=>a.type===id).length:instant?s.levels[id]:spec.max?s.gear[id]:sum(s.supplies,b=>b.item===id?b.quantity:0);
   // Cows and goats compete for the same stalls. Exclude the current row.
   const held=species[id]?sum(Object.entries(s.cart.items),([k,q])=>
     k!==id && species[k]?.requires===spec.requires?q:0):0;
   const plotsHeld=buildings[id]?sum(Object.entries(s.cart.items),([k,q])=>k!==key && buildings[offers[k]?.id]?q:0):0;
-  const limit=instant?Math.max(0,upgradeLimit(s,id)-plotsHeld):Math.max(0,orderLimit(s,id)-held);
+  const machinesHeld=machines[id]?sum(Object.entries(s.cart.items),([k,q])=>k!==key && machines[offers[k]?.id]?q:0):0;
+  const furniture=fixtures[id]?sum(Object.entries(s.cart.items),([k,q])=>k!==key && fixtures[k]?q:0):0;
+  const limit=instant?Math.max(0,upgradeLimit(s,id,reserved)-plotsHeld-machinesHeld):Math.max(0,orderLimit(s,id)-held-furniture);
   const reason=condition(s,spec)||(hallUpgrade(id) && (s.phase==='open'||s.customers.length)?'После закрытия':
     buildings[id] && !limit?'Расширьте территорию фермы':
     species[id] && !places(s,spec.requires)?'Поставьте постройку на участке':
@@ -114,4 +134,20 @@ export function purchaseCart(s,{revision,day,total}) {
   }
   s.cart={items:{},revision:revision+1};
   return 'Покупка оплачена · '+total+' ₽';
+}
+
+export function affordable(s,key) {
+  const {limit,reason,instant}=quote(s,key);
+  if(reason) return 0;
+  const budget=s.cash-sum(Object.entries(s.cart.items),([k,n])=>k===key?0:quote(s,k,n).cost);
+  if(!instant) return Math.max(0,Math.min(limit,Math.floor(budget/s.market.supplies[key].price)));
+  // Price can change with each unit and affect later rows in this cart.
+  let lo=0,hi=limit;
+  while(lo<hi) {
+    const n=Math.ceil((lo+hi)/2);
+    const cart={...s.cart,items:{...s.cart.items,[key]:n}};
+    if(cartTotal({...s,cart})<=s.cash) lo=n;
+    else hi=n-1;
+  }
+  return lo;
 }

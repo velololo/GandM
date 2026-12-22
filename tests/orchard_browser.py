@@ -118,7 +118,7 @@ def landscapes(page, session, size):
         .every(e=>e.getBBox().width>100 && e.getBBox().height>90)""")
     page.evaluate('layoutTest.checkWidth()')
     rects = page.evaluate("layoutTest.measure('.site')")
-    assert len(rects) == 26 and sum(r[1]==rects[0][1] for r in rects) == 3
+    assert len(rects) == 26 and sum(r[1]==rects[0][1] for r in rects) == 4
     assert page.evaluate("""() => [...document.querySelectorAll('.territory,.view-controls button,.dock button,nav button')].every(e=>{
         const r=e.getBoundingClientRect();
         return r.x>=0 && r.right<=innerWidth+.01 && e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
@@ -148,7 +148,7 @@ def landscapes(page, session, size):
     press(page, 'site:25')
     assert page.locator('.site.pit').count() == 2
     page.evaluate('layoutTest.validate()')
-    print('PASS three columns, pinch, pan, independent cameras, 26 sites',size,flush=True)
+    print('PASS four columns, pinch, pan, independent cameras, 26 sites',size,flush=True)
 
 
 def mouse_harvest(page):

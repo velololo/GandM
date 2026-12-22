@@ -42,13 +42,17 @@ export function rebuildBar(s,m) {
 const spot=(s,cell)=>`ряд ${xy(s,cell)[1]+1}, место ${xy(s,cell)[0]+1}`;
 function grid(layer,s,m,display) {
   const f=item(s,m?.id);
+  // For large floors validate access paths on the selected cell only.
+  const lazy=s.columns*s.rows>128 || s.fixtures.length>128;
+  const cellsById=new Map();
+  for(const entry of s.fixtures) for(const n of footprint(s,entry)) cellsById.set(n,entry.id);
   const cells=Array.from({length:s.columns*s.rows},(_,cell)=>{
-    const result=m?placement(s,{...m,cell}):null;
-    const id=occupant(s,cell);
+    const result=m && !lazy?placement(s,{...m,cell}):null;
+    const id=cellsById.get(cell);
     const label=id?fixtures[item(s,id).type].name:cell===entrance(s)?'Вход':'';
-    const mark=m?(result.ok?icon('plus'):icon('close')):(id?icon('pan'):'');
+    const mark=result?(result.ok?icon('plus'):icon('close')):(id?icon('pan'):'');
     const info=[label,spot(s,cell),result?.reason].filter(Boolean).join(' · ');
-    const style=m?(result.ok?'valid':'invalid'):(id?'pickable':'empty-cell');
+    const style=result?(result.ok?'valid':'invalid'):(id?'pickable':'empty-cell');
     return {result,html:btn('position:'+cell,mark,'position '+style,
       `style="${coords(s,cell)}" aria-label="${info}"`)};
   });
@@ -104,7 +108,7 @@ export function paintBlueprint(s,ui,display) {
 export function removalDialog(s,id) {
   const {f,count,space}=removalPlan(s,id);
   const title='Убрать оборудование?';
-  const options=[['store','На склад'],['bag','В рюкзак']].map(([to,label])=>{
+  const options=[['store','На склад'],['bag','В рюкзак'],...(s.gear.coldRoom?[['cold','В холод']]:[])].map(([to,label])=>{
     const short=count-space[to];
     return `<div class="removal-choice">${btn('dismantle:'+id+':'+to,label,'primary',disabled(short>0))}
       <span>Свободно ${space[to]}${short>0?' · не хватает '+short:''}</span></div>`;
@@ -112,6 +116,6 @@ export function removalDialog(s,id) {
   return modal(title,`<p><b>${fixtures[f.type].name} · ${count} шт.</b></p>
     <p>Оборудование останется в «Витринах». Повторная установка бесплатна.</p>`+
     (count?'<p>Куда перенести все товары?</p>'+options+
-      (Math.max(space.store,space.bag)<count?'<p class="warn">Недостаточно места. Освободите склад или рюкзак либо снимите часть товара вручную.</p>':''):
+      (Math.max(...Object.values(space))<count?'<p class="warn">Недостаточно места. Освободите склад или рюкзак либо снимите часть товара вручную.</p>':''):
       btn('dismantle:'+id,'Убрать','primary'))+btn('back','Отмена','soft'));
 }

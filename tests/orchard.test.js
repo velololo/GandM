@@ -93,7 +93,7 @@ test('land requirements, instant capacity, individual places, mixed orders, inve
   assert.equal(g.state.orchard.length,4);
   for(const key of Object.keys(quotes)) assert.deepEqual(g.state.market.goods[key],quotes[key]);
   assert.equal(quote(g.state,'sapling-pear').limit,0);
-  assert.equal(quote(g.state,'sapling-apple').limit,99);
+  assert.ok(quote(g.state,'sapling-apple').limit>1000);
   const amount=buy(g,{'sapling-apple':1,radish:1,'up-orchardSlot':2});
   assert.equal(g.state.stats.purchases,g.state.market.supplies.radish.price*100);
   assert.equal(g.state.stats.orchardInvestments,(orchard.land.cost+amount)*100-g.state.stats.purchases);

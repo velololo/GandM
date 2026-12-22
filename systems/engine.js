@@ -1,7 +1,9 @@
+import { selectZone, harvestZone, collectAnimals } from './zones.js';
+import { transferStock } from './inventory.js';
 import { contract } from './contracts.js';
-import { emptyFactory, installMachine, startJob, collectJob, unpack } from './factory.js';
+import { emptyFactory, expandMachine, startLines, collectLines, installMachine, startJob, collectJob, unpack } from './factory.js';
 import { emptyRanch, expandHouse, build, toggleFeed, care, processBatch } from './ranch.js';
-import { start, market, time } from '../data/balance.js';
+import { start, market, time, automation, orchard } from '../data/balance.js';
 import { crops } from '../data/crops.js';
 import { upgrades } from '../data/upgrades.js';
 import { equipment } from '../data/equipment.js';
@@ -20,7 +22,7 @@ import { scrub } from './cleaning.js';
 import { dismantle } from './removal.js';
 import { tend } from './orchard.js';
 
-export const VERSION = 8;
+export const VERSION = 9;
 export const defaults = {scale:1, speed:1, volume:0.35, animations:true, theme:'light', background:'farm'};
 const zeroes = registry => Object.fromEntries(Object.keys(registry).map(id=>[id,0]));
 
@@ -30,7 +32,7 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
     day:start.day, phase:'prep', elapsed:0, nextArrival:time.firstArrival, paused:false,
     cash:start.cash, rating:start.rating, turnover:0, aidDay:0,
     contracts:[], factory:emptyFactory(), ranch:emptyRanch(), orchard:[], beds:Array.from({length:start.beds},()=>emptyBed()), supplies:[],
-    bag:[], store:[], orders:[], levels:zeroes(upgrades), gear:zeroes(equipment),
+    bag:[], store:[], cold:[], zones:{}, orders:[], levels:zeroes(upgrades), gear:zeroes(equipment),
     columns:start.columns, rows:start.rows, robot:null, customers:[], dirt:[], prices:{},
     history:[], stats:ledger(start.day), news:[], unread:false, cart:{revision:0,items:{}},
   };
@@ -42,19 +44,35 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
   return s;
 }
 
-export const commands = {contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
+export const commands = {selectZone, harvestZone, collectAnimals, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
   open, close, nextDay, scan, change, pay, scrub,
   pause(s) { s.paused = !s.paused; },
   configure(s,options) { Object.assign(s.settings, options); },
   read(s) { s.unread=false; },
 };
+// A drag may visit dozens of plots. Isolate only the records the tool can
+// change, keeping failed commands atomic without copying the entire farm.
+function workingCopy(s,action,{index,tool,to='bag'}) {
+  if(!['farm','tend'].includes(action)) return structuredClone(s);
+  const key=action==='farm'?'beds':'orchard';
+  check(Number.isInteger(index) && index>=0 && index<s[key].length);
+  const plots=s[key].slice();
+  const span=tool==='water' && s.gear.sprinkler?(key==='beds'?automation:orchard).wateringSpan:1;
+  const first=Math.floor(index/span)*span;
+  for(let i=first;i<first+span && i<plots.length;i++) plots[i]={...plots[i]};
+  const copy={...s,[key]:plots,stats:{...s.stats}};
+  if(['seeds','saplings','feed'].includes(tool)) copy.supplies=s.supplies.map(l=>({...l}));
+  if(tool==='basket' && ['bag','store','cold'].includes(to)) copy[to]=s[to].map(l=>({...l}));
+  return copy;
+}
+
 export class Game {
   constructor(state = createGame()) { this.state = state; }
   dispatch(action, params = {}) {
     check(Object.hasOwn(commands,action));
     check(!this.state.paused || ['pause','configure','read'].includes(action), 'Сначала снимите паузу');
     // Commit a command only after all of its changes have succeeded.
-    const copy = structuredClone(this.state);
+    const copy = workingCopy(this.state,action,params);
     const message = commands[action](copy,params);
     this.state = copy;
     return message;

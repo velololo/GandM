@@ -3,8 +3,15 @@ import { directions } from '../../systems/economy.js';
 import { factoryUpgrades, materials } from '../../data/factory.js';
 import { ranchUpgrades, feeds, species } from '../../data/ranch.js';
 
-// Strip exactly the fields introduced in schemas 6 through 8 for legacy snapshot comparisons.
+// Strip exactly the fields introduced in schemas 6 through 9 for legacy snapshot comparisons.
 export function projectV5(s,old) {
+  delete s.zones;
+  delete s.cold;
+  for(const id of ['bedField','bedEstate','treeField','treeEstate']) delete s.levels[id];
+  for(const id of ['pallet','coldRoom']) {
+    delete s.gear[id];
+    delete s.market.supplies[id];
+  }
   delete s.robot;
   s.register=old.register;
   for(const c of s.customers) if(c.stage==='queue') c.cell=old.customers.find(x=>x.id===c.id).cell;

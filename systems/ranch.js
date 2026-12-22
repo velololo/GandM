@@ -6,7 +6,7 @@ import { products } from '../data/products.js';
 import { check, nextID, sum, log } from './utils.js';
 import { giveSupply, useSupply, supplyCount, put } from './inventory.js';
 import { spend, writeOff } from './economy.js';
-import { free } from './storage.js';
+import { free, inventories } from './storage.js';
 
 export const emptyRanch=()=>({plots:Array(husbandry.plots).fill(null),buildings:[],animals:[],manure:0,batches:[]});
 export const houseById=(s,id)=>s.ranch.buildings.find(b=>b.id===id);
@@ -110,10 +110,10 @@ export function finishRanchDay(s) {
     for(const key of ['dirt','litter']) a[key]=a[key].map(n=>Math.min(husbandry.dirtLimit,n+t.dirt));
   }
 }
-function collectLots(s,a) {
+function collectLots(s,a,to='bag') {
   const n=readyCount(a),product=species[a.type].product;
-  check(n && free(s,'bag')>=n,'Освободите рюкзак. Нужно мест: '+n);
-  for(const l of a.lots) put(s,'bag',product,l.day,l.quantity,l.cost);
+  check(n && inventories.includes(to) && free(s,to)>=n,'Освободите место для сбора · нужно '+n);
+  for(const l of a.lots) put(s,to,product,l.day,l.quantity,l.cost);
   a.lots=[];
   a.steps=0;
   return '+'+n+' · '+products[product].name;
@@ -150,7 +150,7 @@ export function toggleFeed(s,{house}) {
   check(s.gear.autoFeed && b && b.type!=='composter');
   b.feedEnabled=!b.feedEnabled;
 }
-export function care(s,{id,tool,name,confirm,house}) {
+export function care(s,{id,tool,name,confirm,house,to}) {
   const a=s.ranch.animals.find(a=>a.id===id);
   check(a,'Животное не найдено');
   const t=species[a.type];
@@ -201,11 +201,11 @@ export function care(s,{id,tool,name,confirm,house}) {
     }
     case 'gather':
       check(a.type==='hen' && a.lots.length,'Гнездо пусто');
-      return collectLots(s,a);
+      return collectLots(s,a,to);
     case 'milk':
       check(a.type!=='hen' && a.lots.length,'Молока пока нет');
       // Keep the entire batch in the stall until the last successful stroke.
-      if(a.steps+1===husbandry.milkSteps) return collectLots(s,a);
+      if(a.steps+1===husbandry.milkSteps) return collectLots(s,a,to);
       a.steps++;
       break;
     default: check(false);

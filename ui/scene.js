@@ -1,4 +1,6 @@
-import { workshops, productionFloor } from './factory.js';
+import { zoneItems, zoneCount, zonePage, zoneName } from '../systems/zones.js';
+import { escape } from './common.js';
+import { workshops, productionFloor, machineBar } from './factory.js';
 import { machine } from '../systems/factory.js';
 import { machines } from '../data/factory.js';
 import { units } from '../data/products.js';
@@ -89,7 +91,8 @@ export function tools(s,ui) {
   const counts={saplings:stock?supplyCount(s,stock):null,feed:supplyCount(s,'fertilizer'),seeds:ui.seed?supplyCount(s,ui.seed):null,
     shelf:s.fixtures.some(f=>f.cell===null)?s.fixtures.filter(f=>f.cell===null).length:null};
   const area=currentArea(ui);
-  if(area.id==='factory'||area.id==='workroom') return `<div class="yard-dock">
+  if(area.id==='workroom') return machineBar(s,ui);
+  if(area.id==='factory') return `<div class="yard-dock">
     ${btn('category:factory',icon('factory')+'Оборудование','soft')}${btn('category:packaging','Тара','soft')}
     ${btn('bag',icon('bag')+used(s.bag)+'/'+capacity(s,'bag'),'soft')}</div>`;
   const building=houseById(s,ui.houseId),price=buildings[area.id]?.prices?.[building?.level];
@@ -221,14 +224,14 @@ function territories(s,ui) {
   const tabs=Object.values(ui.areas).filter(a=>a.spec.label).map(({id,spec})=>{
     const locked=spec.requires && !s.levels[spec.requires];
     return btn('area:'+id,icon(locked?'lock':id)+(id==='factory'?'<span class="long-label">Производство</span><span class="short-label">Цеха</span>':id==='ranch'?'<span class="long-label">Животноводство</span><span class="short-label">Ферма</span>':spec.label),'territory',
-      `aria-label="${screens[id]}${locked?' · открыть в закупках':''}" aria-pressed="${ui.farmArea===id}"`);
+      `title="${ui.farmArea===id?'Открыть участки':screens[id]}" aria-label="${screens[id]}${locked?' · открыть в закупках':ui.farmArea===id?' · участки':''}" aria-pressed="${ui.farmArea===id}"`);
   });
   return '<div class="territories" role="group" aria-label="Хозяйство">'+tabs.join('')+'</div>';
 }
 const boards={
   factory:workshops,workroom:productionFloor,pigsty:interior,ranch:paddock,coop:interior,barn:interior,composter:interior,
-  orchard:s=>`<div class="board">${s.orchard.map(siteView).join('')}</div>`,
-  garden:s=>`<div class="board">${s.beds.map(bedView).join('')}</div>`,
+  orchard:s=>`<div class="board">${zoneItems(s,'orchard',siteView).join('')}</div>`,
+  garden:s=>`<div class="board">${zoneItems(s,'garden',bedView).join('')}</div>`,
   shop:s=>`<div class="board" data-rows="${s.rows}" data-columns="${s.columns}" style="--rows:${s.rows};--cols:${s.columns}">
     <div class="threshold" style="left:${100*(doorColumn+.5)/s.columns}%"></div><div class="fittings"></div><div class="debris-layer"></div>
     ${s.gear.robot?'<span class="sweeper" role="img" aria-label="Робот-уборщик"><i></i></span>':''}<div class="people-layer"></div><div class="blueprint"></div></div>`,
@@ -236,13 +239,16 @@ const boards={
 export function scene(s,ui) {
   const {id,spec}=currentArea(ui);
   const roomName=id==='workroom'?machines[machine(s,ui.houseId).type].name:buildings[id]?.name;
+  const zones=spec.label?zoneCount(s,id):0;
+  const page=zones?zonePage(s,id):0;
+  const flag=zones>1?btn('zones',icon(id)+'<span>'+escape(zoneName(s,id,page))+'</span> · '+(page+1)+'/'+zones+' ▾','zone-switch'):'';
   const boardButton=id==='shop'?btn('contracts','<i></i>Опт<b class="order-count"></b>','order-board','title="Оптовые заказы"'):'';
   return `<section class="scene ${id}${s.gear.irrigation?' irrigated':''}">
     <div class="viewport"><div class="world">
       <div class="scenery" style="--cut:${spec.edge};--rim-cut:${spec.foot}">
         <div class="surface"></div><div class="horizon">${boardButton}</div><div class="edge"></div>
       </div>
-      ${boards[id](s,ui)}
+      ${flag}${boards[id](s,ui)}
     </div></div>
     <div class="scene-hud">
       ${roomName?btn('leaveHouse',icon('arrow')+roomName,'place return-yard','aria-label="На участок"'):spec.label?territories(s,ui):`<div class="shop-header"><div class="place">Магазин<small id="purity">Чистота ${cleanliness(s)}%</small></div>${btn('bag',icon('bag')+'<span class="pack-stock"></span>','compact-pack','aria-label="Рюкзак" title="Рюкзак"')}</div>`}

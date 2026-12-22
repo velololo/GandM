@@ -1,6 +1,6 @@
 import { visitors, cleaning, automation } from '../data/balance.js';
 import { check, sum, rand, pick, nextID } from './utils.js';
-import { point, dirtCell, blocked, reachable, entrance, route } from './shop.js';
+import { point, dirtCell, blocked, navigation, entrance, route } from './shop.js';
 
 export const stains = {
   trash:{name:'Мусор',tool:'hand'},
@@ -66,7 +66,7 @@ export function runRobot(s,finish=false) {
     return;
   }
   if(!s.dirt.length) return;
-  const floor=reachable(s);
+  const {floor}=navigation(s);
   s.dirt=s.dirt.filter(d=>floor.has(dirtCell(s,d)));
   if(!s.dirt.length) return;
   const path=route(s,s.robot??entrance(s),s.dirt.map(d=>dirtCell(s,d)));

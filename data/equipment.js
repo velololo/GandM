@@ -1,3 +1,4 @@
+import { limits } from './scale.js';
 import { toolPaths, toolPrices, automation } from './balance.js';
 const produce = ['root','greens','fruit','berry'];
 const doubleWidth={size:[2,1],turns:[0,90],points:[[0,1],[1,1],[0,-1],[1,-1],[-1,0],[2,0]]};
@@ -5,7 +6,7 @@ function fixture(id,name,cost,day,capacities,allowed,options={}) {
   const {size=[1,1], turns=[0], preservation=1, points=[[0,1],[1,0],[-1,0],[0,-1]],layout='levels'}=options;
   // Per-section rules are immutable catalogue data, never trusted from an import.
   const sections=capacities.map((capacity,i)=>({capacity,allowed:options.rules?.[i]??allowed}));
-  return {id,name,cost,day,category:'trade',max:10,sections,allowed,size,turns,preservation,points,layout,
+  return {id,name,cost,day,category:'trade',max:limits.fixtures,sections,allowed,size,turns,preservation,points,layout,
     sprite:'assets/shop/'+(options.art??id)+'.svg', open:'assets/shop/'+(options.art??id)+'-open.svg',
     info:capacities.length+' секц. по '+capacities[0]+' шт.'+(preservation<1?' · хранение ×'+1/preservation:'')};
 }
@@ -44,7 +45,11 @@ for(const [path,ids] of Object.entries(toolPaths)) {
 }
 export const equipment = {
   ...fixtures,
-  rack:{name:'Стеллаж', icon:'crate', category:'storage', cost:640, capacity:48, max:4, info:'Ещё 48 мест на складе.'},
+  rack:{name:'Стеллаж', icon:'crate', category:'storage', cost:640, capacity:48, max:limits.storageUnits, info:'Ещё 48 мест на складе.'},
+  pallet:{name:'Палетный стеллаж',icon:'crate',category:'storage',cost:1680,fixed:true,day:5,capacity:240,
+    max:limits.storageUnits,info:'Ещё 240 мест на обычном складе.'},
+  coldRoom:{name:'Холодильная камера',icon:'fridge',category:'storage',cost:2250,fixed:true,day:6,capacity:144,
+    preservation:.25,max:limits.storageUnits,info:'144 места отдельно от обычного склада. За ночь товар стареет на ¼ дня.'},
   ...tools,
   till:{name:'Умная касса', icon:'register', category:'trade', cost:1850, day:5, max:1, info:'Подсветка подходящего номинала сдачи.'},
 };

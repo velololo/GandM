@@ -1,3 +1,9 @@
+import { market } from '../data/balance.js';
+import { zones } from './zones.js';
+import { zonePage } from '../systems/zones.js';
+import { saveZoneCamera, loadCameras } from './areas.js';
+import { bulkLoad, previewLines, bulkTake, machineInfo } from './factory.js';
+import { quantityPicker, quantityCosts } from './pages.js';
 import { board, dispatchArea } from './contracts.js';
 import { findContract, missing, amount } from '../systems/contracts.js';
 import { machine } from '../systems/factory.js';
@@ -34,13 +40,13 @@ const $=selector=>document.querySelector(selector);
 const dialog=$('#modal'), screen=$('#screen');
 const game=new Game();
 const embedded=window.parent!==window && new URLSearchParams(location.search).has('embedded');
-const initialUI=()=>({page:'garden',farmArea:'garden',areas:createAreas(),rooms:{},seed:null,species:null,moving:null,
+const initialUI=()=>({page:'garden',farmArea:'garden',areas:createAreas(),rooms:{},stockPages:{},harvestTo:'bag',seed:null,species:null,moving:null,
   category:'seed',fold:false,embedded});
 let ui=initialUI(), save, broken=false, stopped=false, importState, sound, toastTimer;
 let fraction=0, lastTick=performance.now(), timer;
 const views={garden:scene,shop:scene,crate:warehouse,truck:procurement,
   stats:statistics,settings};
-const keyOf = value => ['store','bag','register'].includes(value)?value:Number(value);
+const keyOf = value => ['store','cold','bag','register'].includes(value)?value:Number(value);
 
 function toast(text, error=false) {
   const box=$('#notice');
@@ -86,10 +92,9 @@ function beep(hz=480) {
 }
 function persist() {
   if (broken || !save || stopped) return;
-  if(currentArea(ui)?.id==='factory' && $('.factory .viewport')) {
+  if(ui.page==='garden' && !ui.house && $('.viewport')) {
     rememberCamera(ui);
-    const {x,y,zoom}=ui.areas.factory;
-    game.state.factory.camera={x:Math.max(0,x),y:Math.max(0,y),zoom};
+    saveZoneCamera(game.state,ui);
   }
   try { save.save(game.state); }
   catch (error) {
@@ -182,7 +187,7 @@ function movePreview(m) {
   paintBlueprint(game.state,ui,display);
 }
 function go(name) {
-  if(currentArea(ui)?.id==='factory') persist();
+  if(ui.page==='garden' && !ui.house) persist();
   exitRebuild();
   back();
   rememberCamera(ui);
@@ -211,13 +216,13 @@ function resumePrompt() {
 function replace(state) {
   game.state=state;
   ui=initialUI();
-  Object.assign(ui.areas.factory,state.factory.camera);
+  loadCameras(state,ui);
   fraction=0;
   importState=null;
   broken=!save;
   back();
-  persist();
   render(true);
+  persist();
   if (state.paused) resumePrompt();
 }
 function selectTool(name) {
@@ -271,7 +276,7 @@ function workPlot(index,stroke={}) {
     return;
   }
   try {
-    const msg=game.dispatch(spec.command,{index,tool,seed:ui.seed,species:ui.species});
+    const msg=game.dispatch(spec.command,{index,tool,seed:ui.seed,species:ui.species,to:ui.harvestTo});
     const rows=game.state[spec.rows];
     for(let i=0;i<rows.length;i++) {
       if(i===index || rows[i].water!==s[spec.rows][i].water) updatePlot(i);
@@ -287,14 +292,15 @@ function workPlot(index,stroke={}) {
     }
     if(msg) stroke.harvest=(stroke.harvest||0)+spec.count(b);
     patch($('.dock'),tools(game.state,ui));
-    beep(tool==='basket'?900:390+index*25);
-    persist();
+    beep(tool==='basket'?900:390+(index%48)*25);
+    // finish() persists the whole stroke together, including its camera.
+    stroke.changed=true;
   } catch(error) {
     stroke.warning=error.message;
   }
 }
 function finish(stroke) {
-  if(currentArea(ui)?.id==='factory') persist();
+  if(ui.page==='garden' && !ui.house) persist();
   if(stroke.warning) toast(stroke.warning,true);
   else if(stroke.harvest) toast('Собрано · '+stroke.harvest+' шт.');
   if(stroke.mode==='clean') persist();
@@ -333,19 +339,48 @@ async function action(key) {
     case 'go': return go(a);
     case 'area': {
       const area=ui.areas[a];
-      if(!area?.spec.label || ui.farmArea===a) return;
+      if(!area?.spec.label) return;
+      if(ui.farmArea===a) return show(zones(s,ui));
       if(area.spec.requires && !s.levels[area.spec.requires]) {
         ui.category=a==='ranch'?'livestock':a==='factory'?'factory':'farm';
         go('truck');
         return action('buy:up-'+area.spec.requires);
       }
-      if(currentArea(ui).id==='factory') persist();
+      if(ui.page==='garden' && !ui.house) persist();
       rememberCamera(ui);
       ui.house=null;
       ui.farmArea=a;
       render(true);
       return tip(area.pan?'pan':area.tool);
     }
+    case 'zones': return show(zones(s,ui));
+    case 'renameZone':
+      apply('selectZone',{area:ui.farmArea,page:zonePage(s,ui.farmArea),name:$('#zoneName').value});
+      back();
+      return render(true);
+    case 'zone': {
+      persist();
+      const area=ui.farmArea;
+      game.dispatch('selectZone',{area,page:id});
+      loadCameras(game.state,ui,area);
+      back();
+      render(true);
+      if(b!==undefined) {
+        const target={garden:'bed',orchard:'site',ranch:'yard',factory:'workshop'}[area];
+        const node=$('[data-action="'+target+':'+b+'"]');
+        node?.scrollIntoView({block:'center',inline:'center'});
+        node?.classList.add('located');
+      }
+      return persist();
+    }
+    case 'collectAnimals':
+      apply('collectAnimals',{tool:a,to:ui.harvestTo});
+      render(true);
+      return show(zones(game.state,ui));
+    case 'harvestZone':
+      apply('harvestZone',{area:ui.farmArea,to:ui.harvestTo});
+      back();
+      return render(true);
     case 'workshop': {
       const m=machine(s,s.factory.plots[id]);
       if(!m) return show(equipmentMenu(s,id));
@@ -355,9 +390,30 @@ async function action(key) {
       ui.house='workroom';
       return render(true);
     }
+    case 'develop': return show(machineInfo(s,ui));
+    case 'bulkLoad':
+      show(bulkLoad(s,ui,a));
+      return previewLines(s,ui);
+    case 'allLines':
+      $('#lineQty').value=$('#lineQty').max;
+      return previewLines(s,ui);
+    case 'bulkTake': return show(bulkTake(s,ui));
+    case 'startLines':
+    case 'collectLines':
+    case 'upgradeMachine':
     case 'install':
     case 'startJob':
     case 'output': {
+      if(name==='upgradeMachine') apply('expandMachine',{id:ui.houseId});
+      if(name==='startLines') {
+        check(ui.linePlan,'Проверьте загрузку');
+        apply('startLines',{...ui.linePlan,confirm:true});
+        ui.linePlan=null;
+      }
+      if(name==='collectLines') {
+        const ids=a==='all'?undefined:[...dialog.querySelectorAll('.batch-choice input:checked')].map(e=>Number(e.value));
+        apply('collectLines',{ids,house:ui.houseId,to:$('#bulkTo').value});
+      }
       if(name==='install') apply('installMachine',{id,plot:Number(b)});
       if(name==='startJob') {
         check(ui.pendingJob,'Проверьте загрузку');
@@ -370,7 +426,7 @@ async function action(key) {
       return render(true);
     }
     case 'station':
-      show(openStation(s,ui,id));
+      show(openStation(s,ui,id,b));
       return previewJob(s,ui);
     case 'format':
       ui.job.format=a;
@@ -458,7 +514,7 @@ async function action(key) {
         if(tool==='inspect') return show(animalInfo(s,animal));
         if(!visibleTools(s,ui).includes(b)) return show(houseSettings(s,ui.houseId));
         check(tool===b,'Выберите инструмент «'+toolNames[b]+'»');
-        apply('care',{id,tool},c?0:460);
+        apply('care',{id,tool,to:ui.harvestTo},c?0:460);
       }
       if(name==='rename') apply('care',{id,tool:'name',name:$('#petName').value});
       if(name==='resell') return confirmBox('Продать животное?',
@@ -466,7 +522,7 @@ async function action(key) {
         'sell:'+id,'Продать','danger');
       if(name==='sell') apply('care',{id,tool:'sell',confirm:true});
       if(name==='squeeze') {
-        apply('care',{id,tool:'milk'},350+animal.steps*150);
+        apply('care',{id,tool:'milk',to:ui.harvestTo},350+animal.steps*150);
         const updated=game.state.ranch.animals.find(x=>x.id===id);
         if(readyCount(updated)) return show(milking(updated));
       }
@@ -509,7 +565,7 @@ async function action(key) {
     case 'hint': return tip(currentArea(ui).pan?'pan':currentArea(ui).tool,true);
     case 'zoom':
       magnify(ui,id?currentArea(ui).zoom+id*.2:1);
-      if(currentArea(ui).id==='factory') persist();
+      if(ui.page==='garden' && !ui.house) persist();
       return;
     case 'pause':
       cancelGestures();
@@ -559,7 +615,10 @@ async function action(key) {
     case 'bed': {const gesture={};workPlot(id,gesture);return finish(gesture);}
     case 'uproot': commit('tend',{tool:'uproot',index:id,confirm:true});updatePlot(id);return;
     case 'remove': commit('farm',{tool:'spade',index:id});updatePlot(id);return;
-    case 'bag': return show(bag(s));
+    case 'bag': return show(bag(s,ui));
+    case 'stockPage': ui.stockPages[a]=Number(b);return render();
+    case 'shelfPage': return show(shelves(s,id));
+    case 'transferStock': return commit('transferStock',{from:a,to:b});
     case 'collect': return commit('scrub',{tool:'hand',id});
     case 'place': {
       check(!rebuildIssue(s),rebuildIssue(s));
@@ -630,7 +689,7 @@ async function action(key) {
     case 'price': ui.price=a;return show(priceView(s,a));
     case 'adjust': {
       const value=$('#price');
-      value.value=id?clamp(Math.round(Number(value.value)*(1+id*Number($('#percent').value)/100)),1,9999):s.market.goods[ui.price].price;
+      value.value=id?clamp(Math.round(Number(value.value)*(1+id*Number($('#percent').value)/100)),1,market.priceLimit):s.market.goods[ui.price].price;
       value.dispatchEvent(new Event('input',{bubbles:true}));
       return;
     }
@@ -665,6 +724,14 @@ async function action(key) {
       return go('truck');
     case 'buy': ui.detail=a;return show(purchase(s,a));
     case 'review': ui.detail=null;return show(reviewCart(s));
+    case 'quantity':
+      ui.quantityKey=a;
+      show(quantityPicker(s,a));
+      return quantityCosts(s,a);
+    case 'quick':
+      $('#cartQty').value=id;
+      return quantityCosts(s,ui.quantityKey);
+    case 'setQuantity': return commit('editCart',{key:a,quantity:$('#cartQty').valueAsNumber});
     case 'cart': {
       const count=s.cart.items[a]||0;
       apply('editCart',{key:a,quantity:count+Number(b)});
@@ -701,6 +768,8 @@ document.addEventListener('keydown',e=>{
   if(keys[Number(e.key)-1]) selectTool(keys[Number(e.key)-1]);
 });
 document.addEventListener('input',e=>{
+  if(e.target.id==='cartQty') quantityCosts(game.state,ui.quantityKey);
+  if(e.target.closest('.bulk-fields')) previewLines(game.state,ui);
   if(e.target.matches('.ingredient input,#pig')) previewJob(game.state,ui);
   if(e.target.id==='units') ui.units=e.target.valueAsNumber;
   if(e.target.id==='price') {
@@ -711,6 +780,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const el=e.target;
   try {
+    if(el.id==='harvestTo') {ui.harvestTo=el.value;return;}
     if(el.id==='packBase') return run('format:'+packId(el.value,formatsFor(el.value)[0]));
     if(el.id==='showBought') {ui.showBought=el.checked;return render();}
     if(el.id==='to') {
@@ -795,7 +865,7 @@ window.addEventListener('message',e=>{
 try {
   save=new SaveManager(localStorage);
   game.state=save.load()??game.state;
-  Object.assign(ui.areas.factory,game.state.factory.camera);
+  loadCameras(game.state,ui);
   persist();
 } catch(error) {
   broken=true;

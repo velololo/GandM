@@ -1,3 +1,4 @@
+import { limits } from './scale.js';
 export const start = {
   cash: 1200, rating: 4.5, day: 1, beds: 6, bag: 36, store: 72,
   seeds: {radish: 8, lettuce: 5, carrot: 4}, fertilizer: 3,
@@ -30,7 +31,7 @@ export const visitors = {
   cardChance:0.56, notes:[10, 50, 100, 500], denominations:[500, 200, 100, 50, 20, 10, 5, 2, 1],
   missed:0.16, wait:0.32, error:0.7, dirt:0.35, reputationStep:0.08,
   neutral:0.62, popularity:0.06, dirtChance:0.62, dirtLimit:12, trackChance:.26,
-  substitution:.48, variety:.075, expansion:.23, extraBeds:.15, maxTraffic:2.8,
+  substitution:.48, variety:.075, expansion:.15, maxTraffic:5.5,
   maxExtra:2, ratingBonus:.035, budgetGrowth:.28, units:3,
 };
 
@@ -39,12 +40,12 @@ export const cleaning={radius:.39, speed:1.28, wideRadius:.55, wideSpeed:2.1};
 // two more places and leaves three others available for individual purchase.
 export const orchard = {
   land:{cost:680,day:3,turnover:300,amount:4,capacity:6},
-  expansion:{cost:850,day:5,factor:1.75,max:4,amount:2,capacity:5},
-  place:{cost:170,factor:1.22},
-  wateringSpan:3, trafficPerTree:.025, maxTrafficBonus:.36,
+  expansion:{cost:850,day:5,step:20,max:Math.floor((limits.orchard-6)/5),amount:2,capacity:5},
+  place:{cost:170,step:1},
+  wateringSpan:3,
 };
 
-export const hall={maxArea:56,priceStep:1.08};
+export const hall={maxArea:limits.hallSide**2};
 
 export const profileMix=['regular','regular','family','family','bulk','business'];
 export const profiles={
@@ -55,7 +56,7 @@ export const profiles={
 };
 export const wholesale={
   clients:['Кафе «Утро»','Ресторан «Терраса»','Пекарня «Колос»','Столовая № 5','Лавка у парка','Комбинат «Урожай»'],
-  offers:2,acceptDays:2,leadDays:5,minRate:.76,maxRate:.84,
+  offers:2,maxOffers:6,acceptDays:2,leadDays:5,minRate:.76,maxRate:.84,
 };
 
 // Tier II and III are separate paid deliveries. Existing IDs keep their quotes.

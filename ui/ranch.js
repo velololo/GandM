@@ -1,3 +1,4 @@
+import { zoneItems } from '../systems/zones.js';
 import { pigGrowth } from '../data/factory.js';
 import { buildings, species, husbandry, recipes, feeds } from '../data/ranch.js';
 import { mature, houseById, places, residents, readyCount, hygiene, manualCare, feedReport, installed, fed, watered, resale } from '../systems/ranch.js';
@@ -6,15 +7,17 @@ import { btn, icon, modal, row, escape, rub, money, art } from './common.js';
 const label=a=>escape(a.name||(mature(a)?'Свинья':species[a.type].name)+' '+(a.slot+1));
 const supplyLink=()=>btn('category:livestock',icon('truck')+'Закупки','primary');
 export function paddock(s) {
-  return '<div class="board">'+s.ranch.plots.map((h,i)=>{
+  return '<div class="board">'+zoneItems(s,'ranch',(h,i)=>{
     const type=houseById(s,h)?.type;
     const occupied=h?residents(s,h):[];
     const n=type==='composter'?s.ranch.batches.filter(b=>b.house===h).length:occupied.length;
     const alert=occupied.some(a=>manualCare(s,a));
     const number=h && s.levels[type]>1?' №'+(i+1):'';
+    const ready=type==='composter'?s.ranch.batches.filter(b=>b.house===h && s.day>=b.day+recipes.compost.days).length:
+      occupied.filter(readyCount).length;
     const title=h?buildings[type].name+number+' · '+n+'/'+places(s,h):'Площадка '+(i+1);
     return btn('yard:'+i,art('pasture')+(h?art(type):icon('plus'))+
-      '<span>'+title+(alert?' <b>!</b>':'')+'</span>','yard-plot');
+      (ready?'<b class="ready-jobs">'+icon('check')+ready+'</b>':'')+'<span>'+title+(alert?' <b>!</b>':'')+'</span>','yard-plot');
   }).join('')+'</div>';
 }
 export function construction(s,plot) {
@@ -60,7 +63,8 @@ function bin(s,i,house) {
   const batch=s.ranch.batches.find(b=>b.house===house && b.slot===i),spec=recipes[batch?.recipe??'compost'];
   const left=batch?Math.max(0,batch.day+spec.days-s.day):null;
   return btn('process:'+i,art('composter')+
-    '<span>'+(batch?left?'Ещё '+left+' дн.':'Забрать '+icon('feed'):'Внести '+spec.inputs.manure+' '+icon('manure'))+'</span>','yard-plot');
+    '<span>'+(batch?left?left+' дн.':icon('check'):icon('plus')+spec.inputs.manure+icon('manure'))+'</span>','yard-plot',
+    'aria-label="Отсек '+(i+1)+' · '+(batch?left?'Осталось дней '+left:'Забрать компост':'Добавить навоз')+'"');
 }
 export function interior(s,ui) {
   const h=ui.house,list=residents(s,ui.houseId);

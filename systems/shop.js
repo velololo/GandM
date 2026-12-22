@@ -165,3 +165,23 @@ export function setPrice(s,{product,price}) {
   check(product!=='wheat' || price===1,'Закупщики пшеницы платят не более 1 ₽ за единицу');
   s.prices[product]=price;
 }
+
+// Cache reverse shortest-path trees by destination. Stock, payments and
+// customer positions do not affect a route. Never serialize the cache.
+let cached;
+export function navigation(s) {
+  const key=s.rows+'x'+s.columns+'|'+s.fixtures.filter(f=>f.cell!==null)
+    .map(f=>f.type+':'+f.cell+':'+f.turn).join(',');
+  if(cached?.key===key) return cached;
+  const walls=blocked(s),floor=reachable(s,walls),trees=new Map();
+  const size={rows:s.rows,columns:s.columns};
+  cached={key,floor,queue:[serviceCell(s),threshold(s),...floor.keys()],
+    towards(from,to) {
+      if(!trees.has(to)) {
+        if(trees.size>=32) trees.delete(trees.keys().next().value);
+        trees.set(to,flood(size,to,walls));
+      }
+      return trees.get(to).get(from);
+    }};
+  return cached;
+}

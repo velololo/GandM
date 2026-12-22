@@ -1,9 +1,11 @@
+import { species } from '../data/ranch.js';
+import { recipes } from '../data/factory.js';
+import { inventories } from './storage.js';
 import { commitments, schedule, forecastSupply } from './planning.js';
-import { sections } from './shop.js';
 import { wholesale as cfg } from '../data/balance.js';
 import { products, productAvailable, packId, formatsFor } from '../data/products.js';
 import { check, sum, nextID, pick, roll, log } from './utils.js';
-import { expireLots, objects, available, location, free, used } from './storage.js';
+import { expireLots, objects, available, free, used } from './storage.js';
 import { withdraw, put } from './inventory.js';
 import { recordSale } from './economy.js';
 
@@ -15,9 +17,14 @@ export const findContract=(s,id)=>s.contracts.find(o=>o.id===id);
 export const amount=o=>sum(o.lines,line=>line.payment);
 
 export function sources(s,line) {
-  return ['bag','store',...sections(s).map(p=>p.id)].flatMap(from=>location(s,from)
-    .filter(l=>l.product===line.product && available(l) && fresh(l,line))
-    .map(l=>({from,lot:l.id,quantity:available(l),age:l.age}))).sort((a,b)=>b.age-a.age);
+  const stock=[];
+  const add=(from,lots)=>{
+    for(const l of lots) if(l.product===line.product && available(l) && fresh(l,line))
+      stock.push({from,lot:l.id,quantity:available(l),age:l.age});
+  };
+  for(const key of inventories) add(key,s[key]);
+  for(const f of s.fixtures) if(f.cell!==null) for(const p of f.sections) add(p.id,p.lots);
+  return stock.sort((a,b)=>b.age-a.age);
 }
 const feasible=(s,p,lines)=>schedule(s,p,{lines,lots:[],due:s.day+cfg.leadDays});
 export function contractGoods(s,plan=commitments(s)) {
@@ -44,6 +51,19 @@ function offerLine(s,rng,p,scale,packed,plan,other=[]) {
 }
 // Generate once per morning using a separate stream. Browsing the board never
 // consumes simulation randomness or changes an accepted price.
+function productionVolumes(plan) {
+  const values={};
+  const add=(id,n)=>{values[id]=(values[id]??0)+n;};
+  for(const l of [...plan.harvests,...plan.stock]) add(products[l.id].base??l.id,l.n*(products[l.id].units??1));
+  for(const a of plan.herd) add(species[a.type].product,species[a.type].yield);
+  for(const r of Object.values(recipes)) {
+    const slots=plan.slots[r.machine];
+    if(!slots) continue;
+    const loads=r.id==='meat'?Math.min(plan.pigs.length,slots.length):sum(slots,l=>l.load);
+    for(const [id,n] of Object.entries({...r.outputs,...r.byproducts})) if(products[id]) add(id,n*loads);
+  }
+  return values;
+}
 export function refreshContracts(s) {
   for(const order of s.contracts) {
     if(order.status==='completed') continue;
@@ -62,12 +82,18 @@ export function refreshContracts(s) {
   if(!plan) return;
   const rng={rng:(s.rng^Math.imul(s.day,0x9e3779b9))>>>0};
   const pool=contractGoods(s,plan);
-  const scale=1+s.levels.beds*.25+s.orchard.length*.025+s.ranch.animals.length*.025;
-  for(let i=0;i<cfg.offers && pool.length;i++) {
-    const p=pick(rng,pool);
-    const lines=[offerLine(s,rng,p,scale,i===1,plan)];
-    if(i===1 && pool.length>1) {
-      const second=offerLine(s,rng,pick(rng,pool.filter(q=>q!==p)),scale,false,plan,lines);
+  const volumes=productionVolumes(plan);
+  const volume=p=>volumes[p.id]??0;
+  const scale=p=>1+Math.pow(volume(p)/12,.9);
+  const count=Math.min(cfg.maxOffers,cfg.offers+Math.floor(sum(pool,volume)/250));
+  for(let i=0;i<count && pool.length;i++) {
+    // Additional wholesale buyers favour larger available product groups.
+    const options=i<cfg.offers?pool:pool.flatMap(p=>Array(1+Math.floor(Math.log2(1+volume(p)))).fill(p));
+    const p=pick(rng,options);
+    const lines=[offerLine(s,rng,p,scale(p),i%2===1,plan)];
+    if(i%2===1 && pool.length>1) {
+      const other=pick(rng,pool.filter(q=>q!==p));
+      const second=offerLine(s,rng,other,scale(other),false,plan,lines);
       if(second) lines.push(second);
     }
     s.contracts.push({id:nextID(s),client:pick(rng,cfg.clients),status:'offer',day:s.day,
@@ -98,13 +124,13 @@ export function contract(s,{id,action,from,lot,quantity,to,confirm}) {
     return;
   }
   if(action==='returnAll') {
-    check(['bag','store'].includes(to) && order.lots.length && free(s,to)>=used(order.lots),'Недостаточно места');
+    check(inventories.includes(to) && order.lots.length && free(s,to)>=used(order.lots),'Недостаточно места');
     for(const l of [...order.lots]) contract(s,{id,action:'return',lot:l.id,to});
     return;
   }
   if(action==='return') {
     const l=order.lots.find(x=>x.id===lot);
-    check(l && ['bag','store'].includes(to));
+    check(l && inventories.includes(to));
     put(s,to,l.product,l.day,l.quantity,l.cost,l.age,l.pack,l.pack?l.id:null);
     order.lots.splice(order.lots.indexOf(l),1);
     if(['expired','cancelled'].includes(order.status) && !order.lots.length) s.contracts.splice(s.contracts.indexOf(order),1);

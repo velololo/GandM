@@ -1,17 +1,17 @@
-import { recipes, machines, factoryLand, pigGrowth } from '../data/factory.js';
+import { recipes, machines, factoryLand, pigGrowth, nextLevel, machineLevel, lineCount } from '../data/factory.js';
 import { products, plant } from '../data/products.js';
 import { check, positive, sum, nextID, log } from './utils.js';
 import { mature, hygiene } from './ranch.js';
 import { spend, writeOff } from './economy.js';
 import { withdraw, put, makeSupply, useSupply } from './inventory.js';
-import { used, free } from './storage.js';
+import { used, free, inventories, oldest, available } from './storage.js';
 import { beginBatch, takeBatch, distribute, readyDay, daysLeft } from './processing.js';
 
 export const emptyFactory=()=>({camera:{x:0,y:0,zoom:1},plots:Array(factoryLand.plots).fill(null),machines:[],batches:[]});
 export const machine=(s,id)=>s.factory.machines.find(m=>m.id===id);
 export function factoryUpgrade(s,id) {
   if(id==='factoryLand') s.factory.plots.push(...Array(factoryLand.extra).fill(null));
-  if(Object.hasOwn(machines,id)) s.factory.machines.push({id:nextID(s),type:id});
+  if(Object.hasOwn(machines,id)) s.factory.machines.push({id:nextID(s),type:id,level:0});
 }
 export function installMachine(s,{id,plot}) {
   const plots=s.factory.plots;
@@ -37,11 +37,11 @@ export function eligible(recipe,product,format) {
 export function planJob(s,{house,slot,recipe,inputs=[],format,animal}) {
   const spec=recipes[recipe],m=machine(s,house);
   check(m && s.factory.plots.includes(house) && spec?.machine===m.type && s.levels[spec.requires]);
-  check(Number.isInteger(slot) && slot>=0 && slot<machines[m.type].slots &&
+  check(Number.isInteger(slot) && slot>=0 && slot<lineCount(m) &&
     !s.factory.batches.some(b=>b.house===house && b.slot===slot),'Нет свободного места');
   check(Array.isArray(inputs) && new Set(inputs.map(x=>x.id)).size===inputs.length);
   const lots=inputs.map(({from,id,quantity})=>{
-    check(['bag','store'].includes(from) && positive(quantity));
+    check(inventories.includes(from) && positive(quantity));
     const l=s[from].find(b=>b.id===id);
     check(l && eligible(spec,l.product,format) && l.age<products[l.product].life &&
       l.quantity-l.reserved>=quantity,'Сырьё недоступно');
@@ -51,7 +51,7 @@ export function planJob(s,{house,slot,recipe,inputs=[],format,animal}) {
   let factor=1,expense=spec.expense,pig;
   if(recipe==='mix') {
     factor=n/spec.inputs.plants;
-    check(positive(factor) && factor<=spec.max,'Нужно от 3 до 36 шт., кратно трём');
+    check(positive(factor) && factor<=machineLevel(m).load,'Нужно от 3 до '+3*machineLevel(m).load+' шт., кратно трём');
     expense*=factor;
   } else if(recipe==='pack') {
     const p=products[format];
@@ -62,8 +62,11 @@ export function planJob(s,{house,slot,recipe,inputs=[],format,animal}) {
     check(!n && pig && mature(pig),'Выберите зрелую свинью');
     factor=meatFactor(pig);
   } else {
+    factor=n/sum(Object.values(spec.inputs),q=>q);
+    check(positive(factor) && factor<=machineLevel(m).load,'Превышена загрузка линии или нарушены пропорции');
     for(const [item,count] of Object.entries(spec.inputs))
-      check(sum(lots,l=>l.product===item?l.quantity:0)===count,'Проверьте количество сырья');
+      check(sum(lots,l=>l.product===item?l.quantity:0)===count*factor,'Проверьте количество сырья');
+    expense*=factor;
   }
   check(s.cash>=expense,'Недостаточно денег на обработку');
   return {spec,lots,expense,pig,factor};
@@ -102,10 +105,12 @@ export function outputAge(s,b,l) {
   return (l.age??0)+s.day-readyDay(b);
 }
 export function collectJob(s,{id,to='bag'}) {
-  check(['bag','store'].includes(to));
-  const batch=takeBatch(s,s.factory.batches,id);
+  check(inventories.includes(to));
+  const batch=s.factory.batches.find(b=>b.id===id);
+  check(batch && !daysLeft(s,batch),'Партия ещё не готова');
   const needed=sum(batch.outputs,l=>products[l.item]?l.quantity*(products[l.item].units??1):0);
   check(free(s,to)>=needed,'Нужно свободных мест · '+needed);
+  takeBatch(s,s.factory.batches,id);
   for(const l of batch.outputs) {
     if(products[l.item]) put(s,to,l.item,l.day??readyDay(batch),l.quantity,l.cost,outputAge(s,batch,l),l.pack);
     else makeSupply(s,l.item,l.quantity,l.cost);
@@ -132,4 +137,95 @@ export function unpack(s,{from,id}) {
   const {base,units,content,material,operation}=lot.pack;
   put(s,from,base,lot.day,units,content,lot.age);
   writeOff(s,material+operation);
+}
+
+export function expandMachine(s,{id}) {
+  const m=machine(s,id),next=m && nextLevel(m);
+  check(next,'Нет следующего уровня');
+  spend(s,next.price,'factory');
+  m.level++;
+}
+
+export const machineRecipes=m=>Object.values(recipes).filter(r=>r.machine===m.type);
+export function lineInputs(spec,load,format) {
+  if(spec.id==='pack') {
+    const p=products[format];
+    check(p?.base,'Выберите упаковку');
+    return {[p.base]:p.units};
+  }
+  return Object.fromEntries(Object.entries(spec.inputs).map(([id,n])=>[id,n*load]));
+}
+
+// A preview consumes a private ledger, never actual batches or animal IDs.
+// Input ordering and cost remainder match withdraw() on each consecutive line.
+export function planLines(s,{house,recipe,quantity,from='any',load=1,format}) {
+  const m=machine(s,house),spec=recipes[recipe];
+  check(m && s.factory.plots.includes(house) && spec?.machine===m.type && s.levels[spec.requires]);
+  check(positive(load) && load<=machineLevel(m).load && positive(quantity) && quantity<=lineCount(m));
+  check(from==='any' || inventories.includes(from));
+  const required=lineInputs(spec,load,format);
+  const expense=spec.expense*load;
+  const occupied=new Set(s.factory.batches.filter(b=>b.house===house).map(b=>b.slot));
+  const stock=(from==='any'?inventories:[from]).flatMap(key=>s[key].map(l=>
+    ({...l,from:key,free:available(l)}))).sort(oldest);
+  const pigs=s.ranch.animals.filter(mature);
+  const material=recipe==='pack'?products[format].format:null;
+  const packaging=material?sum(s.supplies,l=>l.item===material?l.quantity:0):0;
+  let reason='Нет свободных линий';
+  const jobs=[],inputs={},outputs={};
+  for(let slot=0;slot<lineCount(m) && jobs.length<quantity;slot++) {
+    if(occupied.has(slot)) continue;
+    if((jobs.length+1)*expense>s.cash) {reason='Недостаточно денег';break;}
+    if(material && packaging<=jobs.length) {reason='Не хватает тары';break;}
+    const job={house,recipe,slot,inputs:[]};
+    if(material) job.format=format;
+    if(recipe==='meat') {
+      const pig=pigs[jobs.length];
+      if(!pig) {reason='Не хватает зрелых свиней';break;}
+      job.animal=pig.id;
+    } else {
+      for(const [id,n] of Object.entries(required)) {
+        let left=n;
+        for(const l of stock) {
+          if(!l.free || (id==='plants'?!plant(products[l.product]):id!==l.product)) continue;
+          const count=Math.min(l.free,left);
+          job.inputs.push({from:l.from,id:l.id,quantity:count});
+          l.free-=count;
+          left-=count;
+          if(!left) break;
+        }
+        if(left) {reason='Не хватает сырья';break;}
+      }
+      if(reason==='Не хватает сырья') break;
+    }
+    const plan=planJob(s,job);
+    for(const l of plan.lots) inputs[l.product]=(inputs[l.product]??0)+l.quantity;
+    if(job.animal) inputs.pig=(inputs.pig??0)+1;
+    if(material) inputs[material]=(inputs[material]??0)+1;
+    const out=material?[{item:format,quantity:1}]:distribute(spec,0,plan.factor);
+    for(const l of out) outputs[l.item]=(outputs[l.item]??0)+l.quantity;
+    jobs.push(job);
+  }
+  return {jobs,inputs,outputs,expense:jobs.length*expense,reason:jobs.length<quantity?reason:''};
+}
+export function startLines(s,{options,confirm,expected}) {
+  const plan=planLines(s,options);
+  check(confirm===true && plan.jobs.length && JSON.stringify(plan)===expected,'Обновите расчёт загрузки');
+  for(const job of plan.jobs) startJob(s,{...job,confirm:true});
+  return 'Запущено линий · '+plan.jobs.length;
+}
+export function collectLines(s,{house,ids,to}) {
+  check(inventories.includes(to) && machine(s,house));
+  const ready=s.factory.batches.filter(b=>b.house===house && !daysLeft(s,b)).sort((a,b)=>a.slot-b.slot);
+  const selected=ids===undefined?ready:ready.filter(b=>ids.includes(b.id));
+  check(selected.length && (!ids || ids.length===selected.length),'Обновите список готовых партий');
+  let done=0;
+  for(const batch of selected) {
+    const n=sum(batch.outputs,l=>products[l.item]?l.quantity*(products[l.item].units??1):0);
+    if(free(s,to)<n) continue;
+    collectJob(s,{id:batch.id,to});
+    done++;
+  }
+  check(done,'Недостаточно места для целой партии');
+  return 'Собрано партий · '+done+' из '+selected.length+(done<selected.length?' · не хватает места':'');
 }

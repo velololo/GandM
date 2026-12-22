@@ -3,7 +3,7 @@ import { products, productAvailable, baseId, units } from '../data/products.js';
 import { soil, cleanliness } from './cleaning.js';
 import { available } from './storage.js';
 import { settleUnit } from './inventory.js';
-import { access, reachable, owner, entrance, threshold, queueCells, route } from './shop.js';
+import { access, navigation, owner, entrance, threshold, serviceCell } from './shop.js';
 import { offerings, assortment, acceptance, budgets, traffic, missed } from './demand.js';
 import { nextID, rand, roll, between, pick, sum, clamp, log } from './utils.js';
 
@@ -12,7 +12,7 @@ export const queue=s=>line(s).filter(c=>c.stage==='queue');
 export const total=c=>sum(c.basket,l=>l.price);
 export function queueHead(s) {
   const c=line(s)[0];
-  return c?.stage==='queue' && c.cell===queueCells(s)[0]?c:undefined;
+  return c?.stage==='queue' && c.cell===serviceCell(s)?c:undefined;
 }
 function wish(s,items) {
   const weight=id=>s.market.goods[id].demand;
@@ -92,18 +92,18 @@ export function depart(s,c,paid) {
   s.rating=clamp(s.rating+(score-cfg.neutral)*cfg.reputationStep,1,5);
   Object.assign(c,{stage:'exit',ticket:0,basket:[],scanned:0,change:[],tender:0,request:null,target:null});
 }
-function step(s,c,goals) {
-  const path=route(s,c.cell,goals);
-  if(path.length>1) {
-    c.cell=path[1];
+function step(s,c,goal,nav) {
+  const next=nav.towards(c.cell,goal);
+  if(next!=null) {
+    c.cell=next;
     if(c.cell<s.rows*s.columns && !c.tracked && (rand(s)<cfg.trackChance || c.stage==='exit')) {
       soil(s,c.cell);
       c.tracked=true;
     }
   }
-  return goals.includes(c.cell);
+  return c.cell===goal;
 }
-function search(s,c) {
+function search(s,c,nav) {
   if(!c.request) {
     if(c.cursor>=c.wants.length || c.basket.length===c.capacity) {
       if(!c.basket.length) return depart(s,c,false);
@@ -126,27 +126,27 @@ function search(s,c) {
     c.browse=time.browse;
   }
   const f=owner(s,p.id);
-  const floor=reachable(s);
+  const floor=nav.floor;
   const target=access(s,f,p).find(cell=>floor.has(cell));
-  if(step(s,c,[target]) && --c.browse<=0) choose(s,c,p);
+  if(step(s,c,target,nav) && --c.browse<=0) choose(s,c,p);
 }
 export function visit(s) {
-  const positions=queueCells(s), waiting=line(s);
+  const nav=navigation(s), positions=nav.queue, waiting=line(s);
   for(const c of [...s.customers]) {
     switch(c.stage) {
       case 'entry': c.cell=entrance(s);c.stage='search';break;
-      case 'search': search(s,c);break;
+      case 'search': search(s,c,nav);break;
       case 'walk':
       case 'queue': {
         const index=waiting.indexOf(c);
-        if(step(s,c,[positions[Math.min(index,positions.length-1)]])) c.stage='queue';
+        if(step(s,c,positions[Math.min(index,positions.length-1)],nav)) c.stage='queue';
         if(c.stage==='queue' && --c.left<=0) depart(s,c,false);
         break;
       }
       case 'exit':
         if(c.cell===threshold(s)) s.customers.splice(s.customers.indexOf(c),1);
         else if(c.cell===entrance(s)) c.cell+=s.columns;
-        else step(s,c,[threshold(s)]);
+        else step(s,c,threshold(s),nav);
     }
   }
 }

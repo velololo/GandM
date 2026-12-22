@@ -51,6 +51,7 @@ export function art(id,cls='') {
 }
 const ranchIcons={ranch:'barn',yard:'pasture',ration:'grain',gather:'eggs',drink:'water',clean:'broom',inspect:'info'};
 export function icon(name, cls='') {
+  if(name==='fridge') return '<i class="pixel" style="background:url(assets/shop/fridge.svg) center/contain no-repeat"></i>';
   const p=products[name];
   if(p?.base) return `<i class="pixel livestock-icon parcel-art ${cls}">${art(p.format)}${icon(p.base)}</i>`;
   if(industrial.has(name)) return `<i class="pixel livestock-icon ${cls}">${art(name)}${name==='pig'?art('pigHead'):''}</i>`;

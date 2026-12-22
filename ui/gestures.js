@@ -21,6 +21,7 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
   const pointers=new Map();
   let hand=null,multi=false,ghost=null,raf=0,pending=[];
   function clear() {
+    if(hand?.changed && !hand.finished) finish(hand);
     if(hand?.mode==='rebuild' && hand.moved && !hand.released) movePreview(hand.previous);
     cancelAnimationFrame(raf);
     raf=0;
@@ -72,7 +73,7 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     const stall=e.target.closest('.stall[data-animal]');
     const key=stall && currentArea(ui).tool==='clean'?'touch:'+stall.dataset.animal+':clean':e.target.closest('button')?.dataset.action;
     const area=currentArea(ui);
-    const action=key==='contracts'||key==='go:register'?'tap':scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
+    const action=key==='zones'||key==='contracts'||key==='go:register'?'tap':scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
     const pan=scene && (area.pan || (action==='farm' && area.tool==='yard') || (action==='farm'&&!key) || (['tap','rebuild'].includes(action)&&!key));
     const tool=area?.tool;
     hand={key,tool,mode:pan?'pan':action,first:p,last:p,seen:new Set(),moved:false,hit:false,
@@ -187,9 +188,10 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
           else if(h.key.startsWith('part:') && drop?.closest('.stock-tray')) run('take:drag:'+h.key.split(':')[1]);
         }
         if(h.mode==='rebuild') h.released=true;
-        if(!h.moved && h.key && (h.key==='contracts'||h.key==='go:register'||['object','tap','rebuild'].includes(h.mode))) run(h.key);
+        if(!h.moved && h.key && (h.key==='zones'||h.key==='contracts'||h.key==='go:register'||['object','tap','rebuild'].includes(h.mode))) run(h.key);
       }
       if(raf) {cancelAnimationFrame(raf);draw();}
+      h.finished=true;
       finish(h);
     }
     pointers.delete(e.pointerId);

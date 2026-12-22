@@ -1,6 +1,6 @@
 import { check } from './utils.js';
 import { useSupply, put } from './inventory.js';
-import { free } from './storage.js';
+import { free, inventories } from './storage.js';
 
 export const yieldOf=(spec,plot)=>Math.round(spec.yieldCount*(plot.fed?1+spec.bonus:1));
 
@@ -17,7 +17,7 @@ export function compost(s,plot,growing) {
   plot.fed=true;
 }
 
-export function collect(s,plot,product,count) {
-  check(free(s,'bag')>=count,`Освободите рюкзак. Нужно ${count} мест`);
-  put(s,'bag',product,s.day,count,plot.cost);
+export function collect(s,plot,product,count,to='bag') {
+  check(inventories.includes(to) && free(s,to)>=count,`Освободите ${to==='bag'?'рюкзак':'место на складе'}. Нужно ${count} мест`);
+  put(s,to,product,s.day,count,plot.cost);
 }

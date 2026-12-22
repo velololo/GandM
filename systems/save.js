@@ -1,4 +1,7 @@
-import { factoryUpgrades, machines, factoryLand, pigGrowth } from '../data/factory.js';
+import { limits, zoneSizes } from '../data/scale.js';
+import { zoneCount } from './zones.js';
+import { bedCount } from './progression.js';
+import { factoryUpgrades, machines, factoryLand, pigGrowth, machineLevel, lineCount } from '../data/factory.js';
 import { eligible, machine, outputAge } from './factory.js';
 import { daysLeft, distribute } from './processing.js';
 import { missing, reviewLegacy } from './contracts.js';
@@ -21,12 +24,13 @@ import { changeGiven } from './checkout.js';
 import { stains, pattern } from './cleaning.js';
 import { positive } from './utils.js';
 
-import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7 } from './migrations.js';
+import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  8: migrateV8,
   7: migrateV7,
   6: migrateV6,
   5: migrateV5,
@@ -44,7 +48,7 @@ const bool = n => typeof n==='boolean';
 const list = (v, max=1e6) => Array.isArray(v) && v.length<=max;
 const map = v => v && typeof v==='object' && !Array.isArray(v);
 const known = (obj,key) => typeof key==='string' && Object.hasOwn(obj,key);
-const slowestAge=Math.min(...Object.values(fixtures).map(f=>f.preservation));
+const slowestAge=Math.min(equipment.coldRoom.preservation,...Object.values(fixtures).map(f=>f.preservation));
 const validCost = n => nat(n) && n<=1e13;
 const bounded = (n,min,max) => Number.isFinite(n) && n>=min && n<=max;
 function checkLedger(stat, day) {
@@ -86,7 +90,7 @@ function checkOrchard(s) {
 }
 export function validate(s) {
   verify(s.version===VERSION && map(s.cart.items) && nat(s.cart.revision) &&
-    Object.entries(s.cart.items).every(([key,n])=>known(offers,key) && positive(n) && n<=(offers[key].max??99)));
+    Object.entries(s.cart.items).every(([key,n])=>known(offers,key) && positive(n) && n<=(offers[key].max??limits.order)));
   const options = s.settings;
   verify([0.85,1,1.15,1.3].includes(options.scale) && time.speeds.includes(options.speed) &&
     bounded(options.volume,0,1) && bool(options.animations) && ['light','dark'].includes(options.theme) &&
@@ -102,6 +106,7 @@ export function validate(s) {
     for (const [id,item] of Object.entries(registry)) verify(nat(levels[id]) && levels[id]<=item.max);
   }
   checkOrchard(s);
+  verify(siteLimit(s)<=limits.orchard);
   verify(typeof s.market.label==='string');
   verify(map(s.market.goods) && Object.keys(s.market.goods).every(id=>known(products,id)));
   for (const id of Object.keys(products)) {
@@ -114,7 +119,7 @@ export function validate(s) {
     verify(positive(s.prices[id]) && s.prices[id]<=market.priceLimit && bounded(s.market.goods[id].demand,0.01,100));
   }
   for (const id of Object.keys(catalogue)) checkQuote(s.market.supplies[id]);
-  verify(list(s.beds) && s.beds.length===start.beds+s.levels.beds*upgrades.beds.amount);
+  verify(list(s.beds,limits.garden) && s.beds.length===bedCount(s));
   for (const b of s.beds) {
     verify(bool(b.tilled) && bool(b.fed) && nat(b.growth) && nat(b.water) && nat(b.cycles) && validCost(b.cost));
     if (b.crop===null) verify(!(b.growth || b.water || b.fed || b.cost || b.cycles));
@@ -123,12 +128,17 @@ export function validate(s) {
   }
   verify(list(s.supplies) && list(s.orders));
   const pending = {...s.gear};
+  const ordered=new Set();
   for (const [batches,order] of [[s.supplies,false],[s.orders,true]]) {
     for (const b of batches) {
       verify(known(catalogue,b.item) && positive(b.quantity) && validCost(b.unit));
       if(b.cost!==undefined) verify(!order && catalogue[b.item].category==='fodder' && b.unit===0 && validCost(b.cost));
       if(species[b.item]) verify(order && places(s,species[b.item].requires));
       if(catalogue[b.item].category==='sapling') verify(s.levels[catalogue[b.item].requires]);
+      if(order) {
+        verify(!ordered.has(b.item) && b.quantity<=limits.order);
+        ordered.add(b.item);
+      }
       if (order) verify(b.day===s.day+1 && b.unit===s.market.supplies[b.item].price);
       if (known(equipment,b.item)) verify(order && (pending[b.item]+=b.quantity)<=equipment[b.item].max);
     }
@@ -137,6 +147,7 @@ export function validate(s) {
     if(item.previous && pending[id]) verify(s.gear[item.previous]);
     if(item.path && pending[id] && item.requires) verify(s.levels[item.requires]);
   }
+  verify(Object.keys(fixtures).reduce((n,k)=>n+pending[k],0)<=limits.fixtures);
   const ids = new Set(), lots = new Map();
   function unique(id) {
     verify(positive(id) && id<=s.sequence && !ids.has(id));
@@ -165,6 +176,17 @@ export function validate(s) {
   checkContracts(s,unique,inventory);
   inventory('bag',s.bag);
   inventory('store',s.store);
+  inventory('cold',s.cold);
+  verify(map(s.zones));
+  for(const [area,z] of Object.entries(s.zones)) {
+    verify(Object.hasOwn(zoneSizes,area) && map(z) && map(z.views) && nat(z.page) && z.page<zoneCount(s,area));
+    for(const [key,v] of Object.entries(z.views)) {
+      verify(String(+key)===key && nat(+key) && +key<zoneCount(s,area) && map(v) &&
+        (v.name===undefined || typeof v.name==='string' && v.name.length<=32) &&
+        (v.camera===undefined || map(v.camera) && bounded(v.camera.zoom,1,2.6) &&
+          bounded(v.camera.x,0,1e7) && bounded(v.camera.y,0,1e7)));
+    }
+  }
   const sectionIDs=new Set();
   for(const f of s.fixtures) {
     unique(f.id);
@@ -230,7 +252,7 @@ export function validate(s) {
 export function decode(text) {
   let s = JSON.parse(text);
   if (!positive(s?.version) || s.version>VERSION) throw new Error('Версия сохранения не поддерживается');
-  const legacy=s.version<VERSION;
+  const legacy=s.version<8;
   while (s.version<VERSION) s=migrations[s.version](s);
   validate(s);
   if(legacy) reviewLegacy(s);
@@ -318,12 +340,12 @@ function checkFactory(s,unique) {
   const f=s.factory;
   verify(bounded(f.camera.zoom,1,2.6) && bounded(f.camera.x,0,1e7) && bounded(f.camera.y,0,1e7));
   verify(list(f.plots) && f.plots.length===factoryLand.plots+factoryLand.extra*s.levels.factoryLand &&
-    list(f.machines) && list(f.batches));
+    list(f.machines,limits.machines) && list(f.batches));
   for(const [id,spec] of Object.entries(factoryUpgrades))
     if(s.levels[id] && spec.requires) verify(s.levels[spec.requires]);
   for(const m of f.machines) {
     unique(m.id);
-    verify(known(machines,m.type));
+    verify(known(machines,m.type) && nat(m.level) && !!machineLevel(m));
   }
   for(const id of Object.keys(machines)) verify(f.machines.filter(m=>m.type===id).length===s.levels[id]);
   const ids=f.plots.filter(id=>id!==null);
@@ -333,7 +355,7 @@ function checkFactory(s,unique) {
     unique(b.id);
     const m=machine(s,b.house),key=b.house+':'+b.slot;
     verify(m && ids.includes(b.house) && known(recipes,b.recipe) && recipes[b.recipe].machine===m.type &&
-      positive(b.day) && b.day<=s.day && nat(b.slot) && b.slot<machines[m.type].slots && !slots.has(key) &&
+      positive(b.day) && b.day<=s.day && nat(b.slot) && b.slot<lineCount(m) && !slots.has(key) &&
       validCost(b.cost) && validCost(b.expense) && b.cost>=b.expense && list(b.outputs) && b.outputs.length);
     slots.add(key);
     const spec=recipes[b.recipe];
@@ -352,11 +374,13 @@ function checkFactory(s,unique) {
     if(b.recipe!=='meat' && b.recipe!=='pack') verify(inputCost+b.expense===b.cost);
     if(b.recipe==='mix') {
       factor=b.outputs[0].quantity;
-      verify(positive(factor) && factor<=spec.max && inputCount===factor*spec.inputs.plants);
+      verify(positive(factor) && factor<=machineLevel(m).load && inputCount===factor*spec.inputs.plants);
     } else if(!['meat','pack'].includes(b.recipe)) {
-      for(const [item,q] of Object.entries(spec.inputs)) verify(objects(b.inputs.filter(l=>l.product===item))===q);
+      factor=inputCount/Object.values(spec.inputs).reduce((n,q)=>n+q,0);
+      verify(positive(factor) && factor<=machineLevel(m).load);
+      for(const [item,q] of Object.entries(spec.inputs)) verify(objects(b.inputs.filter(l=>l.product===item))===q*factor);
     }
-    verify(b.expense===spec.expense*100*(b.recipe==='mix'?factor:1));
+    verify(b.expense===spec.expense*100*(b.recipe==='meat'?1:factor));
     if(b.recipe==='pack') {
       const l=b.outputs[0];
       verify(b.outputs.length===1 && known(s.market.goods,l.item) && products[l.item].base &&

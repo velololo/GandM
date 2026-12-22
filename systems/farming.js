@@ -16,7 +16,7 @@ export function stage(b) {
   if (thirsty(b)) return b.growth ? 'Нужен полив' : 'Посеяно · нужен полив';
   return 'Растёт';
 }
-export function farm(s, {index, tool, seed}) {
+export function farm(s, {index, tool, seed, to}) {
   const bed = s.beds[index];
   check(bed);
   switch (tool) {
@@ -37,7 +37,7 @@ export function farm(s, {index, tool, seed}) {
       check(ripe(bed), 'Урожай ещё не созрел');
       const count = harvestSize(bed);
       const c = crops[bed.crop];
-      collect(s,bed,bed.crop,count);
+      collect(s,bed,bed.crop,count,to);
       const again = bed.cycles < c.repeat;
       s.beds[index] = again ? {...emptyBed(true),crop:c.id,cycles:bed.cycles+1} : emptyBed();
       return `+${count} · ${c.name}`;

@@ -1,3 +1,4 @@
+import { storeKeys, storeNames } from '../systems/storage.js';
 import { products, baseId } from '../data/products.js';
 import { missing, fresh, complete, amount, sources } from '../systems/contracts.js';
 import { free, used } from '../systems/storage.js';
@@ -53,25 +54,26 @@ function requirement(s,o,line) {
       row('Не хватает',Math.max(0,need+stale-stock)+unit)}
     ${stale?'<small class="warn">Верните партии, которые потеряли свежесть.</small>':''}
     ${o.status==='active' && need && stock?btn('reserve:'+o.id+':'+source.lot+':'+from,
-      icon(from==='bag'?'bag':from==='store'?'crate':'shelf')+'Взять партию · '+Math.min(need,source.quantity)+unit,'soft'):''}
+      icon(from==='bag'?'bag':from==='store'?'crate':from==='cold'?'fridge':'shelf')+'Взять партию · '+Math.min(need,source.quantity)+unit,'soft'):''}
   </section>`;
 }
 export function dispatchArea(s,o) {
-  const returns=o.lots.length>1?'<div class="actions">'+['bag','store'].map(to=>
-    btn('returnAll:'+o.id+':all:'+to,icon(to==='bag'?'bag':'crate')+'Вернуть всё','soft',
-      disabled(free(s,to)<used(o.lots))+' title="Вернуть всё '+(to==='bag'?'в рюкзак':'на склад')+'"')).join('')+'</div>':'';
+  const returns=o.lots.length>1?'<div class="actions">'+storeKeys(s).map(to=>
+    btn('returnAll:'+o.id+':all:'+to,icon(to==='bag'?'bag':to==='cold'?'fridge':'crate')+'Вернуть всё','soft',
+      disabled(free(s,to)<used(o.lots))+' title="Вернуть всё '+storeNames[to]+'"')).join('')+'</div>':'';
   const active=o.status==='active',reserved=o.lots.map(l=>{
     const line=o.lines.find(x=>x.product===l.product);
     return `<div class="shipment ${fresh(l,line)?'':'warn'}">${icon(l.product)}
       <span>${goods(l)} · ${quantity(l)}<small>Осталось ${products[l.product].life-l.age} дн.</small></span>
       ${btn('restore:'+o.id+':'+l.id+':bag',icon('bag'),'soft','title="Вернуть в рюкзак"')}
-      ${btn('restore:'+o.id+':'+l.id+':store',icon('crate'),'soft','title="Вернуть на склад"')}</div>`;
+      ${btn('restore:'+o.id+':'+l.id+':store',icon('crate'),'soft','title="Вернуть на склад"')}
+      ${s.gear.coldRoom?btn('restore:'+o.id+':'+l.id+':cold',icon('fridge'),'soft','title="Вернуть в холодильную камеру"'):''}</div>`;
   }).join('');
   return modal(o.client+' · '+rub(amount(o)),btn('contracts','Все заказы','soft')+
     row(labels[status(o)],'Срок · день '+o.due)+o.lines.map(l=>requirement(s,o,l)).join('')+
     (active?btn('prepare:'+o.id,'Подготовить доступное','primary',
       disabled(!o.lines.some(l=>missing(o,l) && sources(s,l).length)))+
-      '<small>Из рюкзака, со склада и с витрин. Резерв покупателей сохраняется.</small>':'')+
+      '<small>Из рюкзака, со складов и с витрин. Резерв покупателей сохраняется.</small>':'')+
 
     (active?btn('ship:'+o.id,'Отгрузить за '+rub(amount(o)),'primary',disabled(!complete(o)))+
       (o.canCancel?'<small>По старым условиям поставка может быть невыполнима. После отмены товары останутся в зоне отгрузки.</small>'+

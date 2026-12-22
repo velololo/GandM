@@ -1,5 +1,5 @@
 import { rebuildIssue } from './shop.js';
-import { free, used, oldest } from './storage.js';
+import { inventories, free, used, oldest } from './storage.js';
 import { check } from './utils.js';
 
 export function removalPlan(s,id) {
@@ -10,13 +10,13 @@ export function removalPlan(s,id) {
   check(f && f.cell!==null,'Оборудование не установлено');
   const lots=f.sections.flatMap(p=>p.lots);
   check(lots.every(l=>!l.reserved),'Есть резерв покупателя');
-  return {f,lots,count:used(lots),space:{store:free(s,'store'),bag:free(s,'bag')}};
+  return {f,lots,count:used(lots),space:Object.fromEntries(inventories.map(k=>[k,free(s,k)]))};
 }
 
 export function dismantle(s,{id,to}) {
   const {f,lots,count,space}=removalPlan(s,id);
   if(count) {
-    check(to==='store'||to==='bag','Выберите склад или рюкзак');
+    check(inventories.includes(to),'Выберите склад или рюкзак');
     check(space[to]>=count,`Недостаточно места. Нужно ${count}, свободно ${space[to]}`);
     // Transfer whole batches with their original IDs. No split, rounding or new age.
     s[to].push(...lots);

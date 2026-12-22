@@ -1,3 +1,4 @@
+import { inventories } from './storage.js';
 import { check, nextID, positive, sum } from './utils.js';
 import { location, roomFor, available, oldest } from './storage.js';
 
@@ -92,7 +93,7 @@ export function stock(s,{from,to,product,quantity}) {
 
 // Only shipments can draw directly from displays. Customer reservations stay put.
 export function withdraw(s,{from,id,quantity},shipment=false) {
-  check((['bag','store'].includes(from) || (shipment && typeof from==='number')) && positive(quantity));
+  check((inventories.includes(from) || (shipment && typeof from==='number')) && positive(quantity));
   const lots=location(s,from),lot=lots.find(l=>l.id===id);
   check(lot && available(lot)>=quantity && lot.age<products[lot.product].life,'Проверьте количество и срок хранения');
   const cost=Math.floor(lot.cost*quantity/lot.quantity);
@@ -101,4 +102,19 @@ export function withdraw(s,{from,id,quantity},shipment=false) {
   remove(lots,lot,quantity,cost);
   if(!lots.length && typeof from==='number') section(s,from).product=null;
   return piece;
+}
+
+// A group move is a sequence of ordinary lot splits. Whole packs never split.
+export function transferStock(s,{from,to,product}) {
+  check(inventories.includes(from) && inventories.includes(to) && from!==to);
+  let count=0;
+  for(const l of [...s[from]]) {
+    if(product && l.product!==product) continue;
+    const n=Math.min(available(l),roomFor(s,to,l.product));
+    if(!n) continue;
+    move(s,{from,to,id:l.id,quantity:n});
+    count+=n*(products[l.product].units??1);
+  }
+  check(count,'Нет доступного товара или свободного места');
+  return 'Перенесено · '+count+' шт.';
 }

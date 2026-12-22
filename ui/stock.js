@@ -1,3 +1,5 @@
+import { destinations } from './zones.js';
+import { storeKeys, storeNames } from '../systems/storage.js';
 import { fixtures } from '../data/equipment.js';
 import { fits, section, sections, owner, rebuildIssue } from '../systems/shop.js';
 import { sum } from '../systems/utils.js';
@@ -13,17 +15,16 @@ import { unlocked } from '../systems/farming.js';
 import { needsAid } from '../systems/suppliers.js';
 import { panel, card, modal, btn, icon, rub, money, row, num, disabled, escape } from './common.js';
 
-const places=s=>['bag','store',...s.fixtures.filter(f=>f.cell!==null).flatMap(f=>f.sections.map(p=>p.id))];
+const places=s=>[...storeKeys(s),...s.fixtures.filter(f=>f.cell!==null).flatMap(f=>f.sections.map(p=>p.id))];
 function nameOf(s,key) {
-  if(key==='bag'||key==='store') return key==='bag'?'Рюкзак':'Склад';
+  if(storeNames[key]) return storeNames[key];
   const f=owner(s,key);
   return fixtures[f.type].name+' №'+(s.fixtures.indexOf(f)+1)+' / '+(f.sections.findIndex(p=>p.id===key)+1);
 }
 const label = (s,key) => `${nameOf(s,key)} · ${used(location(s,key))}/${capacity(s,key)}`;
 const aidButton = s => needsAid(s)?btn('aid',icon('seeds')+'Получить бесплатные семена','primary'):'';
 
-function lots(s,key) {
-  const batches=location(s,key);
+function lots(s,key,batches=location(s,key)) {
   return batches.map(b=>{
     const item=products[b.product];
     const left=remaining(s,key,b);
@@ -37,16 +38,26 @@ function supplies(s) {
   return `<div class="chips">${Object.entries(catalogue).filter(([id])=>supplyCount(s,id)).map(([id,c])=>
     `<span>${icon(c.icon)}${c.name} × ${supplyCount(s,id)}</span>`).join('')||'Запасов нет'}${s.levels.ranch?'<span>'+icon('manure')+'Навоз × '+s.ranch.manure+'</span>':''}</div>${aidButton(s)}`;
 }
-export function warehouse(s) {
+function inventoryCard(s,key,ui) {
+  const size=36,total=s[key].length,at=Math.min(ui.stockPages[key]??0,Math.max(0,Math.ceil(total/size)-1));
+  const buttons=total?'<div class="actions">'+storeKeys(s).filter(k=>k!==key).map(k=>
+    btn('transferStock:'+key+':'+k,'Всё → '+storeNames[k],'soft',disabled(!free(s,k)))).join('')+'</div>':'';
+  const paging=total>size?'<div class="actions">'+btn('stockPage:'+key+':'+(at-1),'‹','soft',disabled(!at))+
+    (at+1)+' / '+Math.ceil(total/size)+btn('stockPage:'+key+':'+(at+1),'›','soft',disabled((at+1)*size>=total))+'</div>':'';
+  const heading=icon(key==='store'?'crate':key==='cold'?'fridge':'bag')+label(s,key);
+  return card(heading,'<small>Свободно '+free(s,key)+(key==='cold'?' · старение ¼ дня за ночь':'')+'</small>'+
+    buttons+paging+lots(s,key,s[key].slice(at*size,at*size+size)));
+}
+export function warehouse(s,ui) {
   return panel('crate',`<div class="columns">
-    ${card(icon('bag')+label(s,'bag'),lots(s,'bag'))}
-    ${card(icon('crate')+label(s,'store'),lots(s,'store'))}
+    ${storeKeys(s).map(k=>inventoryCard(s,k,ui)).join('')}
     ${card(icon('seeds')+'Припасы для хозяйства',supplies(s)+btn('go:truck','Заказать','soft'))}
     ${card(icon('shelf')+'Витрины',shelfList(s))}
     </div>`,btn('prices','Рыночные цены','soft'));
 }
-export function bag(s) {
-  return modal(icon('bag')+label(s,'bag'),lots(s,'bag')+'<h3>Припасы для хозяйства</h3>'+supplies(s)+btn('go:crate','Открыть склад','primary'));
+export function bag(s,ui) {
+  return modal(icon('bag')+label(s,'bag'),destinations(s,ui.harvestTo)+
+    (s.bag.length?'<div class="actions">'+storeKeys(s).slice(1).map(k=>btn('transferStock:bag:'+k,'Всё → '+storeNames[k],'soft')).join('')+'</div>':'')+lots(s,'bag')+'<h3>Припасы для хозяйства</h3>'+supplies(s)+btn('go:crate','Открыть склад','primary'));
 }
 export function transfer(s,from,id,destination) {
   const l=location(s,from).find(l=>l.id===id);
@@ -80,7 +91,7 @@ export function chart(s,q) {
   return `<div class="chart">${q.history.map((v,i)=>`<div><span>${v}</span><b style="height:${v/max*70}px"></b>Д${s.day-q.history.length+i+1}</div>`).join('')}</div>`;
 }
 export function prices(s) {
-  const present=new Set([...s.bag,...s.store,...sections(s).flatMap(part=>part.lots)].map(l=>l.product));
+  const present=new Set([...s.bag,...s.store,...s.cold,...sections(s).flatMap(part=>part.lots)].map(l=>l.product));
   return modal(icon('stats')+'Рынок и цены',`<p>${escape(s.market.label)||'Сегодня рынок спокоен'}</p>`+
     Object.values(products).filter(p=>s.market.goods[p.id] && (!p.base || present.has(p.id))).map(p=>{
       const q=s.market.goods[p.id];
@@ -89,9 +100,11 @@ export function prices(s) {
         ${btn('price:'+p.id,rub(s.prices[p.id])+icon('arrow'),'soft')}</div>`;
     }).join(''));
 }
-function shelfList(s) {
+function shelfList(s,page=0) {
+  const size=32;
+  const list=s.fixtures.map((f,i)=>({f,i})).sort((a,b)=>Number(a.f.cell!==null)-Number(b.f.cell!==null));
   const group=(installed,label)=>{
-    const entries=s.fixtures.map((f,i)=>{
+    const entries=list.slice(page*size,(page+1)*size).map(({f,i})=>{
       if((f.cell!==null)!==installed) return '';
       const spec=fixtures[f.type],qty=sum(f.sections,p=>used(p.lots));
       return `<div class="entry fixture-entry"><img src="${spec.sprite}" width="46" alt="">
@@ -101,10 +114,13 @@ function shelfList(s) {
     return `<section class="fixture-group"><h3>${label}</h3>${entries||'<small>Пока нет</small>'}</section>`;
   };
   const problem=rebuildIssue(s);
-  return (problem?'<small>'+problem+'</small>':'')+group(false,'Не установлено')+group(true,'В торговом зале');
+  const pages=Math.ceil(s.fixtures.length/size);
+  const pagination=pages<=1?'':'<div class="actions">'+btn('shelfPage:'+(page-1),'‹','soft',disabled(!page))+
+    (page+1)+' / '+pages+btn('shelfPage:'+(page+1),'›','soft',disabled(page+1===pages))+'</div>';
+  return pagination+(problem?'<small>'+problem+'</small>':'')+group(false,'Не установлено')+group(true,'В торговом зале');
 }
-export function shelves(s) {
-  return modal('Витрины',shelfList(s)+`<div class="actions">${btn('category:trade','Каталог','primary')}</div>`);
+export function shelves(s,page=0) {
+  return modal('Витрины',shelfList(s,page)+`<div class="actions">${btn('category:trade','Каталог','primary')}</div>`);
 }
 export function fixtureView(s,ui) {
   const part=section(s,ui.part),f=owner(s,ui.part),spec=fixtures[f.type];
@@ -127,14 +143,14 @@ export function fixtureView(s,ui) {
     <div class="showcase">${display(f,s,true,ui.part)}</div>
     <div class="part-actions">${transfer}</div>
     <div class="stock-tray"><div class="tray-head">
-      ${['bag','store'].map(k=>btn('source:'+k,icon(k==='store'?'crate':k)+(k==='bag'?'Рюкзак':'Склад'),key===k?'primary':'soft')).join('')}
-      <label>Шт. <input id="units" type="number" min="1" max="99" inputmode="numeric" value="${ui.units}" ${disabled(ui.fill)}></label>
+      ${storeKeys(s).map(k=>btn('source:'+k,icon(k==='store'?'crate':k==='cold'?'fridge':k)+storeNames[k],key===k?'primary':'soft')).join('')}
+      <label>Шт. <input id="units" type="number" min="1" max="${part.capacity}" inputmode="numeric" value="${ui.units}" ${disabled(ui.fill)}></label>
       ${btn('fill','Макс.',ui.fill?'primary':'soft','title="Заполнить свободное место"')}
     </div><div class="supply-strip">${items||'Нет урожая в этом хранилище'}</div></div>
   </section>`;
 }
 export function priceInfo(s,id,price) {
-  const lots=[...s.bag,...s.store,...sections(s).flatMap(p=>p.lots)].filter(l=>l.product===id);
+  const lots=[...s.bag,...s.store,...s.cold,...sections(s).flatMap(p=>p.lots)].filter(l=>l.product===id);
   const cost=objects(lots)?sum(lots,l=>l.cost)/objects(lots):null;
   const p=products[id],unit=price/(p.units??1);
   const q=s.market.goods[id];

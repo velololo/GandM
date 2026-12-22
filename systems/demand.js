@@ -1,15 +1,25 @@
 import { baseId, units } from '../data/products.js';
-import { visitors as cfg, orchard, profiles, profileMix } from '../data/balance.js';
+import { visitors as cfg, start, profiles, profileMix } from '../data/balance.js';
 import { available } from './storage.js';
 import { clamp } from './utils.js';
 
 export const offerings=s=>s.fixtures.filter(f=>f.cell!==null).flatMap(f=>f.sections).filter(p=>p.lots.some(available));
 export const assortment=s=>[...new Set(offerings(s).map(p=>baseId(p.product)))];
 export function traffic(s) {
-  const diversity=Math.max(0,assortment(s).length-1);
-  const fruitTraffic=Math.min(orchard.maxTrafficBonus,s.orchard.filter(p=>p.tree).length*orchard.trafficPerTree);
-  return clamp(1+fruitTraffic+(s.levels.room+s.levels.widen)*cfg.expansion+s.levels.beds*cfg.extraBeds+
-    diversity*cfg.variety+(s.rating-4)*cfg.popularity,.75,cfg.maxTraffic);
+  const shelves=offerings(s);
+  const diversity=Math.max(0,new Set(shelves.map(p=>baseId(p.product))).size-1);
+  let loose=0,packed=0;
+  for(const p of shelves) for(const lot of p.lots) {
+    if(units(lot.product)>1) packed+=available(lot)*units(lot.product);
+    else loose+=available(lot);
+  }
+  const salesFloor=Math.sqrt(s.rows*s.columns)-Math.sqrt(start.rows*start.columns);
+  const depth=Math.log1p((loose+packed)/60);
+  const pressure=s.customers.filter(c=>c.ticket).length;
+  // Empty land creates no customers. A growing line slows new arrivals.
+  const pull=diversity*cfg.variety+(s.rating-4)*cfg.popularity+depth*.45+
+    Math.min(1,depth)*salesFloor*cfg.expansion+Math.log1p(packed/60)*.28;
+  return clamp(1+pull/(1+Math.max(0,pressure-2)*.55),.75,cfg.maxTraffic);
 }
 export function budgets(s) {
   return cfg.budget.map(n=>Math.round(n*(1+cfg.budgetGrowth*(traffic(s)-1))));

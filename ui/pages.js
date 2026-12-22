@@ -1,3 +1,9 @@
+import { ripe } from '../systems/farming.js';
+import { fruitReady } from '../systems/orchard.js';
+import { lineCount } from '../data/factory.js';
+import { backpacks } from '../data/scale.js';
+import { affordable } from '../systems/suppliers.js';
+import { feedReport } from '../systems/ranch.js';
 import { toolLevel } from '../data/equipment.js';
 import { siteLimit } from '../systems/orchard.js';
 import { time } from '../data/balance.js';
@@ -11,32 +17,64 @@ import { sum } from '../systems/utils.js';
 import { panel, card, modal, btn, row, icon, rub, money, disabled, escape } from './common.js';
 
 const roman=['','I','II','III'];
-const title=spec=>spec.name+(spec.tier?' · '+roman[spec.tier]:'');
+const title=(spec,s)=>spec.name+(s && spec.id==='bag'?' · '+backpacks[s.levels.bag]+' → '+(backpacks[s.levels.bag+1]??'макс.'):'')+(spec.tier?' · '+roman[spec.tier]:'');
 const owned=(s,spec,count)=>spec.path?'Уровень '+roman[toolLevel(s,spec.path)]:'Есть '+count;
 function picture(spec) {
   return spec.sprite?`<img alt="" src="${spec.sprite}">`:icon(spec.icon);
 }
 function counter(s,key) {
   const n=s.cart.items[key]||0, {limit,reason}=quote(s,key);
-  return `<div class="stepper">${btn('cart:'+key+':-1','−','soft',disabled(!n))}<b>${n}</b>${btn('cart:'+key+':1','+','primary',disabled(reason||n>=limit))}</div>`;
+  return `<div class="stepper">${btn('cart:'+key+':-1','−','soft',disabled(!n))}${btn('quantity:'+key,String(n),'pick-quantity','aria-label="Ввести количество"')}${btn('cart:'+key+':1','+','primary',disabled(reason||n>=limit))}</div>`;
 }
 function itemRow(s,key,review=false) {
   const {spec,instant,count,cost,reason}=quote(s,key,review?s.cart.items[key]:1);
   const seats=key==='up-orchardSlot' && s.levels.orchard?' · Места '+s.orchard.length+'/'+siteLimit(s):'';
   return `<div class="order-line">${btn('buy:'+key,picture(spec)+
-    `<div>${title(spec)} · ${rub(cost)}<small>${spec.path?spec.info:reason||spec.short||spec.info}</small>
+    `<div>${title(spec,s)} · ${rub(cost)}<small>${spec.path?spec.info:reason||spec.short||spec.info}</small>
       <small>${owned(s,spec,count)}${seats}${spec.path && reason?" · "+reason:""} · ${instant?'Сразу':'День '+(s.day+1)}</small></div>`,'inspect')}
     ${counter(s,key)}</div>`;
+}
+function resourcePlan(s,key,spec) {
+  const count=spec.category==='seed'?s.beds.filter(b=>!b.crop).length:
+    spec.category==='sapling'?s.orchard.filter(t=>!t.tree).length:
+    key==='fertilizer'?s.beds.filter(b=>b.crop && !ripe(b) && !b.fed).length+
+      s.orchard.filter(t=>t.tree && !fruitReady(t) && !t.fed).length:
+    spec.category==='packaging'?sum(s.factory.machines.filter(m=>m.type==='packer' && s.factory.plots.includes(m.id)),lineCount):0;
+  if(!count) return '';
+  const label=spec.category==='packaging'?'На все линии фасовки':key==='fertilizer'?'На растущие посадки':'На свободные места';
+  return row(label,count+' шт.')+row('Стоимость у поставщика',rub(count*s.market.supplies[key].price));
+}
+export function quantityPicker(s,key) {
+  const {spec,limit,reason}=quote(s,key);
+  const max=affordable(s,key),n=s.cart.items[key]??Math.min(1,max);
+  const feed=feedReport(s).find(f=>f.item===key);
+  const daily=feed?.daily?row('Суточная потребность',feed.daily+' шт.')+
+    row('Осталось раздать',feed.need+' шт. · запас '+feed.stock)+
+    row('Цена дневного рациона',rub(feed.daily*s.market.supplies[key].price)):resourcePlan(s,key,spec);
+  return modal(title(spec,s),daily+'<small>'+escape(reason||'Доступно с учётом корзины · '+max)+'</small>'+
+    '<label class="destination">Количество<input type="number" inputmode="numeric" min="0" max="'+limit+'" step="1" id="cartQty" value="'+n+'"></label>'+
+    '<div class="actions quick">'+[0,10,100,1000].filter(q=>q<=limit).map(q=>btn('quick:'+q,''+q,'soft',disabled(q>max))).join('')+
+    (feed?.daily?btn('quick:'+feed.daily,'На день','soft',disabled(feed.daily>max)):'')+btn('quick:'+max,'Макс.','soft')+'</div>'+
+    '<div id="cartCosts"></div>'+btn('setQuantity:'+key,'В корзину','primary')+'<small>Укажите 0, чтобы убрать товар из корзины.</small>');
+}
+export function quantityCosts(s,key) {
+  const el=document.querySelector('#cartQty'),n=el.valueAsNumber,max=affordable(s,key);
+  const ok=Number.isSafeInteger(n) && n>=0 && n<=max;
+  document.querySelector('[data-action^="setQuantity:"]').disabled=!ok;
+  const items={...s.cart.items,[key]:n};
+  document.querySelector('#cartCosts').innerHTML=ok?row('За позицию',rub(quote(s,key,n).cost))+
+    row('Вся корзина',rub(cartTotal({...s,cart:{...s.cart,items}}))):'<p class="warn">Укажите целое число от 0 до '+max+'</p>';
 }
 export function purchase(s,key) {
   const {spec,instant,cost,count,limit,reason}=quote(s,key);
   const q=s.market.supplies[key];
-  return modal(picture(spec)+title(spec),`<p>${spec.info}</p>${spec.path?row('Сейчас',owned(s,spec,count)):row('В наличии',count)}
+  return modal(picture(spec)+title(spec,s),`<p>${spec.info}</p>${spec.path?row('Сейчас',owned(s,spec,count)):row('В наличии',count)}
     ${spec.size?row('Размер',spec.size.join(' × '))+row('Подходит',Object.values(products).filter(p=>!p.base && spec.allowed.includes(p.category)).map(p=>p.name).join(', ')):''}
     ${row(instant?'Получение':'Доставка',instant?'Сразу':'День '+(s.day+1))}
     ${row('Цена',rub(cost)+(q?' · '+delta(q):''))}${q?chart(s,q):''}
     ${row('Можно купить',limit)}${reason?'<p>'+reason+'</p>':''}
     ${pending(s,key)?row('В пути',pending(s,key)):''}
+    ${limit>1?btn('quantity:'+key,'Ввести количество','soft'):''}
     <div class="actions">${counter(s,key)}${btn('back','Готово','soft')}</div>`);
 }
 const groups=[
@@ -135,13 +173,14 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.5.1</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.5.2</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`
     <ol><li>Проведите мотыгой по грядкам. Выберите семена, посадите и полейте их. Компост даёт +50% на один цикл. В режиме «Камера» коснитесь растения для прогноза.</li>
     <li>В «Закупки → Развитие» откройте сад. В «Расходниках» закажите саженцы на завтра. В «Хозяйстве» переключитесь на сад, выкопайте ямы, посадите и поливайте деревья. После сбора начнётся новый цикл.</li>
     <li>В «Развитие → Животноводство» купите луг и постройку. Коснитесь площадки, установите постройку и закажите животных и корм. Внутри наполните кормушки и поилки. Утром соберите яйца из гнёзд или подоите животных. Проведите инструментом «Уборка» по стойлам. В меню «Дом» доступны расширение и настройки кормушек. Нажмите «Осмотр» и выберите животное для переселения. В яме нажмите на отсек для закладки и через два дня для сбора компоста.</li>
+    <li>Нажмите активную вкладку территории, чтобы назвать участок, перейти к готовой продукции или выбрать место для ручного сбора. В закупках нажмите число между − и + для крупного заказа.</li>
     <li>В «Производстве» установите станок на площадку и коснитесь его. Выберите слот и партии сырья, проверьте затраты и подтвердите запуск. Заберите результат до истечения срока хранения. Свиньям нужно восемь полных дней ухода для передачи в цех.</li>
     <li>Закажите тару в расходниках. Фасовка сохраняет возраст и объём продукции. На кассе сканируйте упаковку один раз. В магазине коснитесь деревянной доски «Опт» на стене, примите предложение и перенесите свежие партии в зону отгрузки. Оплата приходит после отправки всего заказа.</li>
     <li>В первый день можно сразу нажать «Завершить день». Рост происходит ночью. Неполитые растения пропускают день.</li>

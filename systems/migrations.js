@@ -165,3 +165,17 @@ export function migrateV7(s) {
   s.version=8;
   return s;
 }
+
+// No changes to paid area, warehouse capacity, the current market or batches.
+export function migrateV8(s) {
+  s.cold=[];
+  s.zones={};
+  for(const id of ['bedField','bedEstate','treeField','treeEstate']) s.levels[id]=0;
+  for(const id of ['pallet','coldRoom']) {
+    s.gear[id]=0;
+    s.market.supplies[id]=initialQuote(catalogue[id].cost);
+  }
+  for(const m of s.factory.machines) m.level=0;
+  s.version=9;
+  return s;
+}

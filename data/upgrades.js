@@ -1,6 +1,7 @@
+import { limits, bagPrices, landPrices } from './scale.js';
 import { factoryUpgrades } from './factory.js';
 import { ranchUpgrades } from './ranch.js';
-import { orchard } from './balance.js';
+import { start, orchard } from './balance.js';
 import { trees } from './trees.js';
 
 const {land,expansion,place}=orchard;
@@ -9,17 +10,23 @@ export const upgrades = {
   ...factoryUpgrades,
   ...ranchUpgrades,
   wheat:{name:'Пшеница',icon:'wheat',cost:280,day:4,max:1,info:'Сырьё для муки и корма. Урожай 20 шт., с компостом 30. Розница не окупит семена.'},
-  beds: {name:'Новые грядки', icon:'garden', cost:480, factor:2.2, max:4, amount:3, info:'Ещё три грядки в огороде.'},
-  bag: {name:'Вместительный рюкзак', icon:'bag', cost:320, factor:2, max:4, amount:24, info:'Ещё 24 места под урожай.'},
-  widen:{name:'Магазин в ширину',icon:'shop',cost:1400,max:4,amount:1,day:4,info:'Добавляет столбец справа. Цена зависит от площади зала.'},
-  room: {name:'Магазин в длину', icon:'shop', cost:1600, max:4, amount:1, day:4, info:'Дополнительный ряд для оборудования.'},
+  ...Object.fromEntries([['beds',3],['bedField',12],['bedEstate',24]].map(([id,amount])=>[id,{
+    name:'Новые грядки · +'+amount,icon:'garden',cost:landPrices[id]*amount,amount,
+    max:Math.floor((limits.garden-start.beds)/amount),group:'garden',info:'Дополнительные грядки для любых культур.'}])),
+  ...Object.fromEntries([['treeField',12],['treeEstate',24]].map(([id,amount])=>[id,{
+    name:'Участок сада · +'+amount,icon:'orchard',cost:landPrices[id]*amount,amount,capacity:amount,
+    max:Math.floor(limits.orchard/amount),requires:'orchard',investment:'orchard',group:'orchard',day:5,
+    info:'Земля с готовыми посадочными местами. Саженцы покупаются отдельно.'}])),
+  bag: {name:'Вместительный рюкзак', icon:'bag', cost:320, max:bagPrices.length, info:'Расширение транспортного инвентаря до следующей ступени.'},
+  widen:{name:'Магазин в ширину',icon:'shop',cost:1400,max:limits.hallSide-start.columns,amount:1,day:4,info:'Добавляет столбец справа. Цена зависит от площади зала.'},
+  room: {name:'Магазин в длину', icon:'shop', cost:1600, max:limits.hallSide-start.rows, amount:1, day:4, info:'Дополнительный ряд для оборудования.'},
   potato: {name:'Картофель', icon:'potato', cost:350, day:2, max:1, info:'Открывает семенной картофель у поставщика.'},
   tomato: {name:'Томаты', icon:'tomato', cost:1200, day:5, turnover:1400, max:1, info:'Плодоносят трижды с одной посадки.'},
   berry: {name:'Клубника', icon:'berry', cost:2600, day:9, turnover:4200, requires:'tomato', max:1, info:'Дорогие ягоды с повторным плодоношением.'},
   pumpkin: {name:'Тыква', icon:'pumpkin', cost:6200, day:16, turnover:12500, requires:'potato', max:1, info:'Сочные плоды с долгим сроком хранения.'},
   orchard:{...land,name:'Фруктовый сад',icon:'orchard',max:1,investment:'orchard',
     info:`Участок на ${land.amount} дерева, доступна яблоня. Саженцы покупаются отдельно.`},
-  orchardLand:{...expansion,name:'Расширение сада',icon:'orchard',requires:'orchard',investment:'orchard',
+  orchardLand:{...expansion,group:'orchard',name:'Расширение сада',icon:'orchard',requires:'orchard',investment:'orchard',
     info:`Ещё ${expansion.amount} места для посадки. Предел участка вырастет на ${expansion.capacity} мест.`},
   orchardSlot:{...place,name:'Место под дерево',icon:'pit',max:maxPlaces,requires:'orchard',investment:'orchard',
     info:'Одно дополнительное место в границах участка.'},

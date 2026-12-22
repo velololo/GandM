@@ -3,26 +3,28 @@
 import { crops } from '../data/crops.js';
 import { trees } from '../data/trees.js';
 import { products, units } from '../data/products.js';
-import { machines, recipes, pigGrowth } from '../data/factory.js';
+import { lineCount, machineLevel, recipes, pigGrowth } from '../data/factory.js';
 import { species } from '../data/ranch.js';
 import { wholesale } from '../data/balance.js';
 import { harvestSize } from './farming.js';
 import { cycleDays, fruitCount } from './orchard.js';
 import { readyDay, distribute } from './processing.js';
-import { free, available, rate } from './storage.js';
+import { free, available, rate, used } from './storage.js';
 import { fixtures } from '../data/equipment.js';
 import { meatFactor } from './factory.js';
 import { sum } from './utils.js';
 
 export function forecastSupply(s) {
-  const plan={cash:s.cash,bag:free(s,'bag'),store:free(s,'store'),stock:[],supplies:{},slots:{},
+  const plan={cash:s.cash,bag:free(s,'bag'),store:free(s,'store'),chilled:free(s,'cold'),coldSpeed:rate(s,'cold'),stock:[],supplies:{},slots:{},
     beds:[],harvests:[],herd:[],pigs:[],cold:[]};
   const add=(l,speed=1,shelf=false)=>plan.stock.push({shelf,id:l.product,n:available(l),day:0,age:l.age,speed});
   for(const l of [...s.bag,...s.store]) add(l);
+  for(const l of s.cold) add(l,plan.coldSpeed);
   for(const f of s.fixtures) if(f.cell!==null) for(const part of f.sections) {
-    const speed=rate(s,part.id);
+    const speed=fixtures[f.type].preservation;
     for(const l of part.lots) add(l,speed,true);
-    if(speed<1 && free(s,part.id)) plan.cold.push({n:free(s,part.id),speed,product:part.lots.length?part.product:null,
+    const n=part.capacity-used(part.lots);
+    if(speed<1 && n) plan.cold.push({n,speed,product:part.lots.length?part.product:null,
       categories:fixtures[f.type].sections[f.sections.indexOf(part)].allowed});
   }
   for(const l of s.supplies) plan.supplies[l.item]=(plan.supplies[l.item]??0)+l.quantity;
@@ -49,17 +51,18 @@ export function forecastSupply(s) {
       nest:a.type==='hen'?plan.herd.length:undefined});
     plan.herd.push({type:a.type,food:a.food,days:[],clear:a.type==='hen'?lots:0});
   }
+  const batches=new Map(s.factory.batches.map(b=>[b.house+':'+b.slot,b]));
   for(const m of s.factory.machines) if(s.factory.plots.includes(m.id)) {
     const slots=plan.slots[m.type]??=[];
-    for(let slot=0;slot<machines[m.type].slots;slot++) {
-      const b=s.factory.batches.find(b=>b.house===m.id && b.slot===slot);
-      if(!b) {slots.push({ready:0,booked:[]});continue;}
+    for(let slot=0;slot<lineCount(m);slot++) {
+      const b=batches.get(m.id+':'+slot),load=machineLevel(m).load;
+      if(!b) {slots.push({ready:0,booked:[],load});continue;}
       const day=Math.max(0,readyDay(b)-s.day);
       const goods=b.outputs.filter(l=>products[l.item]);
       if(!space(plan,sum(goods,l=>l.quantity*units(l.item)))) continue;
       for(const l of goods) plan.stock.push({id:l.item,n:l.quantity,day,speed:1,
         age:(l.age??0)+Math.max(0,s.day-readyDay(b))});
-      slots.push({ready:day,booked:[]});
+      slots.push({ready:day,booked:[],load});
     }
   }
   return plan;
@@ -67,8 +70,9 @@ export function forecastSupply(s) {
 
 // Keep room for whole harvests and all byproducts, even for partial orders.
 // No reliance on future retail sales to free space or pay for supplies.
-function space(p,n,bagOnly=false) {
-  const key=!bagOnly && p.store>=n?'store':'bag';
+const room=p=>Math.max(p.store,p.bag,p.chilled);
+function space(p,n,refrigerated=false) {
+  const key=refrigerated?'chilled':p.store>=n?'store':p.bag>=n?'bag':'chilled';
   if(p[key]<n) return false;
   p[key]-=n;
   return true;
@@ -103,11 +107,12 @@ function harvest(s,p,id,n,day,minLife) {
   for(const [index,h] of p.harvests.entries()) {
     if(h.id!==id || !h.n || h.day>day) continue;
     const age=(h.age??0)+day-h.day;
-    if(age>=life || life-age<minLife) continue;
+    const cool=life-age<minLife;
+    if(cool && life-(h.age??0)-(day-h.day)*p.coldSpeed<minLife) continue;
     // A single collection empties the entire nest, including older eggs.
     // Reserve room once, independently of how many lots go into the order.
     const hen=p.herd[h.nest];
-    if(!space(p,hen?hen.clear:h.n,true)) continue;
+    if(!space(p,hen?hen.clear:h.n,cool)) continue;
     if(hen) p.herd[h.nest]={...hen,clear:0};
     const count=Math.min(h.n,n);
     p.stock.push({...h,n:h.n-count,age:h.age??0,speed:1});
@@ -120,9 +125,9 @@ function harvest(s,p,id,n,day,minLife) {
     // Plant just in time. An occupied plot isn't promised to a second crop.
     const start=day-crop.days;
     for(let i=0;i<p.beds.length && n;i++) {
-      if(p.beds[i]>start || p.bag<crop.yieldCount || !supply(s,p,id,1,start)) continue;
+      if(p.beds[i]>start || room(p)<crop.yieldCount || !supply(s,p,id,1,start)) continue;
       p.beds[i]=day;
-      space(p,crop.yieldCount,true);
+      space(p,crop.yieldCount);
       p.stock.push({id,n:Math.max(0,crop.yieldCount-n),day,age:0,speed:1});
       n=Math.max(0,n-crop.yieldCount);
     }
@@ -135,18 +140,19 @@ function livestock(s,p,id,n,day,minLife) {
     const elapsed=day-d;
     for(const [index,a] of p.herd.entries()) {
       const t=species[a.type];
-      if(t.product!==id || a.days.includes(d) || p.bag<t.yield+a.clear) continue;
+      if(t.product!==id || a.days.includes(d) || room(p)<t.yield+a.clear) continue;
       // Only count extra nights in installed, compatible cold space. Each
       // section is exclusive to a single product and each unit is used once.
       const cold=elapsed>spec.life-minLife;
       const shelf=cold && p.cold.find(c=>c.n && (!c.product || c.product===id) &&
         c.categories.includes(spec.category) && elapsed*c.speed<=spec.life-minLife);
-      if(cold && !shelf) continue;
+      const warehouse=cold && p.chilled>=t.yield+a.clear && elapsed*p.coldSpeed<=spec.life-minLife;
+      if(cold && !shelf && !warehouse) continue;
       if(!supply(s,p,t.feed,t.ration-(d===1?a.food:0),d-1)) continue;
-      space(p,t.yield+a.clear,true);
+      space(p,t.yield+a.clear,warehouse);
       p.herd[index]={...a,clear:0,days:[...a.days,d]};
-      const count=Math.min(t.yield,n,shelf?shelf.n:Infinity);
-      if(shelf) {shelf.product=id;shelf.n-=count;}
+      const count=Math.min(t.yield,n,shelf && !warehouse?shelf.n:Infinity);
+      if(shelf && !warehouse) {shelf.product=id;shelf.n-=count;}
       n-=count;
       if(!n) return 0;
     }
@@ -154,7 +160,8 @@ function livestock(s,p,id,n,day,minLife) {
   return n;
 }
 function manufacture(s,p,id,n,day,minLife) {
-  const spec=id==='flour'?recipes.grind:recipes.meat;
+  const spec=Object.values(recipes).find(r=>r.days>0 && (Object.hasOwn(r.outputs,id) || Object.hasOwn(r.byproducts,id)));
+  if(!spec) return n;
   const slots=p.slots[spec.machine];
   if(!slots?.length) return n;
   for(let finish=day;finish>=spec.days && day-finish<=products[id].life-minLife;finish-=spec.days) {
@@ -162,12 +169,17 @@ function manufacture(s,p,id,n,day,minLife) {
     for(let i=0;i<slots.length && n;i++) {
       const slot=slots[i];
       if(slot.ready>start || slot.booked.some(t=>Math.abs(t-start)<spec.days) || p.cash<spec.expense) continue;
-      p.cash-=spec.expense;
       let factor=1;
-      if(spec===recipes.grind) {
-        const wheat=take(p,'wheat',spec.inputs.wheat,start,0,true);
-        if(wheat && harvest(s,p,'wheat',wheat,start,0)) return n;
+      if(spec!==recipes.meat) {
+        factor=Math.min(slot.load,Math.ceil(n/(spec.outputs[id]??spec.byproducts[id])));
+        if(p.cash<spec.expense*factor) return n;
+        p.cash-=spec.expense*factor;
+        for(const [input,amount] of Object.entries(spec.inputs)) {
+          const left=take(p,input,amount*factor,start,0,true);
+          if(left && harvest(s,p,input,left,start,0)) return n;
+        }
       } else {
+        p.cash-=spec.expense;
         const pig=p.pigs.find(a=>!a.used && a.nights<=start);
         if(!pig) return n;
         // Even a mature pig loses condition after an unfed night. Count
@@ -180,7 +192,7 @@ function manufacture(s,p,id,n,day,minLife) {
         pig.used=true;
         factor=start?pig.weight/pigGrowth.referenceWeight:pig.today;
       }
-      slot.booked.push(start);
+      slots[i]={...slot,booked:[...slot.booked,start]};
       const out=distribute(spec,0,factor).filter(l=>products[l.item]);
       if(!space(p,sum(out,l=>l.quantity))) return n;
       for(const l of out) p.stock.push({id:l.item,n:l.quantity,day:finish,age:0,speed:1});
@@ -199,7 +211,7 @@ function fill(s,p,order,line,day) {
     const start=day-recipes.pack.days;
     // Zero-day recipes can reuse the same slot after manual collection.
     if(!p.slots.packer?.some(slot=>slot.ready<=start) || !supply(s,p,spec.format,n,start) ||
-      (p.cash-=recipes.pack.expense*n)<0 || Math.max(p.bag,p.store)<spec.units) return false;
+      (p.cash-=recipes.pack.expense*n)<0 || room(p)<spec.units) return false;
     n=take(p,id,n*spec.units,day,minLife,true);
     if(!n) return true;
   }
@@ -216,7 +228,7 @@ function trialPlan(plan) {
   return {...plan,herd:plan.herd.slice(),harvests:plan.harvests.slice(),beds:plan.beds.slice(),
     supplies:{...plan.supplies},deliveries:{...plan.deliveries},
     stock:plan.stock.map(l=>({...l})),cold:plan.cold.map(c=>({...c})),
-    pigs:plan.pigs.map(a=>({...a})),slots:structuredClone(plan.slots)};
+    pigs:plan.pigs.map(a=>({...a})),slots:Object.fromEntries(Object.entries(plan.slots).map(([id,a])=>[id,a.slice()]))};
 }
 export function schedule(s,plan,order) {
   for(let day=0;day<=Math.min(wholesale.leadDays,order.due-s.day);day++) {

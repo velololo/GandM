@@ -1,3 +1,4 @@
+import { zonePage, zoneCount } from '../systems/zones.js';
 import { start } from '../data/balance.js';
 import { clamp } from '../systems/utils.js';
 
@@ -14,7 +15,7 @@ function gardenGrid(w,h,count) {
 }
 function orchardGrid(w,h,count) {
   const gap=clamp(w*.012,3,14);
-  const columns=w>=300?3:2;
+  const columns=w>=308?4:3;
   const cellWidth=Math.min((w*.964-gap*(columns-1))/columns,clamp(h*.39,112,248));
   return {rows:Math.ceil(count/columns),columns,cellWidth,cellHeight:cellWidth*185/180,gap};
 }
@@ -28,18 +29,18 @@ function shopGrid(w,h,rows,columns) {
 }
 
 // Each farming territory can supply its own renderer key, tools and map metrics.
-// The factory yard camera is also persisted. Other views keep session state.
-function paddockGrid(w,h,count) {
-  const columns=w>700?Math.min(4,count):2;
-  const cellWidth=Math.min((w-24)/columns,Math.max(160,Math.min(290,h*.53)));
-  return {columns,rows:Math.ceil(count/columns),cellWidth,cellHeight:cellWidth*.84,gap:6};
+// Each outdoor farming zone keeps a camera. Interior views use session state.
+// Use a stable pitch for each object type, even on a nearly empty last page.
+function tileGrid(preferred,ratio,min,max,desktop=preferred+2) {
+  return (w,h,count)=>{
+    const gap=4;
+    const columns=Math.max(1,Math.min(w>=700?desktop:preferred,Math.floor((w-8)/(min+gap))));
+    const cellWidth=Math.min((w-12-gap*(columns-1))/columns,max);
+    return {columns,rows:Math.ceil(count/columns),cellWidth,cellHeight:cellWidth*ratio,gap};
+  };
 }
-function stallGrid(w,h,count) {
-  const columns=w>=680?Math.min(4,count):2;
-  const cellWidth=Math.min((w-18)/columns,Math.max(156,Math.min(255,h*.48)));
-  return {columns,rows:Math.ceil(count/columns),cellWidth,cellHeight:cellWidth*214/180,gap:3};
-}
-const room={edge:.14,foot:.07,grid:stallGrid};
+const paddockGrid=tileGrid(3,.88,92,190);
+const room={edge:.14,foot:.07,grid:tileGrid(3,214/180,92,185)};
 const careTools=product=>['ration','drink',...(product?[product]:[]),'clean','inspect'];
 export function visibleTools(s,ui) {
   const {spec}=currentArea(ui);
@@ -57,15 +58,12 @@ export const areas={
   garden:{label:'Огород',tools:start.tools,grid:gardenGrid,edge:.255,foot:.12},
   orchard:{label:'Сад',requires:'orchard',tools:['dig','saplings','water','feed','basket','uproot'],grid:orchardGrid,edge:.238,foot:.11},
   factory:{label:'Цеха',requires:'factory',tools:['yard'],grid:paddockGrid,edge:.23,foot:.1},
-  workroom:{...room,tools:['yard'],grid:(w,h,count)=>{
-    const cellWidth=Math.min(w*.93,Math.max(300,Math.min(560,h*.87)));
-    return {columns:1,rows:count,cellWidth,cellHeight:cellWidth*.4,gap:12};
-  }},
+  workroom:{...room,tools:['yard'],grid:tileGrid(4,1.08,92,165)},
   pigsty:{...room,tools:careTools()},
   ranch:{label:'Ферма',requires:'ranch',tools:['yard'],grid:paddockGrid,edge:.23,foot:.1},
-  coop:{...room,tools:careTools('gather')},
+  coop:{...room,grid:tileGrid(4,214/180,73,170),tools:careTools('gather')},
   barn:{...room,tools:careTools('milk')},
-  composter:{...room,grid:paddockGrid,tools:['yard']},
+  composter:{...room,grid:tileGrid(5,.98,73,155),tools:['yard']},
   shop:{tools:['cursor','shelf','stats','rebuild',...start.cleaning],grid:shopGrid,baseRows:start.rows,edge:.232,foot:.095},
 };
 export function createAreas() {
@@ -110,7 +108,7 @@ export function layout(ui,restore=false) {
   const gridWidth=columns*cellWidth+(columns-1)*gap;
   const gridHeight=rows*cellHeight+(rows-1)*gap;
   const art=Math.max(w/1.5,h,280);
-  const top=wallHeight(w,h,spec);
+  const top=Math.max(wallHeight(w,h,spec),world.querySelector('.zone-switch')?104:0);
   const bottom=area.id==='shop'?Math.max(48,cellHeight*.76):Math.min(art*spec.foot,Math.max(32,h*.13));
   const y=Math.max(top+Math.min(14,h*.025),spec.baseRows?h-bottom-spec.baseRows*cellHeight:0);
   const height=Math.max(h,y+gridHeight+bottom);
@@ -138,4 +136,20 @@ export function magnify(ui,z,anchor,previous=anchor) {
   layout(ui);
   view.scrollLeft=x*camera.zoom-anchor[0]+rect.left;
   view.scrollTop=y*camera.zoom-anchor[1]+rect.top;
+}
+
+export function saveZoneCamera(s,ui) {
+  const id=ui.farmArea;
+  if(!zoneCount(s,id)) return;
+  const {x,y,zoom}=ui.areas[id],camera={x:Math.max(0,x),y:Math.max(0,y),zoom};
+  if(id==='factory') s.factory.camera=camera;
+  const z=s.zones[id]??={page:0,views:{}};
+  (z.views[z.page]??={}).camera=camera;
+}
+export function loadCameras(s,ui,only) {
+  for(const id of only?[only]:['garden','orchard','factory','ranch']) {
+    const saved=s.zones[id]?.views[zonePage(s,id)]?.camera;
+    const fallback=id==='factory' && !s.zones[id]?s.factory.camera:{x:0,y:0,zoom:1};
+    Object.assign(ui.areas[id],saved??fallback);
+  }
 }

@@ -1,3 +1,4 @@
+import { upgrades } from '../data/upgrades.js';
 import { orchard } from '../data/balance.js';
 import { trees } from '../data/trees.js';
 import { check, log } from './utils.js';
@@ -6,8 +7,10 @@ import { writeOff } from './economy.js';
 import { water, compost, collect, yieldOf } from './production.js';
 
 export const emptySite=()=>({tilled:false,tree:null,age:0,cycles:0,progress:0,water:0,fed:false,cost:0,ripeDays:0});
-export const siteLimit=s=>s.levels.orchard*orchard.land.capacity+s.levels.orchardLand*orchard.expansion.capacity;
-export const siteCount=s=>s.levels.orchard*orchard.land.amount+s.levels.orchardLand*orchard.expansion.amount+s.levels.orchardSlot;
+const gardenSpace=(s,key)=>Object.entries(upgrades).reduce((n,[id,u])=>
+  n+(u.investment==='orchard' && u[key]?s.levels[id]*u[key]:0),0);
+export const siteLimit=s=>gardenSpace(s,'capacity');
+export const siteCount=s=>gardenSpace(s,'amount')+s.levels.orchardSlot;
 export const cycleDays=p=>p.cycles?trees[p.tree].repeat:trees[p.tree].days;
 export const fruitReady=p=>!!p.tree && p.progress===cycleDays(p);
 export const needsWater=p=>!!p.tree && !fruitReady(p) && p.water<trees[p.tree].water;
@@ -29,7 +32,7 @@ function nextCycle(p) {
   Object.assign(p,{progress:0,water:0,fed:false,cost:0,ripeDays:0});
 }
 
-export function tend(s,{index,tool,species,confirm=false}) {
+export function tend(s,{index,tool,species,confirm=false,to}) {
   const p=s.orchard[index];
   check(s.levels.orchard && Number.isInteger(index) && p,'Место для посадки недоступно');
   switch(tool) {
@@ -50,7 +53,7 @@ export function tend(s,{index,tool,species,confirm=false}) {
     case 'basket': {
       check(fruitReady(p),'Плоды ещё не созрели');
       const count=fruitCount(p);
-      collect(s,p,p.tree,count);
+      collect(s,p,p.tree,count,to);
       nextCycle(p);
       return '+'+count+' · '+trees[p.tree].fruit;
     }
