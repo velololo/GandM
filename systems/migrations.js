@@ -138,3 +138,30 @@ export function migrateV6(s) {
   s.version=7;
   return s;
 }
+
+export function migrateV7(s) {
+  s.robot=null;
+  delete s.register;
+  const cells=queueCells(s);
+  s.customers.filter(c=>c.ticket).sort((a,b)=>a.ticket-b.ticket).forEach((c,i)=>{
+    if(c.stage==='queue') c.cell=cells[Math.min(i,cells.length-1)];
+  });
+  for(const b of s.ranch.buildings) {
+    b.feedEnabled=true;
+    if(['coop','barn'].includes(b.type) && s.levels[b.type+'Plus']) b.level=1;
+  }
+  for(const id of ['coopPlus','barnPlus']) {
+    delete s.levels[id];
+    // Cart rows are unpaid. Extensions now require choosing a specific house.
+    if(s.cart.items['up-'+id]) {
+      delete s.cart.items['up-'+id];
+      s.cart.revision++;
+    }
+  }
+  for(const [id,item] of Object.entries(catalogue)) if(item.path && item.fixed) {
+    s.gear[id]=0;
+    s.market.supplies[id]=initialQuote(item.cost);
+  }
+  s.version=8;
+  return s;
+}

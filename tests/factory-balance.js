@@ -171,8 +171,7 @@ function simulate(seed,{start,seeds=[],production=[],trees=0,pig,herd,wholesale}
       const id=a.id,t=species[a.type],act=tool=>care(s,{tool,id,confirm:true});
       if(readyCount(a)&&free(s,'bag')>=readyCount(a))
         for(let i=0;i<(a.type==='hen'?1:3);i++) act(a.type==='hen'?'gather':'milk');
-      if(a.manure) act('fork');
-      act('sweep');act('rake');
+      act('clean');
       if(mature(a)) {
         if(!produce(s,'meat',[],{animal:id})) act('sell');
         if(d<days-9) buy('pig');

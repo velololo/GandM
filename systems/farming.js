@@ -1,3 +1,4 @@
+import { automation } from '../data/balance.js';
 import { crops } from '../data/crops.js';
 import { check } from './utils.js';
 import { useSupply } from './inventory.js';
@@ -30,7 +31,7 @@ export function farm(s, {index, tool, seed}) {
       bed.cost = useSupply(s,seed);
       bed.crop = seed;
       break;
-    case 'water': return water(s,s.beds,index,3,thirsty);
+    case 'water': return water(s,s.beds,index,automation.wateringSpan,thirsty);
     case 'feed': return compost(s,bed,bed.crop && !ripe(bed));
     case 'basket': {
       check(ripe(bed), 'Урожай ещё не созрел');

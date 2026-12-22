@@ -1,13 +1,16 @@
 import { refreshContracts } from './contracts.js';
 import { expireOutputs } from './factory.js';
-import { finishRanchDay } from './ranch.js';
+import { runRobot } from './cleaning.js';
+import { trees } from '../data/trees.js';
+import { crops } from '../data/crops.js';
+import { automateRanch, finishRanchDay } from './ranch.js';
 import { traffic } from './demand.js';
 import { time } from '../data/balance.js';
 import { check, roll, log } from './utils.js';
 import { arrive, visit } from './customers.js';
 import { expire } from './storage.js';
-import { growTrees, fruitReady } from './orchard.js';
-import { grow, ripe } from './farming.js';
+import { growTrees, fruitReady, needsWater } from './orchard.js';
+import { grow, ripe, thirsty } from './farming.js';
 import { updateMarket } from './market.js';
 import { deliver } from './suppliers.js';
 import { ledger } from './economy.js';
@@ -24,12 +27,14 @@ export function open(s) {
 export function close(s) {
   check(s.phase==='open');
   s.phase='closing';
+  runRobot(s,true);
   log(s, s.customers.length ? 'Магазин закрыт. Обслужите оставшихся покупателей' : 'Смена завершена');
 }
 export const ticking = s => !s.paused && (s.phase==='open' || s.customers.length>0);
 export function tick(s) {
   if (!ticking(s)) return;
   visit(s);
+  runRobot(s,s.phase==='closing');
   if (s.phase!=='open') return;
   s.elapsed++;
   if (s.elapsed>=time.shiftSeconds) return close(s);
@@ -40,6 +45,12 @@ export function tick(s) {
 }
 export function nextDay(s) {
   check(s.phase!=='open' && !s.customers.length, 'Закройте магазин и обслужите всех покупателей');
+  runRobot(s,true);
+  automateRanch(s);
+  if(s.gear.irrigation) {
+    for(const bed of s.beds) if(thirsty(bed)) bed.water=crops[bed.crop].water;
+    for(const site of s.orchard) if(needsWater(site)) site.water=trees[site.tree].water;
+  }
   finishRanchDay(s);
   s.history.push(s.stats);
   s.day++;

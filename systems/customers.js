@@ -3,7 +3,7 @@ import { products, productAvailable, baseId, units } from '../data/products.js';
 import { soil, cleanliness } from './cleaning.js';
 import { available } from './storage.js';
 import { settleUnit } from './inventory.js';
-import { access, reachable, owner, entrance, queueCells, route } from './shop.js';
+import { access, reachable, owner, entrance, threshold, queueCells, route } from './shop.js';
 import { offerings, assortment, acceptance, budgets, traffic, missed } from './demand.js';
 import { nextID, rand, roll, between, pick, sum, clamp, log } from './utils.js';
 
@@ -34,7 +34,7 @@ export function arrive(s) {
     sensitivity:between(s,cfg.sensitivity),satisfaction:1,
     stage:'entry',browse:0,method:rand(s)<cfg.cardChance?'card':'cash',
     basket:[],scanned:0,change:[],tender:0,
-    cell:entrance(s)+s.columns,ticket:0,target:null,cursor:0,request:null,tracked:false,
+    cell:threshold(s),ticket:0,target:null,cursor:0,request:null,tracked:false,
   });
 }
 function request(s,c,product,substitute=false) {
@@ -96,7 +96,7 @@ function step(s,c,goals) {
   const path=route(s,c.cell,goals);
   if(path.length>1) {
     c.cell=path[1];
-    if(!c.tracked && (rand(s)<cfg.trackChance || c.stage==='exit')) {
+    if(c.cell<s.rows*s.columns && !c.tracked && (rand(s)<cfg.trackChance || c.stage==='exit')) {
       soil(s,c.cell);
       c.tracked=true;
     }
@@ -144,9 +144,9 @@ export function visit(s) {
         break;
       }
       case 'exit':
-        if(c.cell===entrance(s)+s.columns) s.customers.splice(s.customers.indexOf(c),1);
+        if(c.cell===threshold(s)) s.customers.splice(s.customers.indexOf(c),1);
         else if(c.cell===entrance(s)) c.cell+=s.columns;
-        else step(s,c,[entrance(s)]);
+        else step(s,c,[threshold(s)]);
     }
   }
 }

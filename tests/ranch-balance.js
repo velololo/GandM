@@ -12,7 +12,7 @@ import { place, fits } from '../systems/shop.js';
 import { stock, supplyCount } from '../systems/inventory.js';
 import { order } from '../systems/suppliers.js';
 import { upgrade } from '../systems/progression.js';
-import { care, build, readyCount, processBatch } from '../systems/ranch.js';
+import { expandHouse, care, build, readyCount, processBatch } from '../systems/ranch.js';
 import { scrub, stains } from '../systems/cleaning.js';
 import { cashFlow, profit } from '../systems/economy.js';
 import { sum } from '../systems/utils.js';
@@ -66,8 +66,8 @@ function simulate(seed,hen,cow,goat,skip) {
     upgrade(s,{id:house});
     build(s,{house,plot});
   }
-  if(hen>4) upgrade(s,{id:'coopPlus'});
-  if(cow+goat>2) upgrade(s,{id:'barnPlus'});
+  if(hen>4) expandHouse(s,{id:s.ranch.buildings.find(b=>b.type==='coop').id});
+  if(cow+goat>2) expandHouse(s,{id:s.ranch.buildings.find(b=>b.type==='barn').id});
   for(const [item,quantity] of Object.entries({hen,cow,goat,cooler:cow?1:0}))
     if(quantity) order(s,{item,quantity});
   let output=0;
@@ -81,8 +81,7 @@ function simulate(seed,hen,cow,goat,skip) {
         output+=readyCount(a);
         for(let i=0;i<(a.type==='hen'?1:3);i++) care(s,{id,tool:a.type==='hen'?'gather':'milk'});
       }
-      if(a.manure) care(s,{id,tool:'fork'});
-      for(const tool of ['sweep','rake','ration']) care(s,{id,tool});
+      for(const tool of ['clean','ration']) care(s,{id,tool});
       if(!skip || d%3) care(s,{id,tool:'drink'});
     }
     for(const batch of [...s.ranch.batches]) if(batch.day+2<=s.day) processBatch(s,{slot:batch.slot});

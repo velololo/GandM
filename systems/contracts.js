@@ -1,11 +1,9 @@
-import { species } from '../data/ranch.js';
-import { pigGrowth, recipes } from '../data/factory.js';
-import { cycleDays } from './orchard.js';
+import { commitments, schedule, forecastSupply } from './planning.js';
 import { sections } from './shop.js';
 import { wholesale as cfg } from '../data/balance.js';
-import { products, productAvailable, packId, formatsFor, baseId } from '../data/products.js';
+import { products, productAvailable, packId, formatsFor } from '../data/products.js';
 import { check, sum, nextID, pick, roll, log } from './utils.js';
-import { expireLots, objects } from './storage.js';
+import { expireLots, objects, available, location, free, used } from './storage.js';
 import { withdraw, put } from './inventory.js';
 import { recordSale } from './economy.js';
 
@@ -16,25 +14,29 @@ export const complete=o=>o.status==='active' && o.lines.every(line=>missing(o,li
 export const findContract=(s,id)=>s.contracts.find(o=>o.id===id);
 export const amount=o=>sum(o.lines,line=>line.payment);
 
-export function contractGoods(s) {
-  // A building unlocks the market quote, but an empty barn cannot supply milk.
-  const stock=new Set([...s.bag,...s.store,...sections(s).flatMap(p=>p.lots)].map(l=>baseId(l.product)));
-  for(const batch of s.factory.batches) for(const output of batch.outputs) stock.add(baseId(output.item));
-  return Object.values(products).filter(p=>{
-    if(p.base || !productAvailable(s,p) || p.id==='wheat') return false;
-    if(stock.has(p.id)) return true;
-    if(p.source==='orchard') return s.orchard.some(t=>t.tree===p.id && cycleDays(t)-t.progress<=cfg.leadDays);
-    if(p.source==='ranch') return s.ranch.animals.some(a=>species[a.type].product===p.id);
-    if(p.source==='factory' && !s.factory.machines.some(m=>m.type===p.unlock && s.factory.plots.includes(m.id))) return false;
-    if(p.category==='meat') return s.ranch.animals.some(a=>a.type==='pig' &&
-      a.growth/100+cfg.leadDays-recipes.meat.days>=pigGrowth.days);
-    return p.id!=='flour' || s.levels.wheat>0;
-  });
+export function sources(s,line) {
+  return ['bag','store',...sections(s).map(p=>p.id)].flatMap(from=>location(s,from)
+    .filter(l=>l.product===line.product && available(l) && fresh(l,line))
+    .map(l=>({from,lot:l.id,quantity:available(l),age:l.age}))).sort((a,b)=>b.age-a.age);
 }
-function offerLine(s,rng,p,scale,packed) {
-  const size=packed && s.factory.machines.some(m=>m.type==='packer' && s.factory.plots.includes(m.id))?formatsFor(p.id)[0]:1;
+const feasible=(s,p,lines)=>schedule(s,p,{lines,lots:[],due:s.day+cfg.leadDays});
+export function contractGoods(s,plan=commitments(s)) {
+  if(!plan) return [];
+  return Object.values(products).filter(p=>!p.base && productAvailable(s,p) && p.id!=='wheat' &&
+    feasible(s,plan,[{product:p.id,quantity:1,minLife:Math.min(2,p.life)}]));
+}
+function offerLine(s,rng,p,scale,packed,plan,other=[]) {
+  const size=packed && plan.slots.packer?.length?formatsFor(p.id)[0]:1;
   const product=size>1?packId(p.id,size):p.id;
-  const quantity=Math.max(1,Math.ceil(roll(rng,[5,9])*scale/size));
+  const target=Math.ceil(roll(rng,[5,9])*scale/size);
+  const minLife=Math.min(2,p.life);
+  let quantity=0,high=target;
+  while(quantity<high) {
+    const n=Math.ceil((quantity+high)/2);
+    if(feasible(s,plan,[...other,{product,quantity:n,minLife}])) quantity=n;
+    else high=n-1;
+  }
+  if(!quantity) return size>1?offerLine(s,rng,p,scale,false,plan,other):null;
   const reference=s.market.goods[p.id].price*size*quantity;
   const material=size>1?s.market.supplies[products[product].format].price*quantity:0;
   const payment=Math.floor(Math.min(reference*cfg.maxRate,reference*cfg.minRate+material));
@@ -44,23 +46,43 @@ function offerLine(s,rng,p,scale,packed) {
 // consumes simulation randomness or changes an accepted price.
 export function refreshContracts(s) {
   for(const order of s.contracts) {
+    if(order.status==='completed') continue;
     expireLots(s,order.lots,'store');
     if(order.status==='active' && s.day>order.due) {
       order.status='expired';
       log(s,'Срок поставки истёк · '+order.client);
     }
   }
-  s.contracts=s.contracts.filter(o=>o.status==='active'||o.lots.length||
-    (o.status==='offer' && s.day<=o.acceptBy));
+  const plan=commitments(s);
+  s.contracts=s.contracts.filter(o=>{
+    if(o.status==='offer') return s.day<=o.acceptBy && plan && schedule(s,plan,o);
+    if(o.status==='cancelled') return o.lots.length>0;
+    return o.status!=='expired' || o.lots.length || s.day<=o.due+2;
+  });
+  if(!plan) return;
   const rng={rng:(s.rng^Math.imul(s.day,0x9e3779b9))>>>0};
-  const pool=contractGoods(s);
+  const pool=contractGoods(s,plan);
   const scale=1+s.levels.beds*.25+s.orchard.length*.025+s.ranch.animals.length*.025;
-  for(let i=0;i<cfg.offers;i++) {
+  for(let i=0;i<cfg.offers && pool.length;i++) {
     const p=pick(rng,pool);
-    const lines=[offerLine(s,rng,p,scale,i===1)];
-    if(i===1) lines.push(offerLine(s,rng,pick(rng,pool.filter(q=>q!==p)),scale,false));
+    const lines=[offerLine(s,rng,p,scale,i===1,plan)];
+    if(i===1 && pool.length>1) {
+      const second=offerLine(s,rng,pick(rng,pool.filter(q=>q!==p)),scale,false,plan,lines);
+      if(second) lines.push(second);
+    }
     s.contracts.push({id:nextID(s),client:pick(rng,cfg.clients),status:'offer',day:s.day,
       acceptBy:s.day+cfg.acceptDays-1,due:s.day+cfg.leadDays,lines,lots:[]});
+  }
+}
+
+// Legacy terms stay frozen. A cancellation leaves every reserved lot
+// accessible in dispatch, even when both player inventories are full.
+export function reviewLegacy(s) {
+  let plan=forecastSupply(s);
+  for(const order of s.contracts.filter(o=>o.status==='active').sort((a,b)=>a.due-b.due || a.id-b.id)) {
+    const next=schedule(s,plan,order);
+    if(!next) order.canCancel=true;
+    else plan=next;
   }
 }
 export function contract(s,{id,action,from,lot,quantity,to,confirm}) {
@@ -68,7 +90,16 @@ export function contract(s,{id,action,from,lot,quantity,to,confirm}) {
   check(order,'Заказ уже закрыт');
   if(action==='accept') {
     check(order.status==='offer' && s.day<=order.acceptBy);
+    const plan=commitments(s);
+    const remaining=plan && schedule(s,plan,order);
+    check(remaining,'Не хватает ресурсов с учётом принятых заказов');
     order.status='active';
+    s.contracts=s.contracts.filter(o=>o.status!=='offer' || schedule(s,remaining,o));
+    return;
+  }
+  if(action==='returnAll') {
+    check(['bag','store'].includes(to) && order.lots.length && free(s,to)>=used(order.lots),'Недостаточно места');
+    for(const l of [...order.lots]) contract(s,{id,action:'return',lot:l.id,to});
     return;
   }
   if(action==='return') {
@@ -76,12 +107,26 @@ export function contract(s,{id,action,from,lot,quantity,to,confirm}) {
     check(l && ['bag','store'].includes(to));
     put(s,to,l.product,l.day,l.quantity,l.cost,l.age,l.pack,l.pack?l.id:null);
     order.lots.splice(order.lots.indexOf(l),1);
-    if(order.status==='expired' && !order.lots.length) s.contracts.splice(s.contracts.indexOf(order),1);
+    if(['expired','cancelled'].includes(order.status) && !order.lots.length) s.contracts.splice(s.contracts.indexOf(order),1);
     return;
   }
   check(order.status==='active' && s.day<=order.due);
+  if(action==='cancel') {
+    check(order.canCancel);
+    order.status='cancelled';
+    if(!order.lots.length) s.contracts.splice(s.contracts.indexOf(order),1);
+    return 'Заказ отменён без штрафа';
+  }
+  if(action==='prepare') {
+    for(const line of order.lines) for(const source of sources(s,line)) {
+      const count=Math.min(missing(order,line),source.quantity);
+      if(!count) break;
+      contract(s,{id,action:'reserve',...source,quantity:count});
+    }
+    return;
+  }
   if(action==='reserve') {
-    const piece=withdraw(s,{from,id:lot,quantity});
+    const piece=withdraw(s,{from,id:lot,quantity},true);
     const line=order.lines.find(l=>l.product===piece.product);
     check(line && fresh(piece,line) && missing(order,line)>=piece.quantity,'Проверьте товар, количество и свежесть');
     order.lots.push(piece);
@@ -97,6 +142,7 @@ export function contract(s,{id,action,from,lot,quantity,to,confirm}) {
   s.stats.cogs+=cost;
   s.stats.wholesaleCost+=cost;
   s.stats.shipped++;
-  s.contracts.splice(s.contracts.indexOf(order),1);
+  order.status='completed';
+  order.lots=[];
   return 'Отгружено · +'+payment+' ₽';
 }

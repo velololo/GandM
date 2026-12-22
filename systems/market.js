@@ -42,7 +42,7 @@ export function updateMarket(s, first = false) {
     s.prices[p.id] ??= goods[p.id].price;
   }
   for (const [id,p] of Object.entries(catalogue)) {
-    if((p.requires && !s.levels[p.requires]) || (id==='wheat' && !s.levels.wheat)) {
+    if(p.fixed || (p.requires && !s.levels[p.requires]) || (id==='wheat' && !s.levels.wheat)) {
       supplies[id]=initialQuote(p.cost);
       supplies[id].history=[...(old?.supplies[id]?.history??[]),p.cost].slice(-market.history);
       continue;

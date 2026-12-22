@@ -29,9 +29,9 @@ export function expandHall(s,axis) {
   else {
     const reindex=cell=>cell+Math.floor(cell/s.columns);
     for(const f of s.fixtures) if(f.cell!==null) f.cell=reindex(f.cell);
-    s.register=reindex(s.register);
     s.columns++;
   }
+  s.robot=null;
   check(validLayout(s),'Нет прохода к входу');
 }
 function index(s,x,y) {
@@ -42,7 +42,14 @@ function offset(s,cell,[dx,dy]) {
   return index(s,x+dx,y+dy);
 }
 const directions=[[0,-1],[-1,0],[1,0],[0,1]];
-export const neighbors=(s,cell)=>directions.map(d=>offset(s,cell,d)).filter(n=>n>=0);
+export function neighbors(s,cell) {
+  if(cell===serviceCell(s)) return [threshold(s)];
+  if(cell===threshold(s)) return [entrance(s),serviceCell(s)];
+  if(!inside(s,cell)) return [];
+  const result=directions.map(d=>offset(s,cell,d)).filter(n=>n>=0);
+  if(cell===entrance(s)) result.push(threshold(s));
+  return result;
+}
 export function dimensions(f) {
   const [w,h]=fixtures[f.type].size;
   return f.turn===90?[h,w]:[w,h];
@@ -60,10 +67,10 @@ export function access(s,f,part) {
   return spec.points.slice().sort(([a],[b])=>Math.abs(a+.5-position)-Math.abs(b+.5-position))
     .map(([x,y])=>offset(s,f.cell,f.turn===90?[spec.size[1]-1-y,x]:[x,y])).filter(n=>n>=0);
 }
-export const blocked=s=>new Set([s.register,...s.fixtures.flatMap(f=>footprint(s,f))]);
+export const blocked=s=>new Set(s.fixtures.flatMap(f=>footprint(s,f)));
 
 function flood(s,from,walls) {
-  if(!inside(s,from) || walls.has(from)) return new Map();
+  if((!inside(s,from) && from!==serviceCell(s) && from!==threshold(s)) || walls.has(from)) return new Map();
   const parent=new Map([[from,null]]);
   for(const p of parent.keys()) {
     for(const n of neighbors(s,p)) if(!walls.has(n) && !parent.has(n)) parent.set(n,p);
@@ -78,24 +85,23 @@ export function route(s,from,goals) {
   return path.reverse();
 }
 const inside=(s,n)=>Number.isInteger(n) && n>=0 && n<s.columns*s.rows;
-export const reachable=(s,walls=blocked(s))=>flood(s,entrance(s),walls);
+export function reachable(s,walls=blocked(s)) {
+  const floor=flood(s,entrance(s),walls);
+  floor.delete(serviceCell(s));
+  floor.delete(threshold(s));
+  return floor;
+}
 export const dirtCell=(s,d)=>Math.floor(d.y)*s.columns+Math.floor(d.x);
-export const occupant=(s,cell)=>s.register===cell?'register':
-  s.fixtures.find(f=>footprint(s,f).includes(cell))?.id;
+export const occupant=(s,cell)=>s.fixtures.find(f=>footprint(s,f).includes(cell))?.id;
 export const rebuildIssue=s=>s.phase==='open'?'Сначала закройте магазин':
   s.customers.length?'Дождитесь выхода всех покупателей':'';
 
-// Keep the order of the original queue on connected maps, including active receipts.
-function queueHeadCell(s,floor) {
-  return neighbors(s,s.register).find(p=>floor.has(p));
-}
-export function queueCells(s) {
-  const walls=blocked(s);
-  const head=queueHeadCell(s,reachable(s,walls));
-  if(head===undefined) return [];
-  const path=route(s,head,[entrance(s)]);
-  return [...new Set([...path,...flood(s,head,walls).keys()])];
-}
+// The apron is linked ONLY through the doorway. The till stands to its
+// right and has no walkable node or footprint of its own.
+export const threshold=s=>entrance(s)+s.columns;
+export const serviceCell=s=>threshold(s)+1;
+export const registerCell=s=>serviceCell(s)+1;
+export const queueCells=s=>[serviceCell(s),threshold(s),...reachable(s).keys()];
 
 const error=(code,reason,obstacle)=>({ok:false,code,reason,obstacle});
 const outside=()=>error('bounds','За границами зала');
@@ -108,18 +114,15 @@ function inspect(s) {
     if(!inside(s,f.cell)) return outside();
     for(const n of footprint(s,f)) {
       if(!inside(s,n)) return outside();
-      if(walls.has(n) || n===s.register) return error('overlap','Пересечение с оборудованием',n);
+      if(walls.has(n)) return error('overlap','Пересечение с оборудованием',n);
       walls.add(n);
     }
   }
-  if(!inside(s,s.register)) return outside();
-  walls.add(s.register);
   if(walls.has(entrance(s))) return error('door','Перекрыт вход',entrance(s));
 
   // Links are bidirectional. Only customers' destinations must share the door's component.
   const floor=reachable(s,walls);
-  if(queueHeadCell(s,floor)===undefined) return error('register','Нет прохода к кассе',s.register);
-  if(floor.size<2) return error('queue','Нет места для очереди',s.register);
+
   for(const f of s.fixtures) {
     if(f.cell===null) continue;
     for(const [i,p] of f.sections.entries()) {
@@ -139,7 +142,7 @@ export function placement(s,{id,cell,turn=0}) {
   if(issue) return error('busy',issue);
   if(cell===null) return error('pick','Выберите место');
   if(!inside(s,cell)) return outside();
-  if(id==='register') return turn?error('turn','Касса не поворачивается'):inspect({...s,register:cell});
+  if(id==='register') return error('fixed','Касса закреплена у выхода');
   const f=s.fixtures.find(p=>p.id===id);
   if(!f) return error('missing','Оборудование не найдено');
   return inspect({...s,fixtures:s.fixtures.map(p=>p===f?{...f,cell,turn}:p)});
@@ -149,8 +152,8 @@ export function place(s, options) {
   const {id,cell,turn=0}=options;
   const result=placement(s,options);
   check(result.ok,result.reason);
-  if(id==='register') s.register=cell;
-  else Object.assign(s.fixtures.find(p=>p.id===id),{cell,turn});
+  s.robot=null;
+  Object.assign(s.fixtures.find(p=>p.id===id),{cell,turn});
 }
 export function assign(s,{id,product}) {
   const p=section(s,id);

@@ -1,7 +1,7 @@
 import { factoryUpgrades, machines, factoryLand, pigGrowth } from '../data/factory.js';
 import { eligible, machine, outputAge } from './factory.js';
 import { daysLeft, distribute } from './processing.js';
-import { missing } from './contracts.js';
+import { missing, reviewLegacy } from './contracts.js';
 import { species, buildings, recipes, husbandry, ranchUpgrades } from '../data/ranch.js';
 import { houseById, places, vacancies, readyCount } from './ranch.js';
 import { start, hall, profiles, wholesale, market, time, visitors } from '../data/balance.js';
@@ -13,7 +13,7 @@ import { trees } from '../data/trees.js';
 import { products, quoted } from '../data/products.js';
 import { catalogue } from '../data/suppliers.js';
 import { defaults, VERSION } from './engine.js';
-import { validLayout, entrance, reachable, fits } from './shop.js';
+import { validLayout, serviceCell, threshold, reachable, fits } from './shop.js';
 import { used, objects, capacity } from './storage.js';
 import { ledger } from './economy.js';
 import { total } from './customers.js';
@@ -21,12 +21,13 @@ import { changeGiven } from './checkout.js';
 import { stains, pattern } from './cleaning.js';
 import { positive } from './utils.js';
 
-import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6 } from './migrations.js';
+import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  7: migrateV7,
   6: migrateV6,
   5: migrateV5,
   4: migrateV4,
@@ -132,13 +133,17 @@ export function validate(s) {
       if (known(equipment,b.item)) verify(order && (pending[b.item]+=b.quantity)<=equipment[b.item].max);
     }
   }
+  for(const [id,item] of Object.entries(equipment)) {
+    if(item.previous && pending[id]) verify(s.gear[item.previous]);
+    if(item.path && pending[id] && item.requires) verify(s.levels[item.requires]);
+  }
   const ids = new Set(), lots = new Map();
   function unique(id) {
     verify(positive(id) && id<=s.sequence && !ids.has(id));
     ids.add(id);
   }
   verify(s.columns===start.columns+s.levels.widen && s.rows*s.columns<=hall.maxArea &&
-    s.rows===start.rows+s.levels.room*upgrades.room.amount && nat(s.register) &&
+    s.rows===start.rows+s.levels.room*upgrades.room.amount && !('register' in s) &&
     list(s.fixtures) && s.gear.shelf>0 && validLayout(s));
   for (const id of Object.keys(fixtures)) {
     verify(s.fixtures.filter(f=>f.type===id).length===s.gear[id]);
@@ -176,6 +181,7 @@ export function validate(s) {
     });
   }
   const floor=reachable(s);
+  verify(s.robot===null || (s.gear.robot && floor.has(s.robot)));
   verify(list(s.dirt,visitors.dirtLimit));
   for (const d of s.dirt) {
     unique(d.id);
@@ -194,7 +200,8 @@ export function validate(s) {
       c.left<=c.patience && nat(c.browse) && bounded(c.sensitivity,0,5) && bounded(c.satisfaction,-5,1) &&
       list(c.wants) && c.wants.every(id=>known(s.market.goods,id)) && ['cash','card'].includes(c.method));
     verify(nat(c.cell) && (floor.has(c.cell) ||
-      (['entry','exit'].includes(c.stage) && c.cell===entrance(s)+s.columns)));
+      (c.stage!=='search' && c.cell===threshold(s) ||
+       (paying || c.stage==='exit') && c.cell===serviceCell(s))));
     if(paying) unique(c.ticket);
     else verify(c.ticket===0);
     verify((paying || !c.scanned) && nat(c.cursor) && c.cursor<=c.wants.length && bool(c.tracked) &&
@@ -223,8 +230,10 @@ export function validate(s) {
 export function decode(text) {
   let s = JSON.parse(text);
   if (!positive(s?.version) || s.version>VERSION) throw new Error('Версия сохранения не поддерживается');
+  const legacy=s.version<VERSION;
   while (s.version<VERSION) s=migrations[s.version](s);
   validate(s);
+  if(legacy) reviewLegacy(s);
   return s;
 }
 export class SaveManager {
@@ -253,7 +262,7 @@ function checkRanch(s,unique) {
   verify(list(s.ranch.buildings));
   for(const b of s.ranch.buildings) {
     unique(b.id);
-    verify(known(buildings,b.type) && nat(b.level) && b.level<(buildings[b.type].sizes?.length??1));
+    verify(known(buildings,b.type) && bool(b.feedEnabled) && nat(b.level) && b.level<(buildings[b.type].sizes?.length??1));
   }
   for(const type of Object.keys(buildings))
     verify(s.ranch.buildings.filter(b=>b.type===type).length===s.levels[type]);
@@ -376,7 +385,10 @@ function checkContracts(s,unique,inventory) {
       list(o.lines,2) && o.lines.length && new Set(o.lines.map(l=>l.product)).size===o.lines.length &&
       list(o.lots) && (o.status==='active' && s.day<=o.due ||
         o.status==='offer' && !o.lots.length && s.day<=o.acceptBy ||
-        o.status==='expired' && s.day>o.due && o.lots.length));
+        o.status==='expired' && s.day>o.due ||
+        o.status==='cancelled' && o.canCancel && o.lots.length ||
+        o.status==='completed' && !o.lots.length));
+    verify(o.canCancel===undefined || bool(o.canCancel));
     for(const l of o.lines) verify(known(s.market.goods,l.product) && positive(l.quantity) &&
       positive(l.minLife) && l.minLife<=products[l.product].life && positive(l.reference) &&
       positive(l.payment) && bounded(l.payment,Math.floor(l.reference*wholesale.minRate),

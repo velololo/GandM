@@ -5,7 +5,7 @@ import { check } from './utils.js';
 export function removalPlan(s,id) {
   const issue=rebuildIssue(s);
   check(!issue,issue);
-  check(id!=='register','Кассу можно только переместить');
+  check(id!=='register','Кассу нельзя убрать');
   const f=s.fixtures.find(item=>item.id===id);
   check(f && f.cell!==null,'Оборудование не установлено');
   const lots=f.sections.flatMap(p=>p.lots);
@@ -27,5 +27,6 @@ export function dismantle(s,{id,to}) {
     p.product=null;
   }
   f.cell=null;
+  s.robot=null;
   return count?'Оборудование убрано · перенесено '+count+' шт.':'Оборудование убрано';
 }

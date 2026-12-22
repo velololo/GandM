@@ -7,7 +7,7 @@ export const screens = {
   factory:'Производство', ranch:'Животноводство', garden:'Огород', orchard:'Фруктовый сад', shop:'Магазин', crate:'Склад', register:'Касса',
   truck:'Закупки', upgrade:'Улучшения', stats:'Статистика', settings:'Настройки',
 };
-export const toolNames = {ration:'Корм',drink:'Вода',gather:'Яйца',milk:'Доить',sweep:'Веник',rake:'Грабли',fork:'Вилы',yard:'Участок',dig:'Яма',saplings:'Саженцы',uproot:'Убрать',hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Компост',basket:'Сбор',spade:'Лопата',
+export const toolNames = {ration:'Корм',drink:'Вода',gather:'Яйца',milk:'Доить',clean:'Уборка',inspect:'Осмотр',yard:'Участок',dig:'Яма',saplings:'Саженцы',uproot:'Убрать',hoe:'Мотыга',seeds:'Семена',water:'Лейка',feed:'Компост',basket:'Сбор',spade:'Лопата',
   hand:'Руками',mop:'Швабра',broom:'Веник',shelf:'Витрины',stats:'Цены',cursor:'Выбор',rebuild:'Перестройка'};
 export const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sheet = [
@@ -49,7 +49,7 @@ const industrial=new Set(['factory','crusher','mill','mixer','butcher','packer',
 export function art(id,cls='') {
   return `<svg aria-hidden="true" class="ranch-art ${cls}"><use href="assets/${industrial.has(id)?'factory':'ranch'}/sprites.svg#${id}" width="100%" height="100%"/></svg>`;
 }
-const ranchIcons={ranch:'barn',yard:'pasture',ration:'grain',gather:'eggs',drink:'water',sweep:'broom'};
+const ranchIcons={ranch:'barn',yard:'pasture',ration:'grain',gather:'eggs',drink:'water',clean:'broom',inspect:'info'};
 export function icon(name, cls='') {
   const p=products[name];
   if(p?.base) return `<i class="pixel livestock-icon parcel-art ${cls}">${art(p.format)}${icon(p.base)}</i>`;

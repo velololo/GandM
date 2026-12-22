@@ -1,39 +1,81 @@
-import { products } from '../data/products.js';
-import { missing, fresh, complete, amount } from '../systems/contracts.js';
-import { remaining } from '../systems/storage.js';
+import { products, baseId } from '../data/products.js';
+import { missing, fresh, complete, amount, sources } from '../systems/contracts.js';
+import { free, used } from '../systems/storage.js';
+import { sum } from '../systems/utils.js';
 import { modal, icon, row, rub, btn, disabled } from './common.js';
 
-const status={offer:'Предложение',active:'Принят',expired:'Срок истёк'};
-export function board(s) {
-  const list=s.contracts.slice().sort((a,b)=>a.status.localeCompare(b.status));
-  return modal(icon('truck')+'Оптовые заказы',list.map(o=>
-    btn('contract:'+o.id,`<div><b>${o.client} · ${rub(amount(o))}</b>
-      <small>${o.lines.map(l=>products[l.product].name+' · '+l.quantity+' шт.').join(', ')}</small>
-      <small>${status[o.status]} · ${o.status==='offer'?'принять до дня '+o.acceptBy:'отгрузка до дня '+o.due}</small></div>`+icon('arrow'),'entry contract-link')
-  ).join('')||'Новые предложения появятся утром.');
+const labels={offer:'Новый',active:'Принят',preparing:'Подготовка',ready:'К отправке',
+  completed:'Выполнен',expired:'Просрочен',cancelled:'Отменён'};
+const status=o=>complete(o)?'ready':o.status==='active' && o.lots.length?'preparing':o.status;
+const left=(s,o)=>o.due===s.day?'Сегодня':(o.due-s.day)+' дн.';
+const goods=l=>products[baseId(l.product)].name;
+function quantity(l) {
+  const p=products[l.product];
+  return p.base?l.quantity+' уп. × '+p.units+' шт. = '+l.quantity*p.units+' шт.':l.quantity+' шт.';
+}
+function notice(s,o) {
+  const state=status(o);
+  const items=o.lines.map(l=>`<span title="${goods(l)} · ${quantity(l)}">${icon(l.product)}
+    <strong>${l.quantity}${products[l.product].base?' уп.':''}</strong></span>`).join('');
+  return btn('contract:'+o.id,`<b>${o.client}</b>
+    <span class="requested">${items}</span>
+    <span class="reward">${icon('coin')}${rub(amount(o))}</span>
+    <span class="stamp ${state}">${labels[state]}</span>
+    ${['active','offer'].includes(o.status)?'<span class="deadline">'+icon('clock')+left(s,o)+'</span>':''}`,
+    'contract-link',`aria-label="${o.client} · ${o.lines.map(l=>goods(l)+' '+quantity(l)).join(', ')} · ${rub(amount(o))} · ${labels[state]}"`);
+}
+export function board(s,archivePage=null) {
+  const page=archivePage??0;
+  const open=s.contracts.filter(o=>['active','offer'].includes(o.status)||o.lots.length);
+  const closed=s.contracts.filter(o=>!open.includes(o)).reverse();
+  const size=12,offset=page*size;
+  const pages=closed.length<=size?'':'<div class="actions">'+
+    btn('archive:'+(page-1),'Назад','soft',disabled(!page))+
+    btn('archive:'+(page+1),'Дальше','soft',disabled(offset+size>=closed.length))+'</div>';
+  const grid=list=>'<div class="notices">'+list.map(o=>notice(s,o)).join('')+'</div>';
+  return modal(icon('truck')+'Оптовые заказы',
+    (open.length?grid(open.sort((a,b)=>a.status.localeCompare(b.status))):'<p>Новые предложения появятся утром.</p>')+
+    (closed.length?'<details '+(archivePage!==null?'open':'')+'><summary>Архив · '+closed.length+'</summary>'+grid(closed.slice(offset,offset+size))+pages+'</details>':''));
+}
+function requirement(s,o,line) {
+  const list=sources(s,line);
+  const stock=sum(list,l=>l.quantity),need=missing(o,line);
+  const stale=sum(o.lots,l=>l.product===line.product && !fresh(l,line)?l.quantity:0);
+  const prepared=line.quantity-need-stale;
+  const unit=products[line.product].base?' уп.':' шт.';
+  const source=list[0];
+  const from=source?.from;
+  return `<section class="requirement">
+    <h3>${icon(line.product)}<span>${goods(line)}<small>${quantity(line)}</small></span></h3>
+    ${row('Свежесть при отправке','от '+line.minLife+' дн.')}
+    ${o.status==='completed'?row('Отправлено',line.quantity+unit):
+      row('В наличии',stock+unit)+row('Подготовлено',prepared+unit)+
+      row('Не хватает',Math.max(0,need+stale-stock)+unit)}
+    ${stale?'<small class="warn">Верните партии, которые потеряли свежесть.</small>':''}
+    ${o.status==='active' && need && stock?btn('reserve:'+o.id+':'+source.lot+':'+from,
+      icon(from==='bag'?'bag':from==='store'?'crate':'shelf')+'Взять партию · '+Math.min(need,source.quantity)+unit,'soft'):''}
+  </section>`;
 }
 export function dispatchArea(s,o) {
+  const returns=o.lots.length>1?'<div class="actions">'+['bag','store'].map(to=>
+    btn('returnAll:'+o.id+':all:'+to,icon(to==='bag'?'bag':'crate')+'Вернуть всё','soft',
+      disabled(free(s,to)<used(o.lots))+' title="Вернуть всё '+(to==='bag'?'в рюкзак':'на склад')+'"')).join('')+'</div>':'';
   const active=o.status==='active',reserved=o.lots.map(l=>{
     const line=o.lines.find(x=>x.product===l.product);
     return `<div class="shipment ${fresh(l,line)?'':'warn'}">${icon(l.product)}
-      <span>${products[l.product].name} · ${l.quantity} шт.<small>Осталось ${remaining(s,'store',l)} дн.</small></span>
+      <span>${goods(l)} · ${quantity(l)}<small>Осталось ${products[l.product].life-l.age} дн.</small></span>
       ${btn('restore:'+o.id+':'+l.id+':bag',icon('bag'),'soft','title="Вернуть в рюкзак"')}
       ${btn('restore:'+o.id+':'+l.id+':store',icon('crate'),'soft','title="Вернуть на склад"')}</div>`;
   }).join('');
   return modal(o.client+' · '+rub(amount(o)),btn('contracts','Все заказы','soft')+
-    row(status[o.status]+' · день '+o.day,'Сдать до дня '+o.due)+
-    o.lines.map(l=>{
-      const need=missing(o,l);
-      const lots=['bag','store'].flatMap(from=>s[from].filter(x=>x.product===l.product && fresh(x,l)).map(x=>{
-        const n=Math.min(need,x.quantity);
-        return btn('reserve:'+o.id+':'+x.id+':'+from,icon(from==='bag'?'bag':'crate')+
-          (from==='bag'?'Рюкзак':'Склад')+' · '+remaining(s,from,x)+' дн. · +'+n,'soft');
-      }));
-      return row(icon(l.product)+products[l.product].name,(l.quantity-need)+' / '+l.quantity)+
-        '<small>Остаток срока при отгрузке от '+l.minLife+' дн. · '+rub(l.payment)+'</small>'+
-        (active&&need?'<div class="actions">'+(lots.join('')||'<small>Нет подходящих партий</small>')+'</div>':'');
-    }).join('')+
-    (reserved?'<h3>Зона отгрузки</h3><small>Без охлаждения. Кнопки справа возвращают товар.</small>'+reserved:'')+
-    (active?btn('ship:'+o.id,'Отгрузить за '+rub(amount(o)),'primary',disabled(!complete(o))):
-      o.status==='offer'?btn('accept:'+o.id,'Принять до дня '+o.acceptBy,'primary'):''));
+    row(labels[status(o)],'Срок · день '+o.due)+o.lines.map(l=>requirement(s,o,l)).join('')+
+    (active?btn('prepare:'+o.id,'Подготовить доступное','primary',
+      disabled(!o.lines.some(l=>missing(o,l) && sources(s,l).length)))+
+      '<small>Из рюкзака, со склада и с витрин. Резерв покупателей сохраняется.</small>':'')+
+
+    (active?btn('ship:'+o.id,'Отгрузить за '+rub(amount(o)),'primary',disabled(!complete(o)))+
+      (o.canCancel?'<small>По старым условиям поставка может быть невыполнима. После отмены товары останутся в зоне отгрузки.</small>'+
+        btn('cancel:'+o.id,'Отменить без штрафа','soft'):''):
+      o.status==='offer'?btn('accept:'+o.id,'Принять до дня '+o.acceptBy,'primary'):'')+
+    (reserved?'<h3>Зона отгрузки</h3><small>Без охлаждения. Кнопки справа возвращают товар.</small>'+returns+reserved:''));
 }

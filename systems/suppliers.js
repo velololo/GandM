@@ -1,4 +1,4 @@
-import { species } from '../data/ranch.js';
+import { species, buildings } from '../data/ranch.js';
 import { admit, vacancies, places } from './ranch.js';
 import { upgrades } from '../data/upgrades.js';
 import { upgrade, priceOf, condition, install, hallUpgrade, upgradeLimit } from './progression.js';
@@ -15,7 +15,7 @@ export function orderLimit(s, id) {
   const spec = catalogue[id];
   if (spec.category === 'seed' && !unlocked(s,crops[id])) return 0;
   if (condition(s,spec)) return 0;
-  if(species[id]) return vacancies(s,spec.requires);
+  if(species[id]) return Math.min(99,vacancies(s,spec.requires));
   return spec.max ? spec.max - s.gear[id] - pending(s,id) : 99;
 }
 export function order(s,{item,quantity}) {
@@ -69,8 +69,10 @@ export function quote(s,key,n=1) {
   // Cows and goats compete for the same stalls. Exclude the current row.
   const held=species[id]?sum(Object.entries(s.cart.items),([k,q])=>
     k!==id && species[k]?.requires===spec.requires?q:0):0;
-  const limit=instant?upgradeLimit(s,id):Math.max(0,orderLimit(s,id)-held);
+  const plotsHeld=buildings[id]?sum(Object.entries(s.cart.items),([k,q])=>k!==key && buildings[offers[k]?.id]?q:0):0;
+  const limit=instant?Math.max(0,upgradeLimit(s,id)-plotsHeld):Math.max(0,orderLimit(s,id)-held);
   const reason=condition(s,spec)||(hallUpgrade(id) && (s.phase==='open'||s.customers.length)?'После закрытия':
+    buildings[id] && !limit?'Расширьте территорию фермы':
     species[id] && !places(s,spec.requires)?'Поставьте постройку на участке':
     species[id] && !limit?'Нет мест с учётом заказов':
     id==='orchardSlot' && !limit && count<spec.max?'Расширьте сад':

@@ -20,7 +20,10 @@ function orchardGrid(w,h,count) {
 }
 function shopGrid(w,h,rows,columns) {
   const cellWidth=Math.min(w*.86/start.columns,Math.max(92,h*.27));
-  const cellHeight=clamp((h*.65)/start.rows,54,cellWidth*1.6);
+  // Fit the initial four rows plus the external checkout strip above the dock.
+  const top=wallHeight(w,h,areas.shop);
+  const height=h-top-Math.min(14,h*.025);
+  const cellHeight=clamp(Math.min((height-48)/start.rows,height/(start.rows+.76)),54,cellWidth*1.6);
   return {rows,columns,cellWidth,cellHeight,gap:0};
 }
 
@@ -37,7 +40,19 @@ function stallGrid(w,h,count) {
   return {columns,rows:Math.ceil(count/columns),cellWidth,cellHeight:cellWidth*214/180,gap:3};
 }
 const room={edge:.14,foot:.07,grid:stallGrid};
-const careTools=product=>['ration','drink',product,'sweep','rake','fork'];
+const careTools=product=>['ration','drink',...(product?[product]:[]),'clean','inspect'];
+export function visibleTools(s,ui) {
+  const {spec}=currentArea(ui);
+  const house=s.ranch.buildings.find(b=>b.id===ui.houseId);
+  return spec.tools.filter(id=>{
+    if(id==='water') return !s.gear.irrigation;
+    if(start.cleaning.includes(id)) return !s.gear.robot;
+    if(id==='ration') return !s.gear.autoFeed || !house?.feedEnabled;
+    if(id==='drink') return !s.gear.autoDrink;
+    if(id==='clean') return !s.gear.autoClean;
+    return true;
+  });
+}
 export const areas={
   garden:{label:'Огород',tools:start.tools,grid:gardenGrid,edge:.255,foot:.12},
   orchard:{label:'Сад',requires:'orchard',tools:['dig','saplings','water','feed','basket','uproot'],grid:orchardGrid,edge:.238,foot:.11},
@@ -46,7 +61,7 @@ export const areas={
     const cellWidth=Math.min(w*.93,Math.max(300,Math.min(560,h*.87)));
     return {columns:1,rows:count,cellWidth,cellHeight:cellWidth*.4,gap:12};
   }},
-  pigsty:{...room,tools:['ration','drink','sweep','rake','fork']},
+  pigsty:{...room,tools:careTools()},
   ranch:{label:'Ферма',requires:'ranch',tools:['yard'],grid:paddockGrid,edge:.23,foot:.1},
   coop:{...room,tools:careTools('gather')},
   barn:{...room,tools:careTools('milk')},
@@ -58,8 +73,10 @@ export function createAreas() {
     [id,{id,spec,tool:spec.tools[0],pan:false,zoom:1,x:0,y:0}]));
 }
 export function currentArea(ui) {
-  const territory=ui.house?ui.house:ui.farmArea;
-  return ui.areas[ui.page==='garden'?territory:ui.page];
+  if(ui.page!=='garden') return ui.areas[ui.page];
+  if(!ui.house) return ui.areas[ui.farmArea];
+  // Room state follows the building even when it moves to another plot.
+  return ui.rooms[ui.houseId]??={...ui.areas[ui.house]};
 }
 
 export function rememberCamera(ui) {
@@ -78,6 +95,10 @@ function scenery(world,art,top,bottom,height) {
   for(const [name,value] of Object.entries({art,top,bottom,band}))
     world.style.setProperty('--'+name,value+'px');
 }
+function wallHeight(w,h,spec) {
+  const wall=spec===areas.shop?(h<370?92:108):62;
+  return clamp(Math.max(w/1.5,h,280)*spec.edge,wall,Math.max(wall,h*.29));
+}
 export function layout(ui,restore=false) {
   const view=document.querySelector('.viewport');
   if(!view || !view.clientWidth || !view.clientHeight) return;
@@ -89,8 +110,8 @@ export function layout(ui,restore=false) {
   const gridWidth=columns*cellWidth+(columns-1)*gap;
   const gridHeight=rows*cellHeight+(rows-1)*gap;
   const art=Math.max(w/1.5,h,280);
-  const top=clamp(art*spec.edge,62,Math.max(62,h*.29));
-  const bottom=Math.min(art*spec.foot,Math.max(32,h*.13));
+  const top=wallHeight(w,h,spec);
+  const bottom=area.id==='shop'?Math.max(48,cellHeight*.76):Math.min(art*spec.foot,Math.max(32,h*.13));
   const y=Math.max(top+Math.min(14,h*.025),spec.baseRows?h-bottom-spec.baseRows*cellHeight:0);
   const height=Math.max(h,y+gridHeight+bottom);
   const worldWidth=spec.baseRows?Math.max(w,w+gridWidth-start.columns*cellWidth):w;

@@ -39,9 +39,6 @@ def exercise(browser, url):
         return center(list(p.locator(selector).nth(i).bounding_box().values()))
     def swipe(selector):
         a,b=at(selector),at(selector,1)
-        if selector in ('.sweep','.rake'):
-            radius=p.locator(selector).first.bounding_box()['width']*.45
-            a,b=[a[0]-radius,a[1]],[b[0]+radius,b[1]]
         drag(session,a,b)
     def check_layout():
         issues=p.evaluate("""()=>{
@@ -100,9 +97,9 @@ def exercise(browser, url):
     press('zoom:0')
     swipe('.gather')
     assert state(p)['bag'][0]['quantity']==4
-    for tool in ['sweep','rake','fork']:
-        press('tool:'+tool)
-        swipe('.'+tool)
+    press('tool:clean')
+    swipe('.clean')
+    press('tool:inspect')
     assert state(p)['ranch']['manure']==2
     assert not any(any(a['dirt']) or any(a['litter']) for a in herd()[:2])
     p.locator('.animal').first.tap()
@@ -110,8 +107,8 @@ def exercise(browser, url):
     press('rename:'+str(herd()[0]['id']))
     press('leaveHouse')
     press('yard:1')
-    press('tool:fork')
-    swipe('.fork')
+    press('tool:clean')
+    swipe('.clean')
     press('tool:milk')
     p.locator('.animal').first.tap()
     cow=str(herd()[2]['id'])

@@ -1,6 +1,6 @@
-import { visitors, cleaning } from '../data/balance.js';
+import { visitors, cleaning, automation } from '../data/balance.js';
 import { check, sum, rand, pick, nextID } from './utils.js';
-import { point, dirtCell, blocked } from './shop.js';
+import { point, dirtCell, blocked, reachable, entrance, route } from './shop.js';
 
 export const stains = {
   trash:{name:'Мусор',tool:'hand'},
@@ -54,4 +54,22 @@ export function scrub(s,{id,tool,points=[]}) {
     });
   }
   s.dirt=s.dirt.filter(d=>d.parts.some(p=>p>1e-8));
+}
+
+// One step on the shop clock. A final sweep includes dirt covered by a
+// fixture or isolated during rebuilding, without routing through furniture.
+export function runRobot(s,finish=false) {
+  if(!s.gear.robot) return;
+  if(finish) {
+    s.dirt=[];
+    s.robot=null;
+    return;
+  }
+  if(!s.dirt.length) return;
+  const floor=reachable(s);
+  s.dirt=s.dirt.filter(d=>floor.has(dirtCell(s,d)));
+  if(!s.dirt.length) return;
+  const path=route(s,s.robot??entrance(s),s.dirt.map(d=>dirtCell(s,d)));
+  s.robot=path[Math.min(automation.robotSteps,path.length-1)];
+  s.dirt=s.dirt.filter(d=>dirtCell(s,d)!==s.robot);
 }

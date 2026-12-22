@@ -69,9 +69,10 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
       clear();
       return;
     }
-    const key=e.target.closest('button')?.dataset.action;
+    const stall=e.target.closest('.stall[data-animal]');
+    const key=stall && currentArea(ui).tool==='clean'?'touch:'+stall.dataset.animal+':clean':e.target.closest('button')?.dataset.action;
     const area=currentArea(ui);
-    const action=scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
+    const action=key==='contracts'||key==='go:register'?'tap':scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
     const pan=scene && (area.pan || (action==='farm' && area.tool==='yard') || (action==='farm'&&!key) || (['tap','rebuild'].includes(action)&&!key));
     const tool=area?.tool;
     hand={key,tool,mode:pan?'pan':action,first:p,last:p,seen:new Set(),moved:false,hit:false,
@@ -97,15 +98,19 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     for(let i=1;i<=n;i++) {
       const el=at([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]);
       if(hand.mode==='farm') {
-        const key=el?.closest('.bed,.site,.target')?.dataset.action;
+        const stall=el?.closest('.stall[data-animal]');
+        const key=stall && hand.tool==='clean'?'touch:'+stall.dataset.animal+':clean':el?.closest('.bed,.site,.target')?.dataset.action;
         if(!key) continue;
-        const segment=el.closest('[data-segment]')?.dataset.segment;
-        const hit=key+':'+(segment??'stroke');
+        const hit=key+':stroke';
         if(hand.seen.has(hit)) continue;
         hand.seen.add(hit);
         if(key.startsWith('touch:')) {
           if(key.split(':')[2]!==hand.tool) continue;
-          if(['sweep','rake'].includes(hand.tool) && segment===undefined) continue;
+          const gear=data().state.gear;
+          if((hand.tool==='ration' && gear.dispenser) || (hand.tool==='drink' && gear.pipe)) {
+            if(hand.groupDone) continue;
+            hand.groupDone=true;
+          }
           run(hit);
         } else work(Number(key.split(':')[1]),hand);
         if($('dialog[open]')) break;
@@ -182,7 +187,7 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
           else if(h.key.startsWith('part:') && drop?.closest('.stock-tray')) run('take:drag:'+h.key.split(':')[1]);
         }
         if(h.mode==='rebuild') h.released=true;
-        if(!h.moved && h.key && ['object','tap','rebuild'].includes(h.mode)) run(h.key);
+        if(!h.moved && h.key && (h.key==='contracts'||h.key==='go:register'||['object','tap','rebuild'].includes(h.mode))) run(h.key);
       }
       if(raf) {cancelAnimationFrame(raf);draw();}
       finish(h);

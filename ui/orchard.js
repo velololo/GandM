@@ -16,7 +16,7 @@ export function siteView(p,i) {
   return btn('site:'+i,layer('assets/orchard/places.svg#'+ground)+(t?layer(t.stages[phase]):'')+
     `<span class="plot-number">${i+1}</span>`+
     (t?`<span class="tree-state">${p.fed?icon('feed'):''}${status}</span>`:''),
-    'site '+phase+(fruitReady(p)&&left===1?' last-day':'')+(p.water?' watered':''),
+    'site '+phase+(needsWater(p)?' thirsty':'')+(fruitReady(p)&&left===1?' last-day':'')+(p.water?' watered':''),
     `title="${label}" aria-label="${label}"`);
 }
 export function siteInfo(p,i) {

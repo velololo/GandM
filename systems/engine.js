@@ -1,6 +1,6 @@
 import { contract } from './contracts.js';
 import { emptyFactory, installMachine, startJob, collectJob, unpack } from './factory.js';
-import { emptyRanch, expandHouse, build, care, processBatch } from './ranch.js';
+import { emptyRanch, expandHouse, build, toggleFeed, care, processBatch } from './ranch.js';
 import { start, market, time } from '../data/balance.js';
 import { crops } from '../data/crops.js';
 import { upgrades } from '../data/upgrades.js';
@@ -20,7 +20,7 @@ import { scrub } from './cleaning.js';
 import { dismantle } from './removal.js';
 import { tend } from './orchard.js';
 
-export const VERSION = 7;
+export const VERSION = 8;
 export const defaults = {scale:1, speed:1, volume:0.35, animations:true, theme:'light', background:'farm'};
 const zeroes = registry => Object.fromEntries(Object.keys(registry).map(id=>[id,0]));
 
@@ -31,7 +31,7 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
     cash:start.cash, rating:start.rating, turnover:0, aidDay:0,
     contracts:[], factory:emptyFactory(), ranch:emptyRanch(), orchard:[], beds:Array.from({length:start.beds},()=>emptyBed()), supplies:[],
     bag:[], store:[], orders:[], levels:zeroes(upgrades), gear:zeroes(equipment),
-    columns:start.columns, rows:start.rows, register:start.registerCell, customers:[], dirt:[], prices:{},
+    columns:start.columns, rows:start.rows, robot:null, customers:[], dirt:[], prices:{},
     history:[], stats:ledger(start.day), news:[], unread:false, cart:{revision:0,items:{}},
   };
   s.fixtures = start.shelfCells.map(cell=>fixture(s,'shelf',cell));
@@ -42,7 +42,7 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
   return s;
 }
 
-export const commands = {contract, installMachine, startJob, collectJob, unpack, expandHouse, build, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
+export const commands = {contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
   open, close, nextDay, scan, change, pay, scrub,
   pause(s) { s.paused = !s.paused; },
   configure(s,options) { Object.assign(s.settings, options); },

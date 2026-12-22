@@ -192,6 +192,7 @@ def exercise(browser, url):
         assert len(state(p)['ranch']['batches'])==9
         press('leaveHouse')
         press('yard:0')
+        press('houseSettings')
         press('upgradeHouse')
         press('tool:ration')
         press('touch:'+str(state(p)['ranch']['animals'][0]['id'])+':ration')
@@ -245,11 +246,11 @@ def exercise(browser, url):
           const care=tool=>g.dispatch('care',{id,tool,name:'Роза'});
           care('name');
           for(let d=0;d<8;d++){
-            if(d) {care('ration');care('fork')}
-            for(const t of ['drink','sweep','rake'])care(t);
+            if(d) care('ration');
+            for(const t of ['drink','clean'])care(t);
             g.dispatch('nextDay');
           }
-          for(const t of ['fork','sweep','rake'])care(t);
+          care('clean');
           localStorage['raptor.gandm.save']=JSON.stringify(g.state);
           return id;
         }""")

@@ -10,7 +10,7 @@ import { makeStain, cleanliness, scrub } from '../systems/cleaning.js';
 import { put } from '../systems/inventory.js';
 import { capacity, used } from '../systems/storage.js';
 import { arrive, depart, queueHead } from '../systems/customers.js';
-import { canPlace, placement, footprint, reachable, entrance, queueCells, route,
+import { canPlace, placement, footprint, reachable, threshold, serviceCell, entrance, queueCells, route,
   access, blocked, validLayout, place } from '../systems/shop.js';
 import { cartTotal } from '../systems/suppliers.js';
 import { fixtures } from '../data/equipment.js';
@@ -31,7 +31,7 @@ function advanceToBuyer(g,product) {
   Object.assign(s.customers.at(-1),{method:'card',wants:[product],capacity:1});
   for(let i=0;i<60&&!queueHead(s);i++) {
     g.tick();
-    for(const c of s.customers) assert.ok(reachable(s).has(c.cell));
+    for(const c of s.customers) assert.ok(reachable(s).has(c.cell) || c.cell===serviceCell(s) || c.cell===threshold(s));
   }
   assert.equal(queueHead(s)?.basket[0].product,product);
   return queueHead(s);
@@ -45,7 +45,7 @@ test('schema 4 adds exactly a quote and count, preserves the expanded hall, orch
   assert.deepEqual(reload(s),s);
   delete s.gear.large_bin;
   delete s.market.supplies.large_bin;
-  projectV5(s);
+  projectV5(s,old);
   s.version=4;
   assert.deepEqual(s,old);
 });
@@ -75,7 +75,7 @@ test('day 23 from the mobile report: a trace at 100% no longer blocks the shelf 
   assert.equal(s.dirt.length,0);
 });
 
-test('day 30: fill the top row from beside the register, then move the register in a 5 × 5 store',()=>{
+test('day 30: fill the top row from beside the register, then use the former register cell in a 5 × 5 store',()=>{
   const s=hall();
   s.dirt=[];
   s.fixtures[4].cell=19;
@@ -83,9 +83,10 @@ test('day 30: fill the top row from beside the register, then move the register 
   assert.ok(validLayout(s));
   place(s,{id:17,cell:1});
   assert.deepEqual(s.fixtures.slice(0,5).map(f=>f.cell),[0,2,3,4,1]);
-  place(s,{id:'register',cell:19});
+  assert.throws(()=>place(s,{id:'register',cell:19}));
+  place(s,{id:17,cell:18});
   assert.equal(entrance(s),22);
-  assert.equal(reload(s).register,19);
+  assert.equal(reload(s).fixtures[4].cell,18);
   assert.ok(route(s,entrance(s),[queueCells(s)[0]]).length);
   assert.throws(()=>dismantle(s,{id:'register'}),/Кассу/);
 });
@@ -108,8 +109,8 @@ test('all candidate cells use one decision for preview and commit, including rot
       }
     }
   }
-  for(const [id,cell,code] of [[17,22,'door'],[17,17,'register'],[17,3,'overlap'],[21,14,'bounds'],
-    [17,9,'section'],['register',17,'queue']]) assert.equal(placement(s,{id,cell}).code,code);
+  for(const [id,cell,code] of [[17,22,'door'],[17,3,'overlap'],[21,14,'bounds'],
+    [17,9,'section'],['register',17,'fixed']]) assert.equal(placement(s,{id,cell}).code,code);
   const before=structuredClone(s.fixtures[5]);
   place(s,{id:21,cell:15,turn:90});
   assert.deepEqual(footprint(s,s.fixtures[5]),[15,20]);
@@ -119,6 +120,7 @@ test('all candidate cells use one decision for preview and commit, including rot
 test('an isolated corner is allowed but customers and the queue must stay on the reachable floor',()=>{
   const s=hall();
   place(s,{id:17,cell:14});
+  add(s,'bin',18);
   assert.equal(reachable(s).has(19),false);
   assert.equal(blocked(s).has(19),false);
   assert.ok(!queueCells(s).includes(19));
@@ -126,11 +128,11 @@ test('an isolated corner is allowed but customers and the queue must stay on the
   assert.deepEqual(route(s,18,[17]),[]);
   validate(s);
   const other=createGame(6);
-  other.register=5;
+  add(other,'bin',5);
   other.fixtures[0].cell=1;
   assert.ok(validLayout(other));
   assert.ok(!reachable(other).has(0));
-  assert.ok(reachable(other).has(queueCells(other)[0]));
+  assert.equal(queueCells(other)[0],serviceCell(other));
   arrive(other);
   other.phase='open';
   Object.assign(other.customers[0],{cell:0,stage:'search'});
@@ -213,7 +215,7 @@ test('no rebuilding during a shift, queue or departure',()=>{
   depart(s,s.customers[0],false);
   locked();
   new Game(s).tick();
-  assert.ok(canPlace(s,{id:'register',cell:8}));
+  assert.ok(canPlace(s,{id:1,cell:8}));
 });
 
 test('large basket order, delivery, two harvests, price, reservation, sale, expiry and free return',()=>{

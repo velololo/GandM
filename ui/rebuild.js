@@ -10,7 +10,6 @@ export function coords(s,cell,[w,h]=[1,1]) {
 }
 const item=(s,id)=>s.fixtures.find(f=>f.id===id);
 export function selection(s,id) {
-  if(id==='register') return {id,cell:s.register,turn:0};
   const f=item(s,id);
   return f?{id,cell:f.cell,turn:f.turn}:null;
 }
@@ -46,14 +45,14 @@ function grid(layer,s,m,display) {
   const cells=Array.from({length:s.columns*s.rows},(_,cell)=>{
     const result=m?placement(s,{...m,cell}):null;
     const id=occupant(s,cell);
-    const label=id==='register'?'Касса':id?fixtures[item(s,id).type].name:cell===entrance(s)?'Вход':'';
+    const label=id?fixtures[item(s,id).type].name:cell===entrance(s)?'Вход':'';
     const mark=m?(result.ok?icon('plus'):icon('close')):(id?icon('pan'):'');
     const info=[label,spot(s,cell),result?.reason].filter(Boolean).join(' · ');
     const style=m?(result.ok?'valid':'invalid'):(id?'pickable':'empty-cell');
     return {result,html:btn('position:'+cell,mark,'position '+style,
       `style="${coords(s,cell)}" aria-label="${info}"`)};
   });
-  const ghost=m?`<div class="furniture preview${m.turn?' sideways':''}" aria-hidden="true">${f?display(f,s):register}</div>`:'';
+  const ghost=m?`<div class="furniture preview${m.turn?' sideways':''}" aria-hidden="true">${display(f,s)}</div>`:'';
   layer.innerHTML=cells.map(c=>c.html).join('')+ghost;
   layer.plan={state:s,id:m?.id,turn:m?.turn,results:cells.map(c=>c.result)};
 }
@@ -78,7 +77,7 @@ export function paintBlueprint(s,ui,display) {
   const status=document.querySelector('.placement-status');
   const pan=ui.areas.shop.pan;
   if(!m) {
-    status.textContent=pan?'Камера · отключите для выбора':'Перестройка · выберите витрину или кассу';
+    status.textContent=pan?'Камера · отключите для выбора':'Перестройка · выберите витрину';
     return;
   }
   const f=item(s,m.id);
@@ -95,7 +94,7 @@ export function paintBlueprint(s,ui,display) {
   layer.querySelector('.target')?.classList.remove('target');
   layer.children[result.obstacle]?.classList.add('obstacle');
   if(visible) layer.children[m.cell].classList.add('target');
-  const name=f?fixtures[f.type].name:'Касса';
+  const name=fixtures[f.type].name;
   status.classList.toggle('warn',!result.ok && m.cell!==null);
   status.textContent=result.ok?name+' · '+spot(s,m.cell):
     m.cell===null?name+' · Выберите место':result.reason;

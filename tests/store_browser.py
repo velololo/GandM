@@ -35,7 +35,7 @@ def load(page):
     page.evaluate("s=>localStorage.setItem('raptor.gandm.save',JSON.stringify(s))",LEGACY)
     page.reload()
     tap(page,'go:shop')
-    assert state(page)['version']==7
+    assert state(page)['version']==8
 
 
 def controls(page):
@@ -106,13 +106,15 @@ def test_screen(page,session,w,h):
     tap(page,'pan')
     page.evaluate("document.querySelector('.viewport').scrollTop=1e5")
     tap(page,'position:18')
-    assert page.locator('.preview img[alt="Касса"]').count()==1
-    assert not page.locator('.checkout-scene,[data-action=removeFixture]').count()
+    assert not page.locator('.preview').count()
+    tap(page,'position:1')
+    assert not page.locator('.checkout-scene').count()
+    assert button(page,'removeFixture').is_visible()
     tap(page,'position:22')
     assert button(page,'confirmPlace').is_disabled() and 'вход' in page.locator('.placement-status').inner_text()
-    tap(page,'position:19')
+    tap(page,'position:18')
     tap(page,'confirmPlace')
-    assert state(page)['register']==19
+    assert state(page)['fixtures'][4]['cell']==18
     tap(page,'position:21')
     controls(page)
     tap(page,'turn')

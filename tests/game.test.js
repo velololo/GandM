@@ -228,20 +228,20 @@ test('deterministic daily bounded market with all six events',()=>{
   }
   assert.equal(events.size,6);
 });
-test('equipment delivery, locked paths, duplicate cells, inaccessible register and entrance',()=>{
+test('equipment delivery, locked paths, duplicate cells, freed register and entrance',()=>{
   const g=fresh();
   g.dispatch('order',{item:'shelf',quantity:1});
   assert.equal(g.state.fixtures.length,1);
   g.dispatch('nextDay');
   const id=g.state.fixtures[1].id;
   assert.equal(g.state.fixtures[1].cell,null);
-  for(const cell of [g.state.register,6,entrance(g.state),-1,22])
+  for(const cell of [g.state.columns*g.state.rows,6,entrance(g.state),-1,22])
     assert.throws(()=>g.dispatch('place',{id,cell}));
   g.dispatch('place',{id,cell:7});
   assert.ok(validLayout(g.state));
-  for(const [register,...cells] of [[18,13,19,12,16],[0,1,5]]) {
+  g.dispatch('place',{id,cell:18});
+  for(const cells of [[17],[0,1,5,6]]) {
     const s=createGame();
-    s.register=register;
     s.fixtures=cells.map(i=>fixture(s,'bin',i));
     assert.equal(validLayout(s),false);
   }

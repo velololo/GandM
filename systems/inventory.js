@@ -90,14 +90,15 @@ export function stock(s,{from,to,product,quantity}) {
   return products[product].name+' · перенесено '+count+' шт.';
 }
 
-// Only free goods in player storage may enter processing or a shipment.
-export function withdraw(s,{from,id,quantity}) {
-  check(['bag','store'].includes(from) && positive(quantity));
-  const lots=s[from],lot=lots.find(l=>l.id===id);
+// Only shipments can draw directly from displays. Customer reservations stay put.
+export function withdraw(s,{from,id,quantity},shipment=false) {
+  check((['bag','store'].includes(from) || (shipment && typeof from==='number')) && positive(quantity));
+  const lots=location(s,from),lot=lots.find(l=>l.id===id);
   check(lot && available(lot)>=quantity && lot.age<products[lot.product].life,'Проверьте количество и срок хранения');
   const cost=Math.floor(lot.cost*quantity/lot.quantity);
   const piece={...lot,quantity,cost,reserved:0};
   if(quantity!==lot.quantity) piece.id=nextID(s);
   remove(lots,lot,quantity,cost);
+  if(!lots.length && typeof from==='number') section(s,from).product=null;
   return piece;
 }

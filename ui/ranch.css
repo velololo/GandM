@@ -70,10 +70,6 @@
 .stall .gather {right:3%;top:17%;width:36%;height:35%}
 .gather i {position:absolute;inset:20% 5% 52%;display:flex;justify-content:center}
 .gather i svg {width:35%;flex-shrink:0;margin-inline:-6%}
-.stall :is(.sweep,.rake,.fork) {top:51%;width:31%;height:24%}
-.stall .sweep {left:4%}
-.stall .rake {left:34%}
-.stall .fork {right:4%}
 .stall :is(.ration,.drink) {bottom:2%;width:46%;height:24%}
 .stall .ration {left:3%}
 .stall .drink {right:3%}
@@ -91,11 +87,6 @@
   .yard-dock {font-size:11px}
   .return-yard {padding-inline:3px;font-size:11px}
 }
-/* Each strip is its own hit target. A swipe can stop halfway and resume. */
-.stall :is(.sweep,.rake) i {position:absolute;width:33.334%;height:100%;overflow:hidden}
-.stall :is(.sweep,.rake) svg {position:absolute;inset:0;width:300%}
-.stall [data-segment="1"] svg {left:-100%}
-.stall [data-segment="2"] svg {left:-200%}
 .ranch .scenery .horizon {
   background:url(../assets/ranch/pasture.svg) center bottom / auto 100% repeat-x;
   height:calc(var(--top) + 1px)
@@ -111,4 +102,17 @@
   .scene-hud:has(.return-yard) .zoom .control {width:31px}
   .scene-hud:has(.return-yard) .zoom button:nth-child(2) {width:33px;font-size:11px}
   .scene-hud:has(.return-yard) .view-controls>.control {width:34px}
+}
+.stall .clean {left:4%;top:51%;width:92%;height:24%}
+.hay-bed {
+  position:absolute;inset:5% 1%;display:flex;align-items:center;
+  border-radius:40%;background:repeating-linear-gradient(17deg,#ffdf786b 0 3px,#df99313d 4px 6px)
+}
+.hay-bed.used {background-color:#985e2359}
+.hay-bed.dirty {background-color:#603513c9}
+.hay-bed.used svg {height:69%}
+.hay-bed b {right:0}
+:is(.coop,.barn,.pigsty) .toolbar {flex:0 1 auto}
+@container(max-width:650px) {
+  :is(.coop,.barn,.pigsty) .toolbar {flex:var(--tools,5)}
 }

@@ -4,10 +4,10 @@ import { machine } from '../systems/factory.js';
 import { packId, formatsFor } from '../data/products.js';
 import { equipmentMenu, openStation, loader, readJob, jobSummary, previewJob } from './factory.js';
 import { houseById, careWarning, readyCount, resale } from '../systems/ranch.js';
-import { construction, milking, animalInfo, stall } from './ranch.js';
+import { houseSettings, construction, milking, animalInfo, stall } from './ranch.js';
 import { Game, createGame } from '../systems/engine.js';
 import { decode, SaveManager } from '../systems/save.js';
-import { createAreas, currentArea, rememberCamera, layout, magnify } from './areas.js';
+import { createAreas, visibleTools, currentArea, rememberCamera, layout, magnify } from './areas.js';
 import { scrub, cleanliness } from '../systems/cleaning.js';
 import { used, capacity } from '../systems/storage.js';
 import { section, occupant, rebuildIssue } from '../systems/shop.js';
@@ -34,7 +34,7 @@ const $=selector=>document.querySelector(selector);
 const dialog=$('#modal'), screen=$('#screen');
 const game=new Game();
 const embedded=window.parent!==window && new URLSearchParams(location.search).has('embedded');
-const initialUI=()=>({page:'garden',farmArea:'garden',areas:createAreas(),seed:null,species:null,moving:null,
+const initialUI=()=>({page:'garden',farmArea:'garden',areas:createAreas(),rooms:{},seed:null,species:null,moving:null,
   category:'seed',fold:false,embedded});
 let ui=initialUI(), save, broken=false, stopped=false, importState, sound, toastTimer;
 let fraction=0, lastTick=performance.now(), timer;
@@ -122,6 +122,7 @@ function header() {
 function redrawShop() {
   const s=game.state;
   patch($('.fittings'),furniture(s));
+  patch($('.order-count'),String(s.contracts.filter(o=>['offer','active'].includes(o.status)).length));
   patch($('.pack-stock'),used(s.bag)+'/'+capacity(s,'bag'));
   paintBlueprint(s,ui,display);
   updateDirt(s);
@@ -138,6 +139,8 @@ function render(reset=false) {
   header();
   const top=screen.scrollTop;
   if(!ui.part && ['garden','shop'].includes(ui.page)) {
+    const area=currentArea(ui),visible=visibleTools(s,ui);
+    if(!visible.includes(area.tool)) area.tool=visible[0];
     if(reset || !$('.scene.'+currentArea(ui).id)) {
       screen.innerHTML=scene(s,ui);
       patch($('.dock'),tools(s,ui));
@@ -381,22 +384,27 @@ async function action(key) {
     }
     case 'unpack': return commit('unpack',{from:a,id:Number(b)});
     case 'contracts': return show(board(s));
+    case 'archive': return show(board(s,id));
     case 'contract': return show(dispatchArea(s,findContract(s,id)));
     case 'ship':
       return confirmBox('Отгрузить заказ?',row('Оплата',rub(amount(findContract(s,id)))),'confirmShip:'+id,'Отгрузить');
     case 'confirmShip':
       apply('contract',{id,action:'ship',confirm:true});
-      header();
+      render();
       return show(board(game.state));
+    case 'returnAll':
+    case 'prepare':
+    case 'cancel':
     case 'accept':
     case 'reserve':
     case 'restore': {
       const lot=Number(b);
       if(name==='reserve') {
-        const order=findContract(s,id),part=s[c].find(l=>l.id===lot);
+        const order=findContract(s,id),from=keyOf(c);
+        const part=(s[from]??section(s,from).lots).find(l=>l.id===lot);
         const line=order.lines.find(l=>l.product===part.product);
-        apply('contract',{id,lot,from:c,action:name,quantity:Math.min(part.quantity,missing(order,line))});
-      } else apply('contract',{id,action:name==='restore'?'return':'accept',lot,to:c});
+        apply('contract',{id,lot,from,action:name,quantity:Math.min(part.quantity-part.reserved,missing(order,line))});
+      } else apply('contract',{id,action:name==='restore'?'return':name,lot,to:c});
       render();
       const current=findContract(game.state,id);
       return show(current?dispatchArea(game.state,current):board(game.state));
@@ -413,6 +421,16 @@ async function action(key) {
     case 'leaveHouse':
       rememberCamera(ui);
       ui.house=null;
+      return render(true);
+    case 'houseSettings': return show(houseSettings(s,ui.houseId));
+    case 'toggleFeed':
+      apply('toggleFeed',{house:ui.houseId});
+      render();
+      return show(houseSettings(game.state,ui.houseId));
+    case 'relocate':
+      apply('care',{id,house:Number(b),tool:'move'});
+      back();
+      rememberCamera(ui);
       return render(true);
     case 'build':
     case 'upgradeHouse':
@@ -433,13 +451,14 @@ async function action(key) {
       if(name==='touch') {
         const tool=currentArea(ui).tool;
         if(b==='animal') {
-          if(tool!=='milk') return show(animalInfo(animal));
+          if(tool!=='milk') return show(animalInfo(s,animal));
           check(readyCount(animal),'Молока пока нет');
           return show(milking(animal));
         }
+        if(tool==='inspect') return show(animalInfo(s,animal));
+        if(!visibleTools(s,ui).includes(b)) return show(houseSettings(s,ui.houseId));
         check(tool===b,'Выберите инструмент «'+toolNames[b]+'»');
-        const segment=c && c!=='stroke'?Number(c):undefined;
-        apply('care',{id,tool,segment},c?0:460);
+        apply('care',{id,tool},c?0:460);
       }
       if(name==='rename') apply('care',{id,tool:'name',name:$('#petName').value});
       if(name==='resell') return confirmBox('Продать животное?',
@@ -452,9 +471,13 @@ async function action(key) {
         if(readyCount(updated)) return show(milking(updated));
       }
       if(dialog.open) back();
-      const updated=game.state.ranch.animals.find(x=>x.id===id);
-      const tile=$('.stall [data-action="touch:'+id+':animal"]').closest('.stall');
-      tile.outerHTML=stall(updated,animal.slot,ui.house);
+      for(const old of s.ranch.animals.filter(x=>x.house===ui.houseId)) {
+        const updated=game.state.ranch.animals.find(x=>x.id===old.id);
+        if(old.id!==id && old.food===updated.food && old.water===updated.water &&
+          old.manure===updated.manure && String(old.dirt)===String(updated.dirt) && String(old.litter)===String(updated.litter)) continue;
+        const tile=$('.stall[data-animal="'+old.id+'"]');
+        tile.outerHTML=stall(updated,old.slot,ui.house);
+      }
       return render();
     }
     case 'help': return show(help());
@@ -503,9 +526,9 @@ async function action(key) {
     case 'close': return commit('close');
     case 'end':
       return confirmBox('Завершить день '+s.day+'?',(careWarning(s)?'<p class="warn">'+careWarning(s)+'</p>':'')+
-        (s.orchard.some(needsWater)?'<p class="warn">Неполитые деревья пропустят день роста.</p>':'')+
+        (!s.gear.irrigation && s.orchard.some(needsWater)?'<p class="warn">Неполитые деревья пропустят день роста.</p>':'')+
         (s.orchard.some(p=>fruitReady(p) && p.ripeDays+1>=trees[p.tree].hang)?'<p class="warn">Сегодня последний день сбора. Созревшие плоды осыплются.</p>':'')+
-        (s.beds.some(thirsty)?
+        (!s.gear.irrigation && s.beds.some(thirsty)?
         '<p class="warn">Неполитые растения сегодня не вырастут.</p>':'')+summary(s.stats)+
         '<details><summary>Спрос и отказы</summary>'+breakdown(s.stats)+'</details>'+
         '<p>Наступит утро. Придут заказы и обновятся цены.</p>','next','Начать день '+(s.day+1));
@@ -674,7 +697,7 @@ document.addEventListener('keydown',e=>{
   if(!dialog.open && e.key==='Escape' && ui.areas.shop.tool==='rebuild') return run(ui.moving?'cancelPlace':'endRebuild');
   if (dialog.open || ui.part || e.target.matches('input,select,button') || e.ctrlKey || e.metaKey || e.altKey) return;
   if(e.code==='Space'){e.preventDefault();run('pause');}
-  const keys=currentArea(ui)?.spec.tools??[];
+  const keys=currentArea(ui)?visibleTools(game.state,ui):[];
   if(keys[Number(e.key)-1]) selectTool(keys[Number(e.key)-1]);
 });
 document.addEventListener('input',e=>{

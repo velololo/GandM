@@ -1,8 +1,9 @@
+import { automation } from '../data/balance.js';
 import { beginBatch, takeBatch } from './processing.js';
 import { pigGrowth } from '../data/factory.js';
-import { buildings, species, husbandry, ranchUpgrades, recipes } from '../data/ranch.js';
+import { buildings, species, feeds, husbandry, ranchUpgrades, recipes } from '../data/ranch.js';
 import { products } from '../data/products.js';
-import { check, nextID, sum } from './utils.js';
+import { check, nextID, sum, log } from './utils.js';
 import { giveSupply, useSupply, supplyCount, put } from './inventory.js';
 import { spend, writeOff } from './economy.js';
 import { free } from './storage.js';
@@ -16,7 +17,7 @@ export function places(s,house) {
   const b=houseById(s,house);
   if(!b || !s.ranch.plots.includes(b.id)) return 0;
   const spec=buildings[b.type];
-  return spec.sizes?spec.sizes[b.level]:spec.capacity+(s.levels[b.type+'Plus']?spec.extra:0);
+  return spec.sizes[b.level];
 }
 export function vacancies(s,type) {
   const pending=sum(s.orders,o=>species[o.item]?.requires===type?o.quantity:0);
@@ -24,7 +25,7 @@ export function vacancies(s,type) {
 }
 export function ranchUpgrade(s,id) {
   if(id==='ranchLand') s.ranch.plots.push(...Array(ranchUpgrades[id].amount).fill(null));
-  if(Object.hasOwn(buildings,id)) s.ranch.buildings.push({id:nextID(s),type:id,level:0});
+  if(Object.hasOwn(buildings,id)) s.ranch.buildings.push({id:nextID(s),type:id,level:0,feedEnabled:true});
 }
 export function expandHouse(s,{id}) {
   const b=houseById(s,id),spec=buildings[b?.type];
@@ -57,11 +58,23 @@ export const hygiene=a=>Math.max(0,100-Math.round(10*sum([...a.dirt,...a.litter]
 export const fed=a=>a.food===species[a.type].ration;
 export const watered=a=>a.water===species[a.type].water;
 export const needsCare=a=>!fed(a)||!watered(a)||hygiene(a)<100;
+export function feedReport(s) {
+  return Object.entries(feeds).map(([item,{name}])=>{
+    const animals=s.ranch.animals.filter(a=>species[a.type].feed===item);
+    const need=sum(animals,a=>species[a.type].ration-a.food);
+    const stock=supplyCount(s,item);
+    return {item,name,stock,need,daily:sum(animals,a=>species[a.type].ration),short:Math.max(0,need-stock)};
+  });
+}
+export const manualCare=(s,a)=>(!fed(a) && !(s.gear.autoFeed && houseById(s,a.house).feedEnabled)) ||
+  (!s.gear.autoDrink && !watered(a)) || (!s.gear.autoClean && hygiene(a)<100);
+const shortages=s=>feedReport(s).filter(r=>r.short).map(r=>
+  r.name+' · нужно '+r.need+', есть '+r.stock+', не хватает '+r.short+'.').join(' ');
 export function careWarning(s) {
-  const n=s.ranch.animals.filter(needsCare).length;
+  const n=s.ranch.animals.filter(a=>manualCare(s,a)).length;
   const milk=s.ranch.animals.some(a=>a.type!=='hen' && readyCount(a));
   const eggs=s.ranch.animals.some(a=>a.type==='hen' && readyCount(a)>=husbandry.nest);
-  return [n?'Нуждаются в уходе: '+n+'. Проверьте корм, воду и чистоту.':'',
+  return [shortages(s),n?'Нуждаются в уходе: '+n+'. Проверьте корм, воду и чистоту.':'',
     milk?'Несобранное молоко пропадёт.':'',eggs?'В полных гнёздах нет места для новых яиц.':''].filter(Boolean).join(' ');
 }
 
@@ -105,7 +118,39 @@ function collectLots(s,a) {
   a.steps=0;
   return '+'+n+' · '+products[product].name;
 }
-export function care(s,{id,tool,name,confirm,segment}) {
+function cleanStall(s,a) {
+  s.ranch.manure+=a.manure;
+  a.manure=0;
+  a.dirt.fill(0);
+  a.litter.fill(0);
+}
+function ration(s,a) {
+  const t=species[a.type];
+  if(fed(a) || supplyCount(s,t.feed)<t.ration-a.food) return false;
+  while(!fed(a)) {
+    a.cost+=useSupply(s,t.feed);
+    a.food++;
+  }
+  return true;
+}
+const slotOrder=(a,b)=>a.house-b.house || a.slot-b.slot;
+export function automateRanch(s) {
+  const herd=s.ranch.animals;
+  if(s.gear.autoClean) for(const a of herd) cleanStall(s,a);
+  if(s.gear.autoFeed) {
+    const warning=shortages(s);
+    if(warning) log(s,warning);
+    const enabled=new Set(s.ranch.buildings.filter(b=>b.feedEnabled).map(b=>b.id));
+    for(const a of herd.slice().sort(slotOrder)) if(enabled.has(a.house)) ration(s,a);
+  }
+  if(s.gear.autoDrink) for(const a of herd) a.water=species[a.type].water;
+}
+export function toggleFeed(s,{house}) {
+  const b=houseById(s,house);
+  check(s.gear.autoFeed && b && b.type!=='composter');
+  b.feedEnabled=!b.feedEnabled;
+}
+export function care(s,{id,tool,name,confirm,house}) {
   const a=s.ranch.animals.find(a=>a.id===id);
   check(a,'Животное не найдено');
   const t=species[a.type];
@@ -124,33 +169,36 @@ export function care(s,{id,tool,name,confirm,segment}) {
       s.ranch.animals.splice(s.ranch.animals.indexOf(a),1);
       return 'Продано · +'+amount+' ₽';
     }
-    case 'ration':
-      check(!fed(a),'Кормушка полна');
-      check(supplyCount(s,t.feed)>=t.ration-a.food,'Недостаточно корма. Закупки → Расходники → Корма');
-      while(!fed(a)) {
-        a.cost+=useSupply(s,t.feed);
-        a.food++;
-      }
+    case 'move': {
+      check(house!==a.house && houseById(s,house)?.type===t.requires,'Выберите совместимую постройку');
+      const taken=new Set(residents(s,house).map(r=>r.slot));
+      check(taken.size<places(s,house),'Нет свободных мест');
+      a.house=house;
+      a.slot=0;
+      while(taken.has(a.slot)) a.slot++;
       break;
-    case 'drink':
-      check(!watered(a),'Поилка полна');
-      a.water=t.water;
-      break;
-    case 'sweep':
-    case 'rake': {
-      const surface=tool==='sweep'?a.dirt:a.litter;
-      if(segment===undefined) surface.fill(0);
-      else {
-        check(Number.isInteger(segment) && segment>=0 && segment<surface.length);
-        surface[segment]=0;
+    }
+    case 'ration': {
+      const group=s.gear.dispenser?residents(s,a.house).sort(slotOrder):[a];
+      check(group.some(x=>!fed(x)),'Кормушка полна');
+      for(const x of group) ration(s,x);
+      if(group.some(x=>!fed(x))) {
+        const warning='Недостаточно корма. '+shortages(s);
+        if(!s.gear.dispenser) check(false,warning);
+        return warning;
       }
       break;
     }
-    case 'fork':
-      check(a.manure,'Здесь чисто');
-      s.ranch.manure+=a.manure;
-      a.manure=0;
+    case 'drink':
+      if(!s.gear.pipe) check(!watered(a),'Поилка полна');
+      for(const x of s.gear.pipe?residents(s,a.house):[a]) x.water=species[x.type].water;
       break;
+    case 'clean': {
+      const block=i=>Math.floor(i/automation.cleanSpan);
+      const group=s.gear.stableKit?residents(s,a.house).filter(x=>block(x.slot)===block(a.slot)):[a];
+      for(const x of group) cleanStall(s,x);
+      break;
+    }
     case 'gather':
       check(a.type==='hen' && a.lots.length,'Гнездо пусто');
       return collectLots(s,a);

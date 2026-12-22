@@ -1,7 +1,7 @@
 export const start = {
   cash: 1200, rating: 4.5, day: 1, beds: 6, bag: 36, store: 72,
   seeds: {radish: 8, lettuce: 5, carrot: 4}, fertilizer: 3,
-  columns: 5, rows: 4, shelfCells: [6], registerCell: 18,
+  columns: 5, rows: 4, shelfCells: [6],
   tools: ['hoe', 'seeds', 'water', 'feed', 'basket', 'spade'],
   cleaning: ['hand', 'broom', 'mop'], rescueSeeds: 3,
 };
@@ -57,3 +57,17 @@ export const wholesale={
   clients:['Кафе «Утро»','Ресторан «Терраса»','Пекарня «Колос»','Столовая № 5','Лавка у парка','Комбинат «Урожай»'],
   offers:2,acceptDays:2,leadDays:5,minRate:.76,maxRate:.84,
 };
+
+// Tier II and III are separate paid deliveries. Existing IDs keep their quotes.
+export const toolPaths={
+  irrigation:['sprinkler','irrigation'],shop:['kit','robot'],clean:['stableKit','autoClean'],
+  drink:['pipe','autoDrink'],ration:['dispenser','autoFeed'],
+};
+export const toolPrices={
+  sprinkler:{cost:850,day:3}, kit:{cost:730,day:3},
+  stableKit:{cost:560,day:6}, pipe:{cost:470,day:6}, dispenser:{cost:690,day:7},
+  irrigation:{cost:3250,day:12,turnover:7000}, robot:{cost:3850,day:14,turnover:9500},
+  autoClean:{cost:2850,day:12,turnover:6800}, autoDrink:{cost:2150,day:11,turnover:5500},
+  autoFeed:{cost:3650,day:15,turnover:10500},
+};
+export const automation={cleanSpan:4,robotSteps:1,wateringSpan:3};

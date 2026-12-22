@@ -52,8 +52,7 @@ function herd() {
 function care(g,tool,id,extra={}) {return g.dispatch('care',{id,tool,...extra});}
 function tendAll(g) {
   for(const a of g.state.ranch.animals) {
-    for(const tool of ['ration','drink','sweep','rake']) care(g,tool,a.id);
-    if(a.manure) care(g,'fork',a.id);
+    for(const tool of ['ration','drink','clean']) care(g,tool,a.id);
   }
   g.dispatch('nextDay');
 }
@@ -61,12 +60,12 @@ function tendAll(g) {
 test('5 → 6 keeps every original field and quote, ranch starts locked',()=>{
   const text=readFileSync(new URL('./fixtures/v5-hall.json',import.meta.url),'utf8');
   const s=decode(text);
-  assert.equal(s.version,7);
+  assert.equal(s.version,8);
   assert.equal(s.levels.ranch,0);
   assert.deepEqual(s.ranch.animals,[]);
   assert.equal(s.market.goods.eggs,undefined);
   assert.equal(s.market.supplies.hay.price,14);
-  projectV5(s);
+  projectV5(s,JSON.parse(text));
   assert.deepEqual(s,JSON.parse(text));
 });
 
@@ -86,7 +85,7 @@ test('development gates, shared paid and cart reservations, placement and expans
   cart(g,'hen',4);
   payCart(g);
   assert.throws(()=>cart(g,'hen',1));
-  g.dispatch('upgrade',{id:'coopPlus'});
+  g.dispatch('expandHouse',{id:g.state.ranch.plots[0]});
   assert.equal(orderLimit(g.state,'hen'),4);
   g.state.turnover=2000;
   while(g.state.day<7) g.dispatch('nextDay');
@@ -96,7 +95,7 @@ test('development gates, shared paid and cart reservations, placement and expans
   cart(g,'goat',1);
   payCart(g);
   assert.throws(()=>g.dispatch('order',{item:'goat',quantity:1}));
-  g.dispatch('upgrade',{id:'barnPlus'});
+  g.dispatch('expandHouse',{id:g.state.ranch.plots[1]});
   assert.equal(places(g.state,'barn'),4);
   cart(g,'goat',2);
   payCart(g);
@@ -283,15 +282,17 @@ test('reject corrupt slots, orders, outputs and recipe timers',()=>{
   }
 });
 
-test('partial cleaning is local, persistent and independent from store hygiene',()=>{
+test('unified cleaning is local, persistent and independent from store hygiene',()=>{
   const g=herd();
   tendAll(g);
   const a=g.state.ranch.animals[2];
-  care(g,'sweep',a.id,{segment:1});
+  care(g,'clean',a.id);
+  care(g,'clean',a.id);
+  assert.equal(g.state.ranch.manure,a.manure);
   reload(g);
   const b=g.state.ranch.animals[2];
-  assert.deepEqual(b.dirt,[2,0,2]);
-  assert.deepEqual(b.litter,[2,2,2]);
-  assert.ok(hygiene(b)>hygiene(a) && hygiene(b)<100);
+  assert.deepEqual(b.dirt,[0,0,0]);
+  assert.deepEqual(b.litter,[0,0,0]);
+  assert.ok(hygiene(b)>hygiene(a) && hygiene(b)===100);
   assert.deepEqual(g.state.dirt,[]);
 });

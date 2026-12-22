@@ -1,3 +1,4 @@
+import { toolPaths, toolPrices, automation } from './balance.js';
 const produce = ['root','greens','fruit','berry'];
 const doubleWidth={size:[2,1],turns:[0,90],points:[[0,1],[1,1],[0,-1],[1,-1],[-1,0],[2,0]]};
 function fixture(id,name,cost,day,capacities,allowed,options={}) {
@@ -21,10 +22,31 @@ export const fixtures = {
   fridge:fixture('fridge','Закрытый холодильник',1750,5,[8,8,8,8],[...produce,'egg','meat','dairy','drink'],{
     preservation:0.25,points:[[0,1]]}),
 };
+const descriptions={
+  sprinkler:['Широкая лейка','water','garden','Три соседние грядки или дерева за один полив.'],
+  irrigation:['Автополив','water','garden','Грядки и деревья получают воду перед ростом. Лейка больше не нужна.'],
+  kit:['Набор для уборки','mop','clean','Шире захват и быстрее уборка пола.'],
+  robot:['Робот-уборщик','broom','clean','Сам собирает мусор, подметает и моет весь зал, включая закрытие.'],
+  stableKit:['Широкая щётка','clean','livestock','Уборка до '+automation.cleanSpan+' соседних стойл за одно действие.'],
+  autoClean:['Очистка стойл','clean','livestock','Ежедневно очищает все стойла и собирает навоз без участия игрока.'],
+  pipe:['Общие поилки','drink','livestock','Одно касание наполняет все поилки в помещении.'],
+  autoDrink:['Автопоилки','drink','livestock','Все животные получают воду перед расчётом продуктивности.'],
+  dispenser:['Раздатчик корма','ration','livestock','Одно касание наполняет кормушки в помещении из запасов.'],
+  autoFeed:['Автокормушки','ration','livestock','Корм из ваших запасов раздаётся ежедневно. Можно отключить в отдельной постройке.'],
+};
+const tools={};
+for(const [path,ids] of Object.entries(toolPaths)) {
+  for(const [i,id] of ids.entries()) {
+    const [name,icon,category,info]=descriptions[id];
+    tools[id]={name,icon,category,info,path,tier:i+2,max:1,previous:ids[i-1],
+      requires:category==='livestock'?'ranch':undefined,fixed:!['kit','sprinkler'].includes(id),...toolPrices[id]};
+  }
+}
 export const equipment = {
   ...fixtures,
   rack:{name:'Стеллаж', icon:'crate', category:'storage', cost:640, capacity:48, max:4, info:'Ещё 48 мест на складе.'},
-  sprinkler:{name:'Широкая лейка', icon:'water', category:'garden', cost:850, day:3, max:1, info:'Полив всей строки грядок одним касанием.'},
-  kit:{name:'Набор для уборки', icon:'mop', category:'clean', cost:730, day:3, max:1, info:'Шире захват и быстрее уборка.'},
+  ...tools,
   till:{name:'Умная касса', icon:'register', category:'trade', cost:1850, day:5, max:1, info:'Подсветка подходящего номинала сдачи.'},
 };
+
+export const toolLevel=(s,path)=>1+toolPaths[path].filter(id=>s.gear[id]).length;

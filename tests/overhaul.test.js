@@ -26,7 +26,7 @@ function install(s,type,cell) {
 }
 test('real schema 2 migration retains farm, accounting, capacity, batches and two active tickets',()=>{
   const old=legacy(),s=reload(old);
-  assert.equal(s.version,7);
+  assert.equal(s.version,8);
   assert.deepEqual(reload(s),s);
   for(const key of ['day','cash','prices','rating','orders','beds','supplies','settings','turnover','rng'])
     assert.deepEqual(s[key],old[key]);
@@ -77,7 +77,7 @@ test('partial receipt, migration and damaged reference leave original storage un
   assert.equal(queueHead(s).scanned,1);
   assert.equal(JSON.parse(raw).version,2);
   save.save(s);
-  assert.equal(JSON.parse(raw).version,7);
+  assert.equal(JSON.parse(raw).version,8);
   old.customers[1].basket[0].lot=999;
   raw=JSON.stringify(old);
   assert.throws(()=>save.load());
@@ -146,7 +146,7 @@ test('effective age survives splitting, repeated moves and refrigeration without
 test('rotated counter occupies two squares, wall and access checks include front of refrigerator',()=>{
   const s=createGame(20);
   const f=install(s,'counter',null),id=f.id;
-  for(const cell of [4,5,16,17,18,19]) assert.equal(canPlace(s,{id,cell}),false);
+  for(const cell of [4,5,16,17,19]) assert.equal(canPlace(s,{id,cell}),false);
   assert.equal(canPlace(s,{id,cell:2,turn:90}),true);
   Object.assign(f,{cell:2,turn:90});
   assert.deepEqual(footprint(s,f),[2,7]);
@@ -181,7 +181,7 @@ test('a shopper walks from the threshold to equipment, register and door without
       chosen=true;
     }
     if(queueHead(g.state)) {
-      assert.ok(neighbors(s,s.register).includes(buyer.cell));
+      assert.equal(buyer.cell,door+1);
       for(const {unit} of buyer.basket) g.dispatch('scan',{unit,id:c.id});
       g.dispatch('pay',{id:c.id});
       paid=true;

@@ -53,7 +53,7 @@ const care=(g,id,tool)=>g.dispatch('care',{id,tool});
 test('schema 6 farm keeps partially milked cow, compost timer, delivered feed and prices',()=>{
   const text=readFileSync(new URL('./fixtures/v6-farm.json',import.meta.url),'utf8');
   const old=JSON.parse(text),s=decode(text),g=new Game(s);
-  for(const key of ['day','cash','rng','prices','orders','store','bag','supplies','customers','fixtures','rows','register'])
+  for(const key of ['day','cash','rng','prices','orders','store','bag','supplies','customers','fixtures','rows'])
     assert.deepEqual(s[key],old[key]);
   for(const [id,q] of Object.entries(old.market.supplies)) assert.deepEqual(s.market.supplies[id],q);
   assert.deepEqual(s.ranch.animals.map(({house,...a})=>a),old.ranch.animals);
@@ -106,7 +106,7 @@ test('expanded store preserves rotated stock, register and entrance column, navi
   s.gear.large_bin++;s.fixtures.push(f);
   f.turn=90;
   put(s,f.sections[0].id,'carrot',s.day,5,1200);
-  const coords=t=>[t.register,...t.fixtures.map(x=>x.cell)].map(c=>xy(t,c));
+  const coords=t=>t.fixtures.map(x=>x.cell).map(c=>xy(t,c));
   s.dirt.push(makeStain(s,'dust',3.3,1.45,.5));
   const before=coords(s);
   g.dispatch('editCart',{key:'up-room',quantity:1});
@@ -119,7 +119,7 @@ test('expanded store preserves rotated stock, register and entrance column, navi
   assert.deepEqual(xy(g.state,entrance(g.state)),[2,4]);
   assert.deepEqual(g.state.fixtures.at(-1).sections,f.sections);
   assert.equal(g.state.fixtures.at(-1).turn,90);
-  assert.ok(validLayout(g.state) && queueCells(g.state).every(n=>reachable(g.state).has(n)));
+  assert.ok(validLayout(g.state) && queueCells(g.state).slice(2).every(n=>reachable(g.state).has(n)));
   g.dispatch('place',{id:f.id,cell:12,turn:0});
   assert.throws(()=>g.dispatch('place',{id:f.id,cell:13,turn:0}));
   g.dispatch('open');
@@ -135,7 +135,7 @@ test('catalogue keeps temporary limits and consumables, hides permanent unlocks'
   for(const key of ['up-factory','up-wheat','up-ranch']) assert.ok(purchased(g.state,key));
   for(const key of ['wheat','hay','hen','up-orchardSlot','up-composter','fridge']) assert.ok(!purchased(g.state,key));
   build(g,'coop',0);
-  assert.ok(purchased(g.state,'up-coop'));
+  assert.ok(!purchased(g.state,'up-coop'));
   g.dispatch('order',{item:'kit',quantity:1});
   assert.ok(purchased(g.state,'kit'));
   day(g);
@@ -206,13 +206,12 @@ test('pig housing and maturity, independent care, confirmed processing and one-t
   assert.throws(()=>load(g,'meat',[],{animal}));
   day(g);
   for(let i=0;i<8;i++) {
-    for(const tool of ['ration','drink','sweep','rake']) care(g,animal,tool);
-    if(i) care(g,animal,'fork');
+    for(const tool of ['ration','drink','clean']) care(g,animal,tool);
     day(g);
     reload(g);
   }
   assert.ok(mature(g.state.ranch.animals[0]));
-  for(const tool of ['sweep','rake','fork']) care(g,animal,tool);
+  for(const tool of ['clean']) care(g,animal,tool);
   assert.throws(()=>load(g,'meat',[],{animal,confirm:false}));
   load(g,'meat',[],{animal});
   assert.throws(()=>g.dispatch('care',{id:animal,tool:'sell',confirm:true}));
@@ -390,8 +389,7 @@ test('mature pig buyback charges the piglet and all feed once and precludes proc
   day(g);
   const animal=g.state.ranch.animals[0].id;
   for(let i=0;i<8;i++) {
-    for(const tool of ['ration','drink','sweep','rake']) care(g,animal,tool);
-    if(i) care(g,animal,'fork');
+    for(const tool of ['ration','drink','clean']) care(g,animal,tool);
     day(g);
   }
   g.dispatch('care',{id:animal,tool:'sell',confirm:true});
@@ -441,10 +439,11 @@ test('offers require an actual producer, stock or a maturing animal within the d
   const id=g.state.ranch.animals.find(a=>a.type==='pig').id;
   giveSupply(g.state,'pigFeed',4,27);
   for(let i=0;i<4;i++) {
-    for(const tool of ['ration','drink','sweep','rake']) care(g,id,tool);
-    if(i) care(g,id,'fork');
+    for(const tool of ['ration','drink','clean']) care(g,id,tool);
     day(g);
   }
+  assert.ok(!offered().includes('pork')); // Feed ordered now cannot support tonight.
+  giveSupply(g.state,'pigFeed',1,27);
   assert.ok(offered().includes('pork'));
   reload(g);
 });

@@ -1,0 +1,114 @@
+.shop-header {display:flex;gap:6px;align-items:center}
+.shop-header .place,.shop-header .compact-pack {
+  display:flex;flex-direction:column;gap:0;justify-content:center;line-height:1.15;height:44px
+}
+.shop-header .compact-pack {
+  background:var(--paper);border:2px solid var(--rim);border-radius:11px;
+  min-width:52px;padding-inline:4px;box-shadow:var(--shadow);font-size:11px
+}
+.shop-header .compact-pack .pixel {width:23px;height:23px}
+.shop-header .pack-stock {display:block}
+@container(max-width:360px) {
+  .shop-header {gap:3px}
+  .shop-header .place {padding-inline:3px}
+  .shop-header .compact-pack {min-width:44px;font-size:10px}
+  .shop .view-controls .pan {font-size:0;width:30px}
+  .shop .pan svg {height:20px;width:20px}
+}
+/* The notice is mounted on the repeating wall's lower trim. */
+[data-bg=plain] .shop .scenery {display:block}
+[data-bg=plain] .shop .scenery :is(.horizon,.surface i,.edge) {background:none}
+.shop .order-board {
+  position:absolute;left:50%;top:var(--top);translate:-50% -100%;
+  height:clamp(42px,calc(var(--top) * .44),105px);aspect-ratio:2.55;pointer-events:auto;
+  color:#fff5cf;gap:.45em;font-size:clamp(14px,calc(var(--top) * .14),30px);font-weight:1000;
+  background:repeating-linear-gradient(#96502b 0 9px,#804025 10px 12px);
+  border:3px solid #502819;border-radius:6px;text-shadow:0 2px #522610;
+  box-shadow:inset 0 0 0 3px #d79647,0 4px #5a331c,0 6px 6px #54280f77
+}
+.order-board i,.order-board i:before {
+  display:block;position:relative;width:1em;height:1.42em;rotate:-12deg;border:1px solid #78472a;
+  background:radial-gradient(circle at 50% 15%,#d44e24 8%,transparent 10%),linear-gradient(#fff3bc 35%,#9f8053 36% 41%,#fff3bc 42% 60%,#9f8053 61% 66%,#fff3bc 67%)
+}
+.order-board i:before {content:"";rotate:22deg;left:50%}
+.order-board b {background:#ffe5a0;color:#58301d;border-radius:50%;padding:0 .35em;text-shadow:none}
+.order-board i {margin-right:.5em}
+.shop .till {min-height:43px;grid-template: minmax(0,1fr) / minmax(0,1fr)}
+.shop .till>img {min-height:0;min-width:0;height:100%;margin:0;object-position:center top}
+.guest {pointer-events:none}
+.sweeper {
+  position:absolute;pointer-events:none;width:calc(100% / var(--cols));height:calc(100% / var(--rows));
+  display:grid;place-items:center;transition:transform .75s linear
+}
+.sweeper i {
+  width:58%;aspect-ratio:1.15;border-radius:50%;border:3px solid #45352d;
+  background:radial-gradient(circle at 60% 32%,#adff4a 5%,#334249 7% 15%,transparent 17%),
+    radial-gradient(ellipse at 50% 40%,#fff6dd 42%,#e0c493 46% 60%,#49535a 62%);
+  box-shadow:0 3px #5e3b24,0 6px 4px #5f381e66
+}
+.irrigated :is(.bed,.site):before {
+  content:"";position:absolute;left:4%;top:38%;width:12%;aspect-ratio:.6;z-index:2;
+  background:radial-gradient(ellipse at 50% 42%,#97e6ff 20%,#3b5862 22% 30%,transparent 33%),
+    linear-gradient(90deg,transparent 30%,#224257 30% 42%,#79bbbe 44% 64%,#224257 65% 72%,transparent 72%) center bottom/100% 55% no-repeat
+}
+.irrigated :is(.bed.dry,.site.thirsty):after {
+  content:"";position:absolute;left:10%;top:25%;width:44%;height:42%;pointer-events:none;
+  border-top:3px dotted #a7ebff;border-radius:50%;rotate:-18deg;animation:spray 2.4s ease-out infinite
+}
+@keyframes spray {0%,65%,100% {opacity:0} 25% {opacity:1} 60% {translate:3px 6px}}
+dialog:has(.notices) {width:min(820px,96vw)}
+.dialog-body:has(.notices) {
+  padding:clamp(9px,2vw,20px);
+  background:repeating-linear-gradient(0deg,#824524 0 2px,#bc8045 3px 6px,#a26435 7px 42px,#99582b 43px 46px);
+  box-shadow:inset 0 0 12px #542610
+}
+.dialog-body:has(.notices)>p {color:#fffce3;text-align:center;padding:1em}
+.notices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,134px),1fr));gap:10px}
+details .notices {margin-top:12px}
+.contract-link {
+  min-width:0;position:relative;display:grid;grid-template-columns:1fr auto;justify-items:center;
+  gap:6px 2px;padding:17px 6px 10px;white-space:normal;
+  background:linear-gradient(135deg,#fffbed,#ffefbf);color:#542e17;
+  box-shadow:0 4px 5px #45200780,inset 0 0 12px #d8a15077;border-radius:3px;
+  font-size:clamp(13px,3.55vw,16px)
+}
+.contract-link:before {
+  content:"";position:absolute;top:4px;width:11px;height:11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ffb498,#c73217 40%,#692413);box-shadow:1px 2px 2px #421d1390
+}
+.contract-link>b,.reward,.requested {grid-column:1/-1}
+.requested,.reward,.deadline {display:flex;align-items:center;justify-content:center;gap:4px}
+.requested>span {display:grid;justify-items:center;font-size:1.16em}
+.requested>span>.pixel {width:3.1em;height:3.1em;filter:drop-shadow(0 3px 1px #8d5d2f66)}
+.reward {width:94%;font-size:1.22em;font-weight:1000;border-block:1px dashed #c5a16b;padding-block:4px}
+.reward .pixel,.deadline .pixel {width:1.25em;height:1.25em}
+.stamp,.deadline {font-size:.84em;line-height:1.2}
+.stamp {background:#8d491e;color:white;border-radius:6px;padding:4px 6px}
+.stamp.active {background:#316385}
+.stamp.preparing {background:#80508f}
+.stamp.ready {background:#477622}
+.stamp.completed {background:#33665b}
+.stamp.expired,.stamp.cancelled {background:#a13729}
+.requirement {display:grid;gap:5px;border-radius:12px;background:var(--shade);padding:10px}
+.requirement h3 {margin:0}
+.requirement h3>.pixel {width:3em;height:3em}
+.requirement h3 small {display:block}
+@media(min-width:500px) {
+  .notices {grid-template-columns:repeat(auto-fit,minmax(182px,1fr))}
+}
+@media(max-width:390px) {
+  .requirement {font-size:14px}
+  .contract-link {display:flex;flex-direction:column;justify-content:space-between}
+}
+@container(max-width:480px) {
+  .shop .view-controls {gap:3px}
+  .shop .view-controls .pan {flex-direction:column;gap:0;padding:0 3px;font-size:10px}
+  .shop .view-controls .pan svg {width:19px;height:19px}
+  .shop .zoom .control,.shop .view-controls>.control {width:34px}
+  .shop .zoom button:nth-child(2) {width:34px}
+  .shop-header .place {font-size:11px;padding-inline:4px}
+}
+@container(max-width:360px) {
+  .shop .view-controls .pan {font-size:0;width:34px}
+  .shop-header .place small {font-size:9px}
+}

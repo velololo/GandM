@@ -1,3 +1,4 @@
+import { toolLevel } from '../data/equipment.js';
 import { siteLimit } from '../systems/orchard.js';
 import { time } from '../data/balance.js';
 import { categories, catalogue, supplierFor } from '../data/suppliers.js';
@@ -9,6 +10,9 @@ import { reasons } from '../systems/demand.js';
 import { sum } from '../systems/utils.js';
 import { panel, card, modal, btn, row, icon, rub, money, disabled, escape } from './common.js';
 
+const roman=['','I','II','III'];
+const title=spec=>spec.name+(spec.tier?' · '+roman[spec.tier]:'');
+const owned=(s,spec,count)=>spec.path?'Уровень '+roman[toolLevel(s,spec.path)]:'Есть '+count;
 function picture(spec) {
   return spec.sprite?`<img alt="" src="${spec.sprite}">`:icon(spec.icon);
 }
@@ -20,14 +24,14 @@ function itemRow(s,key,review=false) {
   const {spec,instant,count,cost,reason}=quote(s,key,review?s.cart.items[key]:1);
   const seats=key==='up-orchardSlot' && s.levels.orchard?' · Места '+s.orchard.length+'/'+siteLimit(s):'';
   return `<div class="order-line">${btn('buy:'+key,picture(spec)+
-    `<div>${spec.name} · ${rub(cost)}<small>${reason||spec.short||spec.info}</small>
-      <small>Есть ${count}${seats} · ${instant?'Сразу':'День '+(s.day+1)}</small></div>`,'inspect')}
+    `<div>${title(spec)} · ${rub(cost)}<small>${spec.path?spec.info:reason||spec.short||spec.info}</small>
+      <small>${owned(s,spec,count)}${seats}${spec.path && reason?" · "+reason:""} · ${instant?'Сразу':'День '+(s.day+1)}</small></div>`,'inspect')}
     ${counter(s,key)}</div>`;
 }
 export function purchase(s,key) {
   const {spec,instant,cost,count,limit,reason}=quote(s,key);
   const q=s.market.supplies[key];
-  return modal(picture(spec)+spec.name,`<p>${spec.info}</p>${row('В наличии',count)}
+  return modal(picture(spec)+title(spec),`<p>${spec.info}</p>${spec.path?row('Сейчас',owned(s,spec,count)):row('В наличии',count)}
     ${spec.size?row('Размер',spec.size.join(' × '))+row('Подходит',Object.values(products).filter(p=>!p.base && spec.allowed.includes(p.category)).map(p=>p.name).join(', ')):''}
     ${row(instant?'Получение':'Доставка',instant?'Сразу':'День '+(s.day+1))}
     ${row('Цена',rub(cost)+(q?' · '+delta(q):''))}${q?chart(s,q):''}
@@ -43,7 +47,8 @@ const groups=[
 ];
 export function procurement(s,ui) {
   const active=groups.find(group=>group.keys.includes(ui.category));
-  const visible=Object.keys(offers).filter(id=>ui.showBought || s.cart.items[id] || !purchased(s,id));
+  const visible=Object.keys(offers).filter(id=>s.cart.items[id] ||
+    ((!offers[id].previous || s.gear[offers[id].previous]) && (ui.showBought || !purchased(s,id))));
   const nonempty=id=>id===ui.category || visible.some(key=>offers[key].category===id);
   const groupsBar=groups.filter(g=>g.keys.some(nonempty)).map(group=>btn('category:'+(group===active?ui.category:group.keys.find(nonempty)),
     icon(group.icon)+group.name,group===active?'primary':'soft',`aria-pressed="${group===active}"`)).join('');
@@ -130,18 +135,18 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.5.0</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.5.1</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`
     <ol><li>Проведите мотыгой по грядкам. Выберите семена, посадите и полейте их. Компост даёт +50% на один цикл. В режиме «Камера» коснитесь растения для прогноза.</li>
     <li>В «Закупки → Развитие» откройте сад. В «Расходниках» закажите саженцы на завтра. В «Хозяйстве» переключитесь на сад, выкопайте ямы, посадите и поливайте деревья. После сбора начнётся новый цикл.</li>
-    <li>В «Развитие → Животноводство» купите луг и постройку. Коснитесь площадки, установите постройку и закажите животных и корм. Внутри наполните кормушки и поилки. Утром соберите яйца из гнёзд или подоите животных. Веник убирает грязь, грабли — подстилку, вилы — навоз. В яме нажмите на отсек для закладки и через два дня для сбора компоста.</li>
+    <li>В «Развитие → Животноводство» купите луг и постройку. Коснитесь площадки, установите постройку и закажите животных и корм. Внутри наполните кормушки и поилки. Утром соберите яйца из гнёзд или подоите животных. Проведите инструментом «Уборка» по стойлам. В меню «Дом» доступны расширение и настройки кормушек. Нажмите «Осмотр» и выберите животное для переселения. В яме нажмите на отсек для закладки и через два дня для сбора компоста.</li>
     <li>В «Производстве» установите станок на площадку и коснитесь его. Выберите слот и партии сырья, проверьте затраты и подтвердите запуск. Заберите результат до истечения срока хранения. Свиньям нужно восемь полных дней ухода для передачи в цех.</li>
-    <li>Закажите тару в расходниках. Фасовка сохраняет возраст и объём продукции. На кассе сканируйте упаковку один раз. В магазине нажмите «Опт · заказы», примите предложение и перенесите свежие партии в зону отгрузки. Оплата приходит после отправки всего заказа.</li>
+    <li>Закажите тару в расходниках. Фасовка сохраняет возраст и объём продукции. На кассе сканируйте упаковку один раз. В магазине коснитесь деревянной доски «Опт» на стене, примите предложение и перенесите свежие партии в зону отгрузки. Оплата приходит после отправки всего заказа.</li>
     <li>В первый день можно сразу нажать «Завершить день». Рост происходит ночью. Неполитые растения пропускают день.</li>
     <li>Инструментом «Сбор» соберите урожай. Откройте рюкзак и перенесите товар на полку или на склад.</li>
-    <li>Для перестановки закройте магазин и дождитесь выхода всех покупателей. В «Перестройке» перетащите витрину или кассу либо коснитесь объекта и места. Нажмите «Поставить». «Убрать» вернёт витрину в список «Витрины».</li>
+    <li>Для перестановки закройте магазин и дождитесь выхода всех покупателей. В «Перестройке» перетащите витрину либо коснитесь объекта и места. Нажмите «Поставить». «Убрать» вернёт витрину в список «Витрины».</li>
     <li>В магазине нажмите «Цены» или нажмите ценник на открытой витрине. Откройте магазин и следите за очередью.</li>
     <li>Коснитесь ленты, чтобы сканировать ближайший товар, или перетащите товар через сканер. Примите оплату на терминале либо выдайте сдачу из ящика. Покупатели могут уйти, если долго ждать.</li>
     <li>Соберите мусор рукой, подметите пыль веником, протрите следы и пятна шваброй. Проведите несколько раз по грязи.</li>
