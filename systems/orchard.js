@@ -16,6 +16,10 @@ export const fruitReady=p=>!!p.tree && p.progress===cycleDays(p);
 export const needsWater=p=>!!p.tree && !fruitReady(p) && p.water<trees[p.tree].water;
 export const fruitCount=p=>yieldOf(trees[p.tree],p);
 
+export function irrigateSite(s,p) {
+  if(s.gear.irrigation && needsWater(p)) p.water=trees[p.tree].water;
+}
+
 export function treeStage(p) {
   if(!p.tree) return p.tilled?'pit':'empty';
   const left=cycleDays(p)-p.progress;
@@ -46,6 +50,7 @@ export function tend(s,{index,tool,species,confirm=false,to}) {
       // The sapling was expensed as an investment at purchase time.
       useSupply(s,trees[species].stock);
       p.tree=species;
+      irrigateSite(s,p);
       break;
     }
     case 'water': return water(s,s.orchard,index,orchard.wateringSpan,needsWater);
@@ -55,6 +60,7 @@ export function tend(s,{index,tool,species,confirm=false,to}) {
       const count=fruitCount(p);
       collect(s,p,p.tree,count,to);
       nextCycle(p);
+      irrigateSite(s,p);
       return '+'+count+' · '+trees[p.tree].fruit;
     }
     case 'uproot':

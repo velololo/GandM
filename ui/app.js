@@ -11,7 +11,7 @@ import { findContract, missing, amount } from '../systems/contracts.js';
 import { machine } from '../systems/factory.js';
 import { adjustLines } from './factory.js';
 import { equipmentMenu, openStation, readJob, jobSummary, previewJob } from './factory.js';
-import { houseById, careWarning, readyCount, resale } from '../systems/ranch.js';
+import { houseById, careWarning, readyCount, resale, shortages } from '../systems/ranch.js';
 import { houseSettings, construction, milking, animalInfo, stall } from './ranch.js';
 import { Game, createGame } from '../systems/engine.js';
 import { decode, SaveManager } from '../systems/save.js';
@@ -30,7 +30,7 @@ import { crops } from '../data/crops.js';
 import { queueHead, total } from '../systems/customers.js';
 import { changeGiven, due } from '../systems/checkout.js';
 import { clamp, check } from '../systems/utils.js';
-import { ticking } from '../systems/time.js';
+import { ticking, prepareFarm } from '../systems/time.js';
 import { stage, thirsty, harvestSize } from '../systems/farming.js';
 import { modal, btn, icon, escape, rub, row, toolNames } from './common.js';
 import { setBackground, loadBackground } from './background.js';
@@ -216,6 +216,7 @@ function resumePrompt() {
     <div class="actions">${btn('pause','Продолжить','primary')}${btn('go:settings','Настройки','soft')}${embedded?btn('exit','Закрыть игру','soft'):''}</div>`));
 }
 function replace(state) {
+  prepareFarm(state);
   game.state=state;
   ui=initialUI();
   loadCameras(state,ui);
@@ -617,6 +618,8 @@ async function action(key) {
       ui.areas.garden.pan=false;
       ui.areas.garden.tool=game.state.beds.some(b=>b.crop && b.growth>=crops[b.crop].days)?'basket':'hoe';
       go('garden');
+      if(game.state.gear.autoFeed && shortages(game.state))
+        return toast('Не хватает корма. Подробности в уведомлениях.',true);
       return toast(game.state.news[0].text);
     case 'tool': return selectTool(a);
     case 'seed':
@@ -887,6 +890,7 @@ window.addEventListener('message',e=>{
 try {
   save=new SaveManager(localStorage);
   game.state=save.load()??game.state;
+  prepareFarm(game.state);
   loadCameras(game.state,ui);
   persist();
 } catch(error) {

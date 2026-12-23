@@ -51,7 +51,7 @@
   background:radial-gradient(ellipse at 50% 42%,#97e6ff 20%,#3b5862 22% 30%,transparent 33%),
     linear-gradient(90deg,transparent 30%,#224257 30% 42%,#79bbbe 44% 64%,#224257 65% 72%,transparent 72%) center bottom/100% 55% no-repeat
 }
-.irrigated :is(.bed.dry,.site.thirsty):after {
+.irrigated :is(.bed.wet,.site.watered):after {
   content:"";position:absolute;left:10%;top:25%;width:44%;height:42%;pointer-events:none;
   border-top:3px dotted #a7ebff;border-radius:50%;rotate:-18deg;animation:spray 2.4s ease-out infinite
 }

@@ -1,7 +1,7 @@
 import { recipes, machines, factoryLand, pigGrowth, nextLevel, machineLevel, lineCount } from '../data/factory.js';
 import { products, plant, volume } from '../data/products.js';
 import { check, positive, sum, nextID, log } from './utils.js';
-import { mature, hygiene } from './ranch.js';
+import { mature, hygiene, fillFeeders } from './ranch.js';
 import { spend, writeOff } from './economy.js';
 import { withdraw, put, supplyCount, makeSupply, useSupply } from './inventory.js';
 import { objects, free, inventories, oldest, available } from './storage.js';
@@ -124,6 +124,7 @@ export function collectJob(s,{id,to='bag'}) {
     if(products[l.item]) put(s,to,l.item,l.day??readyDay(batch),l.quantity,l.cost,outputAge(s,batch,l),l.pack);
     else makeSupply(s,l.item,l.quantity,l.cost);
   }
+  if(batch.outputs.some(l=>!products[l.item])) fillFeeders(s);
   return 'Партия получена';
 }
 export function expireOutputs(s) {

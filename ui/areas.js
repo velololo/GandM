@@ -84,12 +84,21 @@ export function rememberCamera(ui) {
 
 // Render the centre slice of the existing illustration as many times as needed.
 // Neither the scale of the illustration nor the grid pitch depends on row count.
-function scenery(world,art,top,bottom,height) {
+function scenery(world,art,top,bottom,height,wide=0) {
   const middle=world.querySelector('.surface');
   const band=art*.3125;
   const repeats=Math.ceil(height/band);
   while(middle.childElementCount<repeats) middle.append(document.createElement('i'));
   while(middle.childElementCount>repeats) middle.lastChild.remove();
+  // The sides of the shop illustration contain crates and plants. Repeating
+  // them across a wide hall would paint obstacles over the door and aisles.
+  if(wide) {
+    const count=Math.ceil(wide/(art*1.2));
+    for(const strip of world.querySelectorAll('.horizon,.surface i,.edge')) {
+      while(strip.childElementCount<count) strip.append(document.createElement('span'));
+      while(strip.childElementCount>count) strip.lastChild.remove();
+    }
+  }
   for(const [name,value] of Object.entries({art,top,bottom,band}))
     world.style.setProperty('--'+name,value+'px');
 }
@@ -119,7 +128,9 @@ export function layout(ui,restore=false) {
   const height=Math.max(h,y+gridHeight+bottom);
   const worldWidth=spec.baseRows?Math.max(w,w+gridWidth-start.columns*cellWidth):w;
   Object.assign(world.style,{width:worldWidth*zoom+'px',height:height*zoom+'px'});
-  scenery(world,art*zoom,top*zoom,bottom*zoom,height*zoom);
+  if(area.id==='shop') world.style.setProperty('--hall-width',world.style.width);
+  scenery(world,art*zoom,top*zoom,bottom*zoom,height*zoom,
+    area.id==='shop' && columns>start.columns?worldWidth*zoom:0);
   Object.assign(board.style,{width:gridWidth*zoom+'px',height:gridHeight*zoom+'px',
     top:y*zoom+'px',gap:gap*zoom+'px',gridTemplateColumns:'repeat('+columns+',minmax(0,1fr))'});
   const scene=view.closest('.scene');

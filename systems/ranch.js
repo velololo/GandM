@@ -3,7 +3,7 @@ import { beginBatch, takeBatch } from './processing.js';
 import { pigGrowth } from '../data/factory.js';
 import { buildings, species, feeds, husbandry, ranchUpgrades, recipes } from '../data/ranch.js';
 import { products } from '../data/products.js';
-import { check, nextID, sum, log } from './utils.js';
+import { check, nextID, sum } from './utils.js';
 import { giveSupply, useSupply, supplyCount, put } from './inventory.js';
 import { spend, writeOff } from './economy.js';
 import { free, inventories } from './storage.js';
@@ -68,7 +68,7 @@ export function feedReport(s) {
 }
 export const manualCare=(s,a)=>(!fed(a) && !(s.gear.autoFeed && houseById(s,a.house).feedEnabled)) ||
   (!s.gear.autoDrink && !watered(a)) || (!s.gear.autoClean && hygiene(a)<100);
-const shortages=s=>feedReport(s).filter(r=>r.short).map(r=>
+export const shortages=s=>feedReport(s).filter(r=>r.short).map(r=>
   r.name+' · нужно '+r.need+', есть '+r.stock+', не хватает '+r.short+'.').join(' ');
 export function careWarning(s) {
   const n=s.ranch.animals.filter(a=>manualCare(s,a)).length;
@@ -134,21 +134,26 @@ function ration(s,a) {
   return true;
 }
 const slotOrder=(a,b)=>a.house-b.house || a.slot-b.slot;
+// Loading transfers cost from stock to the trough. Only finishRanchDay
+// consumes that cost and creates output, even if care runs several times.
+export function fillFeeders(s) {
+  if(!s.gear.autoFeed) return;
+  const enabled=new Set(s.ranch.buildings.filter(b=>b.feedEnabled).map(b=>b.id));
+  const hungry=s.ranch.animals.filter(a=>enabled.has(a.house) && !fed(a));
+  for(const a of hungry.sort(slotOrder)) ration(s,a);
+}
 export function automateRanch(s) {
-  const herd=s.ranch.animals;
-  if(s.gear.autoClean) for(const a of herd) cleanStall(s,a);
-  if(s.gear.autoFeed) {
-    const warning=shortages(s);
-    if(warning) log(s,warning);
-    const enabled=new Set(s.ranch.buildings.filter(b=>b.feedEnabled).map(b=>b.id));
-    for(const a of herd.slice().sort(slotOrder)) if(enabled.has(a.house)) ration(s,a);
+  for(const a of s.ranch.animals) {
+    if(s.gear.autoClean) cleanStall(s,a);
+    if(s.gear.autoDrink) a.water=species[a.type].water;
   }
-  if(s.gear.autoDrink) for(const a of herd) a.water=species[a.type].water;
+  fillFeeders(s);
 }
 export function toggleFeed(s,{house}) {
   const b=houseById(s,house);
   check(s.gear.autoFeed && b && b.type!=='composter');
   b.feedEnabled=!b.feedEnabled;
+  if(b.feedEnabled) fillFeeders(s);
 }
 export function care(s,{id,tool,name,confirm,house,to}) {
   const a=s.ranch.animals.find(a=>a.id===id);
@@ -176,6 +181,7 @@ export function care(s,{id,tool,name,confirm,house,to}) {
       a.house=house;
       a.slot=0;
       while(taken.has(a.slot)) a.slot++;
+      fillFeeders(s);
       break;
     }
     case 'ration': {

@@ -20,7 +20,7 @@ import { supplyCount } from '../systems/inventory.js';
 import { stage, ripe, thirsty } from '../systems/farming.js';
 import { queue } from '../systems/customers.js';
 import { cleanliness, stains, pattern } from '../systems/cleaning.js';
-import { dimensions, xy, registerCell, entrance, doorColumn, blocked, dirtCell, footprint } from '../systems/shop.js';
+import { dimensions, xy, registerCell, entrance, threshold, blocked, dirtCell, footprint } from '../systems/shop.js';
 import { coords, register, rebuildBar } from './rebuild.js';
 import { clock } from '../systems/time.js';
 import { screens, toolNames, btn, icon, control, rub, disabled } from './common.js';
@@ -163,7 +163,7 @@ function saleTag(s,f) {
 export function furniture(s) {
   const hidden=new Set(s.dirt.map(d=>dirtCell(s,d)));
   const trace='<span class="covered" title="Под оборудованием осталась грязь">'+icon('broom')+'</span>';
-  return btn('go:register',register,'furniture till',`data-object="register" style="${coords(s,registerCell(s),[1.26,.68])}"`)+
+  return btn('go:register',register,'furniture till',`data-object="register" style="${coords(s,registerCell(s),[1,.68])}"`)+
     s.fixtures.filter(f=>f.cell!==null).map(f=>btn('fixture:'+f.id,display(f,s)+saleTag(s,f)+
       (footprint(s,f).some(n=>hidden.has(n))?trace:''),
       'furniture'+(f.turn?' sideways':''),`data-object="${f.id}" aria-label="${fixtures[f.type].name}" style="${coords(s,f.cell,dimensions(f))}"`)).join('');
@@ -241,7 +241,9 @@ const boards={
   orchard:s=>`<div class="board">${zoneItems(s,'orchard',siteView).join('')}</div>`,
   garden:s=>`<div class="board">${zoneItems(s,'garden',bedView).join('')}</div>`,
   shop:s=>`<div class="board" data-rows="${s.rows}" data-columns="${s.columns}" style="--rows:${s.rows};--cols:${s.columns}">
-    <div class="threshold" style="left:${100*(doorColumn+.5)/s.columns}%"></div><div class="fittings"></div><div class="debris-layer"></div>
+    <div class="threshold" aria-hidden="true" style="${coords(s,threshold(s),[1,.76])}">
+      <i class="doormat"></i><i class="door-wings"></i>
+    </div><div class="fittings"></div><div class="debris-layer"></div>
     ${s.gear.robot?'<span class="sweeper" role="img" aria-label="Робот-уборщик"><i></i></span>':''}<div class="people-layer"></div><div class="blueprint"></div></div>`,
 };
 export function scene(s,ui) {

@@ -1,9 +1,7 @@
 import { refreshContracts } from './contracts.js';
 import { expireOutputs } from './factory.js';
 import { runRobot } from './cleaning.js';
-import { trees } from '../data/trees.js';
-import { crops } from '../data/crops.js';
-import { automateRanch, finishRanchDay } from './ranch.js';
+import { automateRanch, finishRanchDay, shortages } from './ranch.js';
 import { expirePromos } from './promotions.js';
 import { visitors } from '../data/balance.js';
 import { traffic, intensity } from './demand.js';
@@ -11,8 +9,8 @@ import { time } from '../data/balance.js';
 import { check, roll, log } from './utils.js';
 import { arrive, visit } from './customers.js';
 import { expire } from './storage.js';
-import { growTrees, fruitReady, needsWater } from './orchard.js';
-import { grow, ripe, thirsty } from './farming.js';
+import { growTrees, fruitReady, irrigateSite } from './orchard.js';
+import { grow, ripe, irrigateBed } from './farming.js';
 import { updateMarket } from './market.js';
 import { deliver } from './suppliers.js';
 import { ledger } from './economy.js';
@@ -51,14 +49,20 @@ export function tick(s) {
     s.nextArrival+=roll(s,time.arrivals)*s.shiftSeconds/time.shiftSeconds/(traffic(s)*intensity(s.elapsed,s.shiftSeconds));
   }
 }
+// Safe on a restored 0.6.0 farm as well as after the last morning delivery.
+// This pass only tops up missing resources and transfers existing manure.
+export function prepareFarm(s) {
+  if(s.gear.irrigation) {
+    for(const bed of s.beds) irrigateBed(s,bed);
+    for(const site of s.orchard) irrigateSite(s,site);
+  }
+  automateRanch(s);
+}
 export function nextDay(s) {
   check(s.phase!=='open' && !s.customers.length, 'Закройте магазин и обслужите всех покупателей');
   runRobot(s,true);
-  automateRanch(s);
-  if(s.gear.irrigation) {
-    for(const bed of s.beds) if(thirsty(bed)) bed.water=crops[bed.crop].water;
-    for(const site of s.orchard) if(needsWater(site)) site.water=trees[site.tree].water;
-  }
+  // Finish only today's cycle. Tomorrow's deliveries cannot pay for it.
+  prepareFarm(s);
   finishRanchDay(s);
   s.history.push(s.stats);
   s.day++;
@@ -72,10 +76,13 @@ export function nextDay(s) {
   expirePromos(s);
   expireOutputs(s);
   deliver(s);
+  prepareFarm(s);
   updateMarket(s);
   refreshContracts(s);
   const ready = s.beds.filter(ripe).length;
   const fruit=s.orchard.filter(fruitReady).length;
   const news=[ready?'Грядок для сбора · '+ready:'',fruit?'Деревьев с плодами · '+fruit:''].filter(Boolean);
+  const warning=s.gear.autoFeed && shortages(s);
+  if(warning) news.unshift('Недостаточно корма. '+warning);
   log(s,news.join(' / ') || 'Начался новый день');
 }

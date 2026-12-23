@@ -26,6 +26,17 @@
 [data-bg=plain] .scenery,[data-bg=custom] .garden .scenery {display:none}
 [data-bg=plain] .world {background:#9abd57}
 .shop .world {background-color:#d69856}
+.shop .scenery :is(.horizon,.surface i,.edge):has(span) {
+  display:flex;overflow:hidden;background-image:none
+}
+.shop .scenery span {
+  flex:0 0 calc(1.2 * var(--art));background-image:var(--artwork);background-size:inherit;
+  background-repeat:no-repeat;background-position-x:center;background-position-y:inherit
+}
+[data-bg=plain] .shop .scenery span {display:none}
+/* Stop above the mat and wall baked into the bottom 66 rows of shop.png.
+   Only the undecorated floor repeats underneath the checkout strip. */
+.shop .scenery .edge {background-position-y:calc(100% + .066 * var(--art))}
 [data-bg=custom] .garden .world {
   background:var(--custom,url(../assets/meadow.png)) center top/auto var(--art) repeat;
 }
@@ -257,7 +268,32 @@ button.bed:active:not(:disabled) {transform:none}
 .dust {color:#b88548}
 .debris.spot .symbol {stroke:none}
 .debris.prints .symbol {rotate:-15deg}
-.threshold {position:absolute;top:100%;left:50%;transform:translateX(-50%);width:calc(152% / var(--cols));height:calc(46% / var(--rows));pointer-events:none;background:url(../assets/shop/door.svg) center/contain no-repeat}
+/* The opening is exactly one board column. Both rails run from its
+   jambs to the clipped world edges, independent of the panorama. */
+.threshold {position:absolute;min-height:var(--bottom);pointer-events:none;container-type:size}
+.threshold:before,.threshold:after {
+  content:"";position:absolute;bottom:0;width:var(--hall-width);height:34%;
+  background:linear-gradient(#ffbd55 0 10%,#a65321 11% 22%,#54210f 23% 29%,transparent 30%),
+    repeating-linear-gradient(90deg,#9f481b 0 2px,transparent 2px 6em),
+    linear-gradient(#ac501c,#da7731 45%,#883612);
+  border:2px solid #61280c;box-sizing:border-box;box-shadow:0 -2px 4px #71331655
+}
+.threshold:before {right:100%}
+.threshold:after {left:100%}
+.doormat {
+  position:absolute;inset:50% 5% 5%;border-radius:8%;border:2px solid #3e4b10;
+  background:repeating-linear-gradient(45deg,#617817 0 2px,#758c21 2px 4px);
+  outline:2px solid #edc449;outline-offset:-5px;box-shadow:0 3px 1px #74331788
+}
+/* Each wing occupies the outer 40 × 60 of the 160 × 60 sprite. Keep
+   its proportions even on a short landscape screen with wide cells. */
+.door-wings {position:absolute;z-index:1;inset:auto 0 3%;height:min(72cqw,92cqh)}
+.door-wings:before,.door-wings:after {
+  content:"";position:absolute;height:100%;aspect-ratio:2/3;
+  background:url(../assets/shop/door.svg) left center/400% 100% no-repeat
+}
+.door-wings:before {right:98%}
+.door-wings:after {left:98%;background-position-x:right}
 .carrying [data-action="tool:hand"] {outline:3px solid #65af33;background:#fff2ad}
 .carrying [data-action="tool:hand"] span {display:none}
 .carrying [data-action="tool:hand"]:after {content:"Сюда"}

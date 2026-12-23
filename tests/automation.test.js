@@ -17,7 +17,10 @@ import { schedule, forecastSupply, commitments } from '../systems/planning.js';
 import { contract, complete, fresh, refreshContracts } from '../systems/contracts.js';
 import { nextID } from '../systems/utils.js';
 import { install, upgrade } from '../systems/progression.js';
-import { nextDay } from '../systems/time.js';
+import { farm as cultivate } from '../systems/farming.js';
+import { tend } from '../systems/orchard.js';
+import { buildings, species } from '../data/ranch.js';
+import { nextDay, prepareFarm } from '../systems/time.js';
 
 function farm() {
   const s=createGame(12);
@@ -198,21 +201,22 @@ test('automatic care accounts for bought and manufactured feed once, shortages, 
   assert.equal(g.state.history.at(-1).consumedFeed,1727+2700);
   assert.equal(g.state.ranch.animals[0].lots[0].cost,1727);
   assert.equal(g.state.ranch.animals[3].growth,100);
-  assert.equal(g.state.ranch.manure,8);
+  assert.equal(g.state.ranch.manure,12); // 8 existing + cow and pig
   assert.equal(supplyCount(g.state,'grain'),1);
-  assert.equal(supplyCount(g.state,'hay'),3);
+  assert.equal(supplyCount(g.state,'hay'),0);
+  assert.deepEqual(g.state.ranch.animals.map(a=>a.food),[2,1,0,0]);
   assert.ok(g.state.news.some(n=>n.text.includes('не хватает')));
   g.dispatch('toggleFeed',{house:coop});
   g.state=restore(g.state);
   g.dispatch('nextDay');
   assert.deepEqual(g.state.ranch.animals.map(readyCount),[5,3,2,0]);
-  assert.equal(g.state.ranch.manure,12);
+  assert.equal(g.state.ranch.manure,16); // cow, goat and hen
   assert.equal(places(g.state,barn),2);
   assert.equal(supplyCount(g.state,'hay'),0);
   restore(g.state);
 });
 
-test('water runs once before growth on later beds and trees, skips ripe and empty plots',()=>{
+test('irrigation restores water after growth on later beds and trees, skips ripe and empty plots',()=>{
   const s=farm();
   automate(s);
   for(const id of ['beds','orchard','orchardLand']) upgrade(s,{id});
@@ -222,7 +226,9 @@ test('water runs once before growth on later beds and trees, skips ripe and empt
   nextDay(s);
   assert.equal(b.growth,1);
   assert.equal(t.progress,1);
-  assert.ok(s.beds.every(b=>!b.water) && s.orchard.every(t=>!t.water));
+  assert.equal(b.water,1);
+  assert.equal(t.water,1);
+  assert.ok(s.beds.slice(0,-1).every(p=>!p.water) && s.orchard.slice(0,-1).every(p=>!p.water));
   restore(s);
   for(let i=0;i<4;i++) nextDay(s);
   assert.equal(t.progress,5);
@@ -419,7 +425,7 @@ test('one mill can use two slots per day, with running jobs and their output cou
   restore(g.state);
 });
 
-test('a full 64-plot ranch uses one daily pass, with no side effects from repeated planning',()=>{
+test('a full 64-plot ranch produces once per day, with no side effects from repeated planning',()=>{
   const s=farm();
   s.cash=5000000;
   automate(s);
@@ -436,7 +442,8 @@ test('a full 64-plot ranch uses one daily pass, with no side effects from repeat
   for(let i=0;i<2;i++) assert.ok(schedule(s,plan,{lots:[],due:s.day+3,lines:[line('eggs',12)]}));
   assert.deepEqual(plan,original);
   nextDay(s);
-  assert.equal(s.ranch.manure,1024);
+  assert.equal(s.ranch.manure,2048);
+  assert.equal(s.history.at(-1).consumedFeed,1024*900);
   assert.equal(supplyCount(s,'grain'),0);
   assert.ok(s.ranch.animals.every(a=>readyCount(a)===4 && a.mood===100));
   restore(s);
@@ -520,4 +527,147 @@ test('fresh offal due with a later harvest needs a full ration before tomorrow�
   giveSupply(s,'pigFeed',1,27);
   assert.ok(possible(s,combined,2));
   restore(s);
+});
+
+test('auto-water covers planting, repeat harvest and fallen fruit without advancing growth',()=>{
+  let s=farm();
+  automate(s);
+  for(const id of ['orchard','tree-raspberry','potato','tomato']) upgrade(s,{id});
+  giveSupply(s,'tomato',1,64);
+  for(const tool of ['hoe','seeds']) cultivate(s,{index:0,tool,seed:'tomato'});
+  for(const [index,species] of ['apple','raspberry'].entries()) {
+    giveSupply(s,'sapling-'+species,1,205);
+    for(const tool of ['dig','saplings']) tend(s,{index,tool,species});
+  }
+  for(let i=0;i<5;i++) {
+    prepareFarm(s);
+    assert.deepEqual(s.orchard.slice(0,2).map(p=>[p.water,p.progress,p.age]),[[1,i,i],[1,i%4,i]]);
+    assert.equal(s.beds[0].growth,i%3);
+    assert.equal(s.beds[0].water,1);
+    s=restore(s);
+    nextDay(s);
+    if(i===2) cultivate(s,{index:0,tool:'basket'});
+    if(i===3) tend(s,{index:1,tool:'basket'});
+  }
+  assert.equal(s.orchard[1].cycles,1);
+  assert.equal(s.orchard[0].water,0);
+  for(let i=0;i<3;i++) nextDay(s);
+  assert.deepEqual(s.orchard.slice(0,2).map(p=>[p.water,p.progress,p.cycles]),[[1,0,1],[1,0,2]]);
+  restore(s);
+});
+
+for(const type of ['coop','barn','pigsty']) test(type+': morning care at each upgrade, incl. last stall',()=>{
+  let s=farm();
+  const id=house(s,type);
+  automate(s);
+  for(const [level,n] of buildings[type].sizes.entries()) {
+    if(level) expandHouse(s,{id});
+    while(s.ranch.animals.length<n) {
+      const kind=type==='coop'?'hen':type==='pigsty'?'pig':s.ranch.animals.length%2?'goat':'cow';
+      admit(s,kind,species[kind].cost);
+    }
+    const before=s.ranch.manure;
+    let manure=0,expense=0;
+    for(const a of s.ranch.animals) {
+      const spec=species[a.type];
+      manure+=spec.manure;
+      expense+=spec.ration*700;
+      giveSupply(s,spec.feed,2*spec.ration,7);
+    }
+    prepareFarm(s);
+    const prepared=structuredClone(s);
+    prepareFarm(s);
+    assert.deepEqual(s,prepared);
+    nextDay(s);
+    s=restore(s);
+    assert.equal(s.ranch.manure,before+manure);
+    assert.equal(s.history.at(-1).consumedFeed,expense);
+    assert.equal(s.stats.consumedFeed,0);
+    for(const a of s.ranch.animals) {
+      const spec=species[a.type];
+      assert.deepEqual([hygiene(a),a.manure,...a.dirt,...a.litter],[100,0,0,0,0,0,0,0]);
+      assert.deepEqual([a.mood,a.food,a.cost,a.water],[100,spec.ration,700*spec.ration,spec.water]);
+    }
+    const morning=structuredClone(s);
+    prepareFarm(s);
+    assert.deepEqual(s,morning);
+    nextDay(s);
+    assert.equal(s.ranch.manure,before+2*manure);
+    assert.equal(s.history.at(-1).consumedFeed,expense);
+    assert.ok(s.ranch.animals.every(a=>a.food===0 && a.cost===0 && hygiene(a)===100));
+    assert.match(s.news[0].text,/не хватает/);
+  }
+});
+
+test('same delivery of livestock, gear and feed supplies only the new day in either order',()=>{
+  for(const reversed of [false,true]) {
+    const s=farm();
+    house(s,'barn');
+    for(const item of ['pipe','stableKit','dispenser']) install(s,item,1);
+    const g=new Game(s);
+    const order=['autoDrink','autoClean','autoFeed','cow','hay'];
+    for(const item of reversed?order.reverse():order)
+      g.dispatch('order',{item,quantity:item==='hay'?4:1});
+    const cost=g.state.orders.find(o=>o.item==='hay').unit*200;
+    g.dispatch('nextDay');
+    for(let i=0;i<3;i++) {
+      const s=g.state=restore(g.state),a=s.ranch.animals[0];
+      assert.equal(s.ranch.manure,2*i);
+      assert.equal(s.history.at(-1).consumedFeed,i?cost:0);
+      assert.equal(a.expenses,cost*i);
+      assert.equal(readyCount(a),i?5:0);
+      assert.equal(a.food,i<2?2:0);
+      assert.equal(a.cost,i<2?cost:0);
+      assert.equal(supplyCount(s,'hay'),i?0:2);
+      assert.equal(a.water,2);
+      prepareFarm(s);
+      g.dispatch('nextDay');
+    }
+    assert.equal(g.state.ranch.animals[0].mood,0);
+    assert.equal(g.state.history.at(-1).consumedFeed,0);
+    assert.equal(g.state.ranch.manure,4);
+    g.dispatch('order',{item:'hay',quantity:2});
+    g.dispatch('nextDay');
+    const a=g.state.ranch.animals[0];
+    assert.deepEqual([a.mood,readyCount(a),a.food,a.water],[0,0,2,2]);
+    assert.doesNotMatch(g.state.news[0].text,/не хватает/);
+    g.dispatch('nextDay');
+    assert.equal(readyCount(g.state.ranch.animals[0]),5);
+  }
+});
+
+test('mill feed fills empty troughs and preserves each share of the batch cost',()=>{
+  const s=farm();
+  const barn=house(s,'barn');
+  admit(s,'cow',720);
+  admit(s,'goat',480);
+  automate(s);
+  for(const id of ['factory','wheat','mill']) upgrade(s,{id});
+  const g=new Game(s),houseId=s.factory.machines[0].id;
+  g.dispatch('installMachine',{id:houseId,plot:0});
+  put(g.state,'store','wheat',s.day,10,507);
+  g.dispatch('startJob',{house:houseId,slot:0,recipe:'grind',confirm:true,
+    inputs:[{from:'store',id:g.state.store[0].id,quantity:10}]});
+  g.dispatch('nextDay');
+  const batch=g.state.factory.batches[0],basis=batch.outputs.find(l=>l.item==='hay').cost;
+  assert.equal(g.state.history.at(-1).consumedFeed,0);
+  assert.deepEqual(g.state.ranch.animals.map(a=>a.mood),[0,0]);
+  g.dispatch('collectJob',{id:batch.id,to:'store'});
+  const [cow,goat]=g.state.ranch.animals;
+  assert.deepEqual([cow.food,goat.food],[2,1]);
+  assert.equal(cow.cost+goat.cost,basis);
+  assert.equal(supplyCount(g.state,'hay'),0);
+  giveSupply(g.state,'hay',3,14);
+  for(let i=0;i<3;i++) g.dispatch('toggleFeed',{house:barn});
+  assert.equal(supplyCount(g.state,'hay'),3);
+  g.state=restore(g.state);
+  g.dispatch('nextDay');
+  assert.equal(g.state.history.at(-1).consumedFeed,basis);
+  assert.deepEqual(g.state.ranch.animals.map(a=>a.lots[0].cost),[cow.cost,goat.cost]);
+  assert.deepEqual(g.state.ranch.animals.map(a=>a.food),[0,0]);
+  assert.equal(supplyCount(g.state,'hay'),3);
+  g.dispatch('toggleFeed',{house:barn});
+  assert.equal(supplyCount(g.state,'hay'),0);
+  assert.deepEqual(g.state.ranch.animals.map(a=>a.cost),[2800,1400]);
+  restore(g.state);
 });

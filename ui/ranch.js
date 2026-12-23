@@ -11,7 +11,7 @@ export function paddock(s) {
     const type=houseById(s,h)?.type;
     const occupied=h?residents(s,h):[];
     const n=type==='composter'?s.ranch.batches.filter(b=>b.house===h).length:occupied.length;
-    const alert=occupied.some(a=>manualCare(s,a));
+    const alert=occupied.some(a=>!fed(a) || manualCare(s,a));
     const number=h && s.levels[type]>1?' №'+(i+1):'';
     const ready=type==='composter'?s.ranch.batches.filter(b=>b.house===h && s.day>=b.day+recipes.compost.days).length:
       occupied.filter(readyCount).length;

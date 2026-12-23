@@ -10,6 +10,9 @@ export const unlocked = (s, crop) => !crop.unlock || s.levels[crop.unlock] > 0;
 export const ripe = b => !!b.crop && b.growth >= crops[b.crop].days;
 export const thirsty = b => !!b.crop && !ripe(b) && b.water < crops[b.crop].water;
 export const harvestSize = b => yieldOf(crops[b.crop],b);
+export function irrigateBed(s,bed) {
+  if(s.gear.irrigation && thirsty(bed)) bed.water=crops[bed.crop].water;
+}
 export function stage(b) {
   if (!b.crop) return b.tilled ? 'Подготовлена' : 'Пустая';
   if (ripe(b)) return 'Созрела';
@@ -30,6 +33,7 @@ export function farm(s, {index, tool, seed, to}) {
       check(crops[seed] && unlocked(s,crops[seed]), 'Культура ещё не открыта');
       bed.cost = useSupply(s,seed);
       bed.crop = seed;
+      irrigateBed(s,bed);
       break;
     case 'water': return water(s,s.beds,index,automation.wateringSpan,thirsty);
     case 'feed': return compost(s,bed,bed.crop && !ripe(bed));
@@ -40,6 +44,7 @@ export function farm(s, {index, tool, seed, to}) {
       collect(s,bed,bed.crop,count,to);
       const again = bed.cycles < c.repeat;
       s.beds[index] = again ? {...emptyBed(true),crop:c.id,cycles:bed.cycles+1} : emptyBed();
+      if(again) irrigateBed(s,s.beds[index]);
       return `+${count} · ${c.name}`;
     }
     case 'spade':

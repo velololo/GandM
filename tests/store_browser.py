@@ -179,7 +179,7 @@ def exchange(page,session):
     tap(page,'tool:rebuild')
     tap(page,'position:5')
     tap(page,'removeFixture')
-    assert '8 шт.' in page.locator('dialog').inner_text()
+    assert '8 мест' in page.locator('dialog').inner_text()
     tap(page,'dismantle:17:store')
     assert state(page)['fixtures'][4]['cell'] is None
     tap(page,'tool:shelf')
