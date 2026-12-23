@@ -26,7 +26,7 @@ function install(s,type,cell) {
 }
 test('real schema 2 migration retains farm, accounting, capacity, batches and two active tickets',()=>{
   const old=legacy(),s=reload(old);
-  assert.equal(s.version,9);
+  assert.equal(s.version,10);
   assert.deepEqual(reload(s),s);
   for(const key of ['day','cash','prices','rating','orders','beds','supplies','settings','turnover','rng'])
     assert.deepEqual(s[key],old[key]);
@@ -77,7 +77,7 @@ test('partial receipt, migration and damaged reference leave original storage un
   assert.equal(queueHead(s).scanned,1);
   assert.equal(JSON.parse(raw).version,2);
   save.save(s);
-  assert.equal(JSON.parse(raw).version,9);
+  assert.equal(JSON.parse(raw).version,10);
   old.customers[1].basket[0].lot=999;
   raw=JSON.stringify(old);
   assert.throws(()=>save.load());

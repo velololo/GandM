@@ -4,7 +4,7 @@ export const storeNames={bag:'Рюкзак',store:'Склад',cold:'Холод'
 export const storeKeys=s=>inventories.filter(k=>k!=='cold'||s.gear.coldRoom);
 import { start } from '../data/balance.js';
 import { equipment, fixtures } from '../data/equipment.js';
-import { products, units } from '../data/products.js';
+import { products, units, volume } from '../data/products.js';
 
 import { check, sum, log } from './utils.js';
 import { writeOff } from './economy.js';
@@ -18,10 +18,11 @@ export function capacity(s,key) {
 }
 export const location=(s,key)=>inventories.includes(key)?s[key]:section(s,key).lots;
 export const objects=lots=>sum(lots,l=>l.quantity);
-export const used=lots=>sum(lots,l=>l.quantity*units(l.product));
+export const used=lots=>sum(lots,l=>l.quantity*volume(l.product));
+export const contents=lots=>sum(lots,l=>l.quantity*units(l.product));
 export const available=lot=>lot.quantity-lot.reserved;
 export const free=(s,key)=>capacity(s,key)-used(location(s,key));
-export const roomFor=(s,key,product)=>Math.floor(free(s,key)/units(product));
+export const roomFor=(s,key,product)=>Math.floor(free(s,key)/volume(product));
 export const rate=(s,key)=>key==='cold'?equipment.coldRoom.preservation:typeof key==='number'?fixtures[owner(s,key)?.type].preservation:1;
 export const remaining=(s,key,l)=>Math.ceil((products[l.product].life-l.age)/rate(s,key));
 export const oldest=(a,b)=>a.day-b.day || b.age-a.age || a.id-b.id;
@@ -32,8 +33,8 @@ export function expireLots(s,lots,key) {
     lot.age+=rate(s,key);
     if(remaining(s,key,lot)>0) continue;
     check(!lot.reserved);
-    writeOff(s,lot.cost,used([lot]));
-    total+=used([lot]);
+    writeOff(s,lot.cost,contents([lot]));
+    total+=contents([lot]);
     lots.splice(lots.indexOf(lot),1);
   }
   return total;

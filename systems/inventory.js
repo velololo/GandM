@@ -37,6 +37,7 @@ export function put(s, key, product, day, quantity, cost, age=s.day-day, pack=nu
     check(fits(owner(s,key),shelf,product),'Этот товар не подходит для секции');
     check(owner(s,key).cell !== null, 'Сначала разместите оборудование');
     check(!lots.length || shelf.product === product, 'В этой секции другой товар');
+    if(shelf.product!==product) delete shelf.promo;
     shelf.product = product;
   }
   check(!!products[product].base===!!pack && (!pack || quantity===1));
@@ -49,6 +50,7 @@ export function put(s, key, product, day, quantity, cost, age=s.day-day, pack=nu
     lots.sort(oldest);
   }
 }
+function clearSection(p) { p.product=null;delete p.promo; }
 function remove(lots, lot, quantity, cost) {
   lot.quantity -= quantity;
   lot.cost -= cost;
@@ -62,7 +64,7 @@ export function move(s, {from, to, id, quantity}) {
   const cost = Math.floor(lot.cost * quantity / lot.quantity);
   put(s,to,lot.product,lot.day,quantity,cost,lot.age,lot.pack,lot.pack?lot.id:null);
   remove(lots, lot, quantity, cost);
-  if (!lots.length && typeof from==='number') section(s,from).product=null;
+  if (!lots.length && typeof from==='number') clearSection(section(s,from));
 }
 export function settleUnit(s, line, sold) {
   const lots = location(s,line.section);
@@ -72,7 +74,7 @@ export function settleUnit(s, line, sold) {
   if (!sold) return 0;
   const cost = Math.floor(lot.cost / lot.quantity);
   remove(lots, lot, 1, cost);
-  if (!lots.length) section(s,line.section).product=null;
+  if (!lots.length) clearSection(section(s,line.section));
   return cost;
 }
 // The unit move above is the only splitting primitive. Never merge unequal ages.
@@ -100,7 +102,7 @@ export function withdraw(s,{from,id,quantity},shipment=false) {
   const piece={...lot,quantity,cost,reserved:0};
   if(quantity!==lot.quantity) piece.id=nextID(s);
   remove(lots,lot,quantity,cost);
-  if(!lots.length && typeof from==='number') section(s,from).product=null;
+  if(!lots.length && typeof from==='number') clearSection(section(s,from));
   return piece;
 }
 

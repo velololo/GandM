@@ -113,7 +113,7 @@ export function removalDialog(s,id) {
     return `<div class="removal-choice">${btn('dismantle:'+id+':'+to,label,'primary',disabled(short>0))}
       <span>Свободно ${space[to]}${short>0?' · не хватает '+short:''}</span></div>`;
   }).join('');
-  return modal(title,`<p><b>${fixtures[f.type].name} · ${count} шт.</b></p>
+  return modal(title,`<p><b>${fixtures[f.type].name} · ${count} мест</b></p>
     <p>Оборудование останется в «Витринах». Повторная установка бесплатна.</p>`+
     (count?'<p>Куда перенести все товары?</p>'+options+
       (Math.max(...Object.values(space))<count?'<p class="warn">Недостаточно места. Освободите склад или рюкзак либо снимите часть товара вручную.</p>':''):

@@ -1,3 +1,4 @@
+import { retailStats } from '../systems/economy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -56,7 +57,8 @@ test('schema 7 moves an open cash receipt and next customer without touching mon
   for(const migrate of [migrateV3,migrateV4,migrateV5,migrateV6]) s=migrate(s);
   s.phase='open';
   const g=new Game(decode(JSON.stringify(s)));
-  assert.equal(g.state.version,9);
+  assert.equal(g.state.version,10);
+  for(const e of [...s.history,s.stats]) Object.assign(e,retailStats());
   assert.equal(g.state.customers[0].cell,serviceCell(g.state));
   assert.equal(g.state.customers[1].cell,threshold(g.state));
   for(const k of ['fixtures','stats','history','rng','sequence','cash','turnover','orders']) assert.deepEqual(g.state[k],s[k]);
@@ -473,6 +475,7 @@ test('one slot of fresh eggs in an occupied nest requires space for both dated l
 test('a live 0.5.0 shop, mill, compost, pending goat and wholesale reserve migrate together',()=>{
   const text=readFileSync(new URL('fixtures/v7-shift.json',import.meta.url),'utf8');
   const old=JSON.parse(text),s=decode(text);
+  for(const e of [...old.history,old.stats]) Object.assign(e,retailStats());
   for(const m of old.factory.machines) m.level=0;
   for(const key of ['day','cash','rng','sequence','stats','history','turnover','bag','store','supplies',
       'orders','prices','fixtures','rows','columns','dirt','factory','orchard','beds','contracts'])

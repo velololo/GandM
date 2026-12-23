@@ -8,7 +8,7 @@ export const start = {
 };
 
 export const time = {
-  openHour: 8, closeHour: 18, shiftSeconds: 180, firstArrival: 3,
+  openHour: 8, closeHour: 18, shiftSeconds: 180, lengths:[180,300,420], firstArrival: 3,
   arrivals: [13, 20], browse: 2, speeds: [0.5, 1, 2, 3],
 };
 
@@ -31,7 +31,7 @@ export const visitors = {
   cardChance:0.56, notes:[10, 50, 100, 500], denominations:[500, 200, 100, 50, 20, 10, 5, 2, 1],
   missed:0.16, wait:0.32, error:0.7, dirt:0.35, reputationStep:0.08,
   neutral:0.62, popularity:0.06, dirtChance:0.62, dirtLimit:12, trackChance:.26,
-  substitution:.48, variety:.075, expansion:.15, maxTraffic:5.5,
+  substitution:.58, variety:.19, expansion:.11, concurrent:80,
   maxExtra:2, ratingBonus:.035, budgetGrowth:.28, units:3,
 };
 

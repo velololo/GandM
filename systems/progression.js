@@ -57,7 +57,7 @@ export function upgrade(s,{id}) {
   spend(s,priceOf(s,id),spec.investment??true);
   s.levels[id]++;
   if(spec.investment==='factory') {factoryUpgrade(s,id);registerGoods(s);}
-  if(id==='wheat') registerGoods(s);
+  if(!spec.investment) registerGoods(s);
   if(spec.investment==='ranch') {ranchUpgrade(s,id);registerGoods(s);}
   if(spec.investment==='orchard') {
     const n=id==='orchardSlot'?1:spec.amount??0;

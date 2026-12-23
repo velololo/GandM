@@ -131,7 +131,7 @@ for(const t of Object.values(trees)) test(t.id+': save each stage, dry night, co
     day(g);
   }
   seen.add(treeStage(reload(g.state).orchard[0]));
-  assert.deepEqual([...seen],['young','growing','adult','bloom','forming','ripe']);
+  assert.deepEqual([...seen],t.days===4?['young','adult','bloom','forming','ripe']:['young','growing','adult','bloom','forming','ripe']);
   tend(g,0,'basket');
   assert.equal(p().tree,t.id);
   assert.equal(p().fed,false);

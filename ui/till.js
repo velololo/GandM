@@ -125,7 +125,7 @@ function receipt(root,lines,amount,day) {
   setText(root.querySelector('.receipt > .pair b'),rub(amount));
 }
 
-function drawer(root,c,smart) {
+function drawer(root,c,smart,auto) {
   const box=root.querySelector('.drawer');
   const open=!!c;
   box.classList.toggle('open',open);
@@ -138,17 +138,18 @@ function drawer(root,c,smart) {
   const hint=smart && visitors.denominations.find(n=>n<=due(c)-given);
   const action='note:'+c.id+':';
   for(const slot of box.querySelectorAll('.compartment')) {
-    bind(slot,action+slot.dataset.value);
+    bind(slot,!auto && action+slot.dataset.value);
     slot.classList.toggle('suggested',Number(slot.dataset.value)===hint);
   }
   const tray=box.querySelector('#change-tray');
-  const change=c.change.map((n,i)=>btn('return:'+c.id+':'+i,denomination(n),'',`title="Вернуть ${n} ₽"`)).join('');
+  const change=c.change.map((n,i)=>btn('return:'+c.id+':'+i,denomination(n),'',auto?'disabled':`title="Вернуть ${n} ₽"`)).join('');
   if(tray.markup!==change) {
     tray.innerHTML=change;
     tray.markup=change;
     tray.scrollLeft=tray.scrollWidth;
   }
-  bind(box.querySelector('.soft'),given && action+'-1');
+  bind(box.querySelector('.soft'),!auto && given && action+'-1');
+  setText(box.querySelector('.soft'),auto?'Авто':'Отменить');
   const pay=box.querySelector('.primary');
   bind(pay,'pay:'+c.id);
   setText(pay,'Выдать '+rub(given));
@@ -185,5 +186,5 @@ export function updateCheckout(root,s,ui) {
   terminal.setAttribute('aria-label',terminal.disabled?value:'Принять оплату картой '+rub(amount));
   receipt(root,lines,amount,s.day);
   resizeBelts(root,s);
-  drawer(root,ready&&cash?c:null,s.gear.till);
+  drawer(root,ready&&cash?c:null,s.gear.till,s.gear.autoTill);
 }

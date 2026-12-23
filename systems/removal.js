@@ -24,9 +24,9 @@ export function dismantle(s,{id,to}) {
   }
   for(const p of f.sections) {
     p.lots=[];
-    p.product=null;
+    p.product=null;delete p.promo;
   }
   f.cell=null;
   s.robot=null;
-  return count?'Оборудование убрано · перенесено '+count+' шт.':'Оборудование убрано';
+  return count?'Оборудование убрано · перенесено '+count+' мест':'Оборудование убрано';
 }

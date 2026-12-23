@@ -1,3 +1,5 @@
+import { calendarView, promoView, previewPromo } from './retail.js';
+import { unpackSpace } from '../systems/factory.js';
 import { market } from '../data/balance.js';
 import { zones } from './zones.js';
 import { zonePage } from '../systems/zones.js';
@@ -7,8 +9,8 @@ import { quantityPicker, quantityCosts } from './pages.js';
 import { board, dispatchArea } from './contracts.js';
 import { findContract, missing, amount } from '../systems/contracts.js';
 import { machine } from '../systems/factory.js';
-import { packId, formatsFor } from '../data/products.js';
-import { equipmentMenu, openStation, loader, readJob, jobSummary, previewJob } from './factory.js';
+import { adjustLines } from './factory.js';
+import { equipmentMenu, openStation, readJob, jobSummary, previewJob } from './factory.js';
 import { houseById, careWarning, readyCount, resale } from '../systems/ranch.js';
 import { houseSettings, construction, milking, animalInfo, stall } from './ranch.js';
 import { Game, createGame } from '../systems/engine.js';
@@ -395,8 +397,11 @@ async function action(key) {
       show(bulkLoad(s,ui,a));
       return previewLines(s,ui);
     case 'allLines':
-      $('#lineQty').value=$('#lineQty').max;
-      return previewLines(s,ui);
+    case 'step':
+    case 'format':
+    case 'selectBase':
+    case 'mix':
+    case 'mixClear': return adjustLines(s,ui,name,a,b);
     case 'bulkTake': return show(bulkTake(s,ui));
     case 'startLines':
     case 'collectLines':
@@ -427,10 +432,7 @@ async function action(key) {
     }
     case 'station':
       show(openStation(s,ui,id,b));
-      return previewJob(s,ui);
-    case 'format':
-      ui.job.format=a;
-      show(loader(s,ui));
+      if($('#batchPreview')) return previewLines(s,ui);
       return previewJob(s,ui);
     case 'reviewJob': {
       const job=readJob(ui);
@@ -438,7 +440,25 @@ async function action(key) {
       ui.pendingJob=job;
       return confirmBox('Запустить партию?',review,'startJob','Запустить');
     }
-    case 'unpack': return commit('unpack',{from:a,id:Number(b)});
+    case 'unpack': {
+      const missing=unpackSpace(s,{from:a,id:Number(b)});
+      check(!missing,'Освободите ещё мест · '+missing);
+      return confirmBox('Распаковать товар?','Тара не возвращается. Возраст содержимого сохранится.','unseal:'+a+':'+b);
+    }
+    case 'unseal': return commit('unpack',{from:a,id:Number(b)});
+    case 'calendar': return show(calendarView(s,id||s.day));
+    case 'shiftTime':
+      apply('setShift',{seconds:id});
+      return show(calendarView(game.state));
+    case 'advertise': return commit('advertise');
+    case 'slide': return $('.viewport').scrollBy(id*120,0);
+    case 'promo': return show(promoView(s,ui.part));
+    case 'discount':
+      $('#salePercent').value=id;
+      return patch($('#promoPreview'),previewPromo(s,ui.part,id));
+    case 'promote':
+      return commit('promote',{id:ui.part,product:a,percent:b?0:$('#salePercent').valueAsNumber,
+        days:Number($('#promoDays').value),all:!!$('#promoAll')?.checked});
     case 'contracts': return show(board(s));
     case 'archive': return show(board(s,id));
     case 'contract': return show(dispatchArea(s,findContract(s,id)));
@@ -768,8 +788,10 @@ document.addEventListener('keydown',e=>{
   if(keys[Number(e.key)-1]) selectTool(keys[Number(e.key)-1]);
 });
 document.addEventListener('input',e=>{
+  if(e.target.id==='hallX') $('.viewport').scrollLeft=e.target.valueAsNumber;
+  if(e.target.id==='salePercent') patch($('#promoPreview'),previewPromo(game.state,ui.part,e.target.valueAsNumber));
   if(e.target.id==='cartQty') quantityCosts(game.state,ui.quantityKey);
-  if(e.target.closest('.bulk-fields')) previewLines(game.state,ui);
+  if(e.target.closest('.bulk-fields')) adjustLines(game.state,ui,e.target.id);
   if(e.target.matches('.ingredient input,#pig')) previewJob(game.state,ui);
   if(e.target.id==='units') ui.units=e.target.valueAsNumber;
   if(e.target.id==='price') {
@@ -781,7 +803,7 @@ document.addEventListener('change',async e=>{
   const el=e.target;
   try {
     if(el.id==='harvestTo') {ui.harvestTo=el.value;return;}
-    if(el.id==='packBase') return run('format:'+packId(el.value,formatsFor(el.value)[0]));
+
     if(el.id==='showBought') {ui.showBought=el.checked;return render();}
     if(el.id==='to') {
       const field=$('#quantity');

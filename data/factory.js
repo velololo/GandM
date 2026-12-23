@@ -1,6 +1,8 @@
 import { limits } from './scale.js';
 export const factoryLand={plots:4,extra:2,extensions:(limits.factory-4)/2};
 export const machines={
+  sugarPlant:{name:'Сахарный завод',cost:1350,day:6,turnover:1500,info:'Сахар из свёклы. Жом идёт на корм травоядным.'},
+  cannery:{name:'Консервный цех',cost:1950,day:8,turnover:2400,info:'Варенье и джемы из свежих плодов с сахаром. Нужны банки с крышками.'},
   crusher:{name:'Зернодробилка',cost:680,info:'Зерновой корм и отруби из пшеницы.'},
   mill:{name:'Мельница',cost:980,info:'Мука на продажу и отруби для травоядных.'},
   mixer:{name:'Кормосмеситель',cost:750,info:'Излишки овощей, ягод и фруктов в корм свиньям.'},
@@ -13,6 +15,8 @@ const grainLoads=[1,2,3,4,6];
 function levels(lines,loads,prices) {
   return lines.map((slots,i)=>({slots,load:loads[i],price:prices[i]??0}));
 }
+machines.sugarPlant.levels=levels(standardLines,grainLoads,[0,1450,2850,4000,5650]);
+machines.cannery.levels=levels(standardLines,grainLoads,[0,2100,3900,5400,7200]);
 machines.mill.levels=levels(standardLines,grainLoads,[0,1080,2250,3200,4750]);
 machines.crusher.levels=levels(standardLines,grainLoads,[0,770,1590,2300,3360]);
 machines.mixer.levels=levels(standardLines,[12,18,24,36,48],[0,830,1720,2480,3640]);
@@ -32,16 +36,19 @@ export const factoryUpgrades={
     {...development,...m,requires:'factory',icon:id,max:limits.machines}])),
 };
 export const materials={
+  jar:{name:'Банка с крышкой',cost:8,requires:'cannery'}, jarBox:{name:'Коробка для банок',cost:12},
   sack:{name:'Мешок',cost:4}, crateBox:{name:'Ящик',cost:7}, carton:{name:'Коробка для яиц',cost:5},
   milkBox:{name:'Тара для молока',cost:6}, tray:{name:'Лоток для мяса',cost:8},
 };
 export const formats={
-  root:'sack',greens:'crateBox',berry:'crateBox',fruit:'crateBox',egg:'carton',dairy:'milkBox',meat:'tray',flour:'sack',
+  sugar:'sack',preserve:'jarBox',root:'sack',greens:'crateBox',berry:'crateBox',fruit:'crateBox',egg:'carton',dairy:'milkBox',meat:'tray',flour:'sack',
 };
 export const packSizes={carton:[6,10,30],default:[5,10,20]};
 export const packagePrice=(price,n)=>Math.max(1,Math.round(price*n*.85));
 export const pigGrowth={days:8,initial:18,gain:10,gainFloor:.5,resale:510,conditionFloor:.8,referenceWeight:98};
 export const recipes={
+  refine:{id:'refine',machine:'sugarPlant',name:'Сахар и жом',days:1,expense:14,requires:'sugarPlant',
+    inputs:{sugarBeet:10},outputs:{sugar:4},byproducts:{hay:2},weights:{sugar:9,hay:1}},
   compost:{id:'compost',machine:'composter',name:'Компост',days:2,expense:0,requires:'composter',
     inputs:{manure:3},outputs:{fertilizer:1},byproducts:{},weights:{fertilizer:1}},
   crush:{id:'crush',machine:'crusher',name:'Дробление',days:1,expense:7,requires:'crusher',
@@ -55,3 +62,23 @@ export const recipes={
   pack:{id:'pack',machine:'packer',name:'Фасовка',days:0,expense:2,requires:'packer',
     inputs:{contents:1,material:1},outputs:{package:1},byproducts:{},weights:{package:1}},
 };
+
+// Primary glass is consumed during cooking. Outer cartons belong to pack().
+export const preserves=[
+  ['strawberryJam','Клубничное варенье','berry',189],
+  ['raspberryJam','Малиновое варенье','raspberry',109],
+  ['currantJam','Смородиновое варенье','currant',104],
+  ['blueberryJam','Черничное варенье','blueberry',130],
+  ['appleJam','Яблочный джем','apple',82],
+  ['pearJam','Грушевый джем','pear',96],
+  ['plumJam','Сливовый джем','plum',99],
+  ['cherryJam','Вишнёвый джем','cherry',102],
+  ['peachJam','Персиковый джем','peach',146],
+  ['apricotJam','Абрикосовый джем','apricot',121],
+  ['pumpkinJam','Тыквенный джем','pumpkin',345],
+];
+for(const [id,name,fruit] of preserves) {
+  recipes[id]={id,name,machine:'cannery',requires:'cannery',days:1,expense:15,
+    inputs:{[fruit]:fruit==='pumpkin'?4:6,sugar:2},materials:{jar:3},
+    outputs:{[id]:3},byproducts:{},weights:{[id]:1}};
+}

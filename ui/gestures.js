@@ -128,15 +128,20 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     if(multi) {
       if(pts.length===2 && $('.viewport')) {
         const next=[...pointers.values()];
-        magnify(ui,currentArea(ui).zoom*distance(...next)/Math.max(1,distance(...pts)),center(next),center(pts));
+        const anchor=center(next);
+        magnify(ui,currentArea(ui).zoom*distance(...next)/Math.max(1,distance(...pts)),anchor,
+          ui.page==='shop'?anchor:center(pts));
       }
       return;
     }
     if(!hand || $('dialog[open]')) return;
     hand.last=p;
     if(!hand.moved && distance(hand.first,p)<5) return;
+    if(ui.page==='shop' && hand.mode==='tap' && hand.tool==='cursor' &&
+      Math.abs(p[1]-hand.first[1])>12 && Math.abs(p[0]-hand.first[0])<Math.abs(p[1]-hand.first[1]))
+      hand.mode='pan';
     hand.moved=true;
-    if(hand.mode==='pan') return $('.viewport')?.scrollBy(old[0]-p[0],old[1]-p[1]);
+    if(hand.mode==='pan') return $('.viewport')?.scrollBy(ui.page==='shop'?0:old[0]-p[0],old[1]-p[1]);
     if(hand.mode==='rebuild') {
       const [x,y]=floor(p,hand.rect,hand).map(Math.floor);
       const {selected,dx,dy}=hand.grip??{selected:hand.previous,dx:0,dy:0};

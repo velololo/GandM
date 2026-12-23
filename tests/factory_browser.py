@@ -143,9 +143,8 @@ def exercise(browser, url):
         press('workshop:0')
         for index in range(2):
             press('station:'+str(index))
-            assert p.locator('.ingredient input').input_value()=='10'
-            press('reviewJob')
-            press('startJob')
+            assert '10 шт.' in p.inner_text('#batchPreview')
+            press('startLines')
         assert not state(p)['bag']
         validate()
         p.reload()
@@ -161,23 +160,22 @@ def exercise(browser, url):
         press('leaveHouse')
         press('workshop:3')
         press('station:0')
-        for i in [0,1]:
-            p.locator('.ingredient input').nth(i).fill('3')
-        press('reviewJob')
-        press('startJob')
+        press('mix:carrot:3')
+        press('mix:radish:3')
+        press('startLines')
         press('leaveHouse')
         press('workshop:2')
         press('station:0')
-        p.locator('#packBase').select_option('carrot')
+        press('selectBase:carrot')
         press('format:carrot-pack-5')
-        press('reviewJob')
-        press('startJob')
+        press('startLines')
         press('station:0')
         job=state(p)['factory']['batches'][-1]['id']
         press(f'output:{job}:bag')
         assert state(p)['bag'][0]['pack']['units']==5
         press('bag')
         press('unpack:bag:'+str(state(p)['bag'][0]['id']))
+        press('unseal:bag:'+str(state(p)['bag'][0]['id']))
         assert state(p)['bag'][0]['quantity']==5
         press('leaveHouse')
         press('zoom:1')
@@ -229,6 +227,8 @@ def exercise(browser, url):
         press('endRebuild')
         press('pan')
         drag(session,[245,275],[61,275])
+        assert p.locator('.viewport').evaluate('e=>e.scrollLeft')==0
+        press('slide:1')
         assert p.locator('.viewport').evaluate('e=>e.scrollLeft')>0
         press('contracts')
         p.locator('.contract-link').first.tap()

@@ -8,7 +8,7 @@ import { toolLevel } from '../data/equipment.js';
 import { siteLimit } from '../systems/orchard.js';
 import { time } from '../data/balance.js';
 import { categories, catalogue, supplierFor } from '../data/suppliers.js';
-import { products } from '../data/products.js';
+import { baseId, units, products } from '../data/products.js';
 import { purchased, cartTotal, offers, quote, pending, needsAid } from '../systems/suppliers.js';
 import { chart, delta } from './stock.js';
 import { profit, gross, cashFlow } from '../systems/economy.js';
@@ -117,6 +117,11 @@ export function reviewCart(s) {
 }
 export function summary(e) {
   return row('Выручка',money(e.revenue))+
+    (e.advertising?row('Реклама',money(e.advertising)):'')+
+    (e.promoObjects?'<details><summary>Акции · '+e.promoObjects+' поз. / '+e.promoUnits+' шт.</summary>'+
+      row('Выручка',money(e.promoRevenue))+row('Скидки',money(e.discount))+
+      row('Валовая прибыль',money(e.promoRevenue-e.promoCost))+'</details>':'')+
+    (e.turnedAway?row('Не вошли из-за заполненности',e.turnedAway):'')+
     (e.wholesale||e.operations||e.factorySales||e.animalSales||e.gardenSales||e.fruitSales||e.factoryInvestments?
       '<details><summary>Направления продаж и производства</summary>'+
       row('Розница',money(e.revenue-e.wholesale))+row('Опт · заказов '+e.shipped,money(e.wholesale))+
@@ -146,6 +151,11 @@ export function breakdown(e) {
     <h3>Причины отказов · шт.</h3>${Object.entries(reasons).map(([id,why])=>row(why,sum(lost,l=>l[id]||0))).join('')}`;
 }
 export function statistics(s) {
+  const stock={};
+  for(const l of [...s.bag,...s.store,...s.cold,...s.fixtures.flatMap(f=>f.sections.flatMap(p=>p.lots))]) {
+    const id=baseId(l.product);
+    stock[id]=(stock[id]??0)+units(l.product)*(l.quantity-l.reserved);
+  }
   const history=s.history.slice().reverse().map(e=>
     `<details><summary>День ${e.day} · прибыль ${money(profit(e))}</summary>${summary(e)}${breakdown(e)}</details>`).join('');
   return panel('stats',`<div class="columns">
@@ -154,6 +164,7 @@ export function statistics(s) {
       row('Деревья',s.orchard.filter(p=>p.tree).length+' / '+s.orchard.length)+
       row('Вложения',money(sum([...s.history,s.stats],e=>e.orchardInvestments)))+
       row('Продажи фруктов',money(sum([...s.history,s.stats],e=>e.fruitSales||e.fruitRevenue)))):''}
+    ${card('Свободные остатки · шт.',Object.entries(stock).map(([k,n])=>row(icon(k)+products[k].name,n)).join('')||'Нет запасов')}
     ${card('Спрос и продажи · шт.',breakdown(s.stats)+row('Общий оборот',rub(s.turnover))+'<p>'+escape(s.market.label||'Сегодня рынок спокоен')+'</p>')}
     </div>${card('История смен',history||'<p>Здесь появятся итоги завершённых дней.</p>')}`,btn('prices','Рынок и цены','primary'));
 }
@@ -173,7 +184,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.5.2</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.6.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`

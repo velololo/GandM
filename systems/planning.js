@@ -2,7 +2,7 @@
 // Each trial owns its resources. Nothing here ticks the game or draws RNG.
 import { crops } from '../data/crops.js';
 import { trees } from '../data/trees.js';
-import { products, units } from '../data/products.js';
+import { products, volume } from '../data/products.js';
 import { lineCount, machineLevel, recipes, pigGrowth } from '../data/factory.js';
 import { species } from '../data/ranch.js';
 import { wholesale } from '../data/balance.js';
@@ -59,7 +59,7 @@ export function forecastSupply(s) {
       if(!b) {slots.push({ready:0,booked:[],load});continue;}
       const day=Math.max(0,readyDay(b)-s.day);
       const goods=b.outputs.filter(l=>products[l.item]);
-      if(!space(plan,sum(goods,l=>l.quantity*units(l.item)))) continue;
+      if(!space(plan,sum(goods,l=>l.quantity*volume(l.item)))) continue;
       for(const l of goods) plan.stock.push({id:l.item,n:l.quantity,day,speed:1,
         age:(l.age??0)+Math.max(0,s.day-readyDay(b))});
       slots.push({ready:day,booked:[],load});
@@ -174,9 +174,12 @@ function manufacture(s,p,id,n,day,minLife) {
         factor=Math.min(slot.load,Math.ceil(n/(spec.outputs[id]??spec.byproducts[id])));
         if(p.cash<spec.expense*factor) return n;
         p.cash-=spec.expense*factor;
+        for(const [item,q] of Object.entries(spec.materials??{}))
+          if(!supply(s,p,item,q*factor,start)) return n;
         for(const [input,amount] of Object.entries(spec.inputs)) {
           const left=take(p,input,amount*factor,start,0,true);
-          if(left && harvest(s,p,input,left,start,0)) return n;
+          if(left && (products[input].source==='factory'
+            ?manufacture(s,p,input,left,start,0):harvest(s,p,input,left,start,.25))) return n;
         }
       } else {
         p.cash-=spec.expense;
@@ -211,7 +214,7 @@ function fill(s,p,order,line,day) {
     const start=day-recipes.pack.days;
     // Zero-day recipes can reuse the same slot after manual collection.
     if(!p.slots.packer?.some(slot=>slot.ready<=start) || !supply(s,p,spec.format,n,start) ||
-      (p.cash-=recipes.pack.expense*n)<0 || room(p)<spec.units) return false;
+      (p.cash-=recipes.pack.expense*n)<0 || room(p)<volume(product)) return false;
     n=take(p,id,n*spec.units,day,minLife,true);
     if(!n) return true;
   }

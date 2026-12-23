@@ -3,7 +3,7 @@ import { machineLevel, nextLevel, lineCount } from '../data/factory.js';
 import { machineRecipes, planLines } from '../systems/factory.js';
 import { storeKeys, storeNames, free } from '../systems/storage.js';
 import { recipes, machines, materials, formats } from '../data/factory.js';
-import { products, packId, formatsFor } from '../data/products.js';
+import { products, units, packId, formatsFor } from '../data/products.js';
 import { catalogue } from '../data/suppliers.js';
 import { machine, eligible, planJob, outputAge } from '../systems/factory.js';
 import { distribute, daysLeft } from '../systems/processing.js';
@@ -16,7 +16,7 @@ const label=id=>products[id]?.name??catalogue[id]?.name;
 const outputIcon=id=>icon(id==='hay'?'bran':id);
 function outputList(outputs,s,batch) {
   return outputs.map(l=>{
-    const name=l.item==='hay'?'Отруби · корм для травоядных':label(l.item);
+    const name=l.item==='hay'?batch?.recipe==='refine'?'Жом · корм для травоядных':'Отруби · корм для травоядных':label(l.item);
     const fresh=batch && !daysLeft(s,batch) && products[l.item]?
       ' · ещё '+Math.ceil(products[l.item].life-outputAge(s,batch,l))+' дн.':'';
     const details=batch?'<small>'+money(l.cost)+fresh+'</small>':'';
@@ -25,8 +25,12 @@ function outputList(outputs,s,batch) {
 }
 const raw=s=>storeKeys(s).flatMap(from=>s[from].map(l=>({...l,from}))).sort(oldest);
 const recipeFor=(m,id)=>machineRecipes(m).find(r=>!id || r.id===id);
-const recipeMenu=(m,command)=>modal('Выберите рецепт',machineRecipes(m).map(r=>
-  btn(command+':'+r.id,r.name,'soft')).join(''));
+function recipeMenu(s,m,command) {
+  const available=machineRecipes(m).filter(r=>Object.keys(r.outputs).every(id=>s.market.goods[id]));
+  return modal('Выберите рецепт','<div class="ingredient-grid">'+available.map(r=>
+    btn(command+':'+r.id,icon(r.id)+r.name,'soft')).join('')+'</div>'+
+    (available.length?'':'Откройте свёклу, сахарный завод и хотя бы один вид плодов.'));
+}
 export function workshops(s) {
   return '<div class="board">'+zoneItems(s,'factory',(id,i)=>{
     const m=machine(s,id),jobs=s.factory.batches.filter(b=>b.house===id);
@@ -50,8 +54,8 @@ export function equipmentMenu(s,plot) {
 }
 
 export function productionFloor(s,ui) {
-  const m=machine(s,ui.houseId),r=recipeFor(m);
-  const input={mix:'carrot',meat:'pig',pack:'crateBox'}[r.id]??'wheat';
+  const m=machine(s,ui.houseId),r=machineRecipes(m).find(r=>s.market.goods[r.id])??recipeFor(m);
+  const input={mix:'carrot',meat:'pig',pack:'crateBox'}[r.id]??Object.keys(r.inputs)[0];
   return '<div class="board">'+Array.from({length:lineCount(m)},(_,i)=>{
     const b=s.factory.batches.find(j=>j.house===m.id && j.slot===i);
     const left=b?daysLeft(s,b):0;
@@ -67,7 +71,7 @@ export function productionFloor(s,ui) {
 export function openStation(s,ui,slot,recipe) {
   const m=machine(s,ui.houseId);
   const b=s.factory.batches.find(j=>j.house===m.id && j.slot===slot);
-  if(!b && !recipe && machineRecipes(m).length>1) return recipeMenu(m,'station:'+slot);
+  if(!b && !recipe && machineRecipes(m).length>1) return recipeMenu(s,m,'station:'+slot);
   const spec=recipeFor(m,b?.recipe??recipe);
   if(b) {
     const left=daysLeft(s,b);
@@ -75,64 +79,28 @@ export function openStation(s,ui,slot,recipe) {
       (left?row('До готовности',left+' дн.'):'<div class="actions">'+
         btn('output:'+b.id+':bag','В рюкзак','primary')+btn('output:'+b.id+':store','На склад','soft')+(s.gear.coldRoom?btn('output:'+b.id+':cold','В холод','soft'):'')+'</div>'));
   }
+  if(spec.id!=='meat') return bulkLoad(s,ui,spec.id,slot);
   ui.job={house:m.id,slot,recipe:spec.id};
-  return loader(s,ui);
-}
-export function loader(s,ui) {
-  const j=ui.job,r=recipes[j.recipe],all=raw(s),limit=machineLevel(machine(s,j.house)).load;
-  let options='',body='';
-  if(r.id==='meat') {
-    const pigs=s.ranch.animals.filter(mature);
-    body=pigs.length?'<label>Зрелая свинья <select id="pig">'+pigs.map(p=>
-      `<option value="${p.id}">${escape(p.name||'Свинья')} №${p.id} · ${p.weight} кг</option>`).join('')+'</select></label>':
-      '<p>Зрелых свиней нет. Ухаживайте за животными в свинарнике.</p>';
-  } else {
-    let count=Object.values(r.inputs).reduce((a,b)=>a+b,0);
-    if(r.id==='pack') {
-      const ids=[...new Set(all.map(l=>l.product).filter(id=>!products[id].base && formats[products[id].category]))];
-      if(!ids.length) return modal(r.name,'Нужна продукция на складе или в рюкзаке.');
-      const base=products[j.format]?.base??ids[0],sizes=formatsFor(base);
-      count=products[j.format]?.units??sizes[0];
-      j.format=packId(base,count);
-      const material=formats[products[base].category];
-      options='<label>Продукт <select id="packBase">'+ids.map(id=>
-        `<option value="${id}" ${base===id?'selected':''}>${label(id)}</option>`).join('')+'</select></label>'+
-        '<div class="actions">'+sizes.map(n=>btn('format:'+packId(base,n),icon(material)+'×'+n,n===count?'primary':'soft')).join('')+'</div>'+
-        row(materials[material].name+' · нужно 1','Есть '+supplyCount(s,material))+
-        (supplyCount(s,material)?'':btn('category:packaging','Заказать тару','soft'));
-    }
-    const mix=r.id==='mix';
-    options+=mix?'<small>Смешайте от 3 до '+limit*3+' шт. овощей, фруктов или ягод. Каждые 3 шт. дают одну порцию.</small>':
-      row('Загрузите сырьё',count+' шт.'+(limit>1?' × 1–'+limit:''));
-    const needed=r.id==='pack'?{[products[j.format].base]:count}:{...r.inputs};
-    body=all.filter(l=>eligible(r,l.product,j.format)).map(l=>{
-      const n=mix?0:Math.min(needed[l.product],l.quantity);
-      if(!mix) needed[l.product]-=n;
-      return `<label class="ingredient">${icon(l.product)}<span>${label(l.product)} × ${l.quantity}
-        <small>${storeNames[l.from]} · ещё ${Math.ceil(products[l.product].life-l.age)} дн.</small></span>
-        <input aria-label="${label(l.product)}" type="number" inputmode="numeric" min="0" max="${l.quantity}" value="${n}" data-from="${l.from}" data-lot="${l.id}"></label>`;
-    }).join('')||'<p>Подходящего сырья в рюкзаке и на складе нет.</p>';
-  }
-  return modal(icon(r.machine)+r.name,options+body+
+  const pigs=s.ranch.animals.filter(mature);
+  const body=pigs.length?'<label>Зрелая свинья <select id="pig">'+pigs.map(p=>
+    `<option value="${p.id}">${escape(p.name||'Свинья')} №${p.id} · ${p.weight} кг</option>`).join('')+'</select></label>':
+    '<p>Зрелых свиней нет. Ухаживайте за животными в свинарнике.</p>';
+  return modal(icon(m.type)+spec.name,body+
     '<div class="job-preview"></div>'+btn('reviewJob','Проверить загрузку','primary'));
 }
 export function readJob(ui) {
-  const pig=document.querySelector('#pig');
-  return {...ui.job,animal:pig?Number(pig.value):undefined,
-    inputs:[...document.querySelectorAll('.ingredient input')].map(el=>
-      ({id:Number(el.dataset.lot),from:el.dataset.from,quantity:el.valueAsNumber})).filter(l=>l.quantity!==0)};
+  return {...ui.job,animal:Number(document.querySelector('#pig')?.value)};
 }
 export function jobSummary(s,job) {
-  const {spec,lots,expense,factor,pig}=planJob(s,job);
-  const outputs=job.format?[{item:job.format,quantity:1}]:distribute(spec,0,factor);
-  return (pig?'<p class="warn">Свинья №'+pig.id+' · '+pig.weight+' кг. Передача в цех необратима.</p>':'')+
-    row('Сырьё',money(pig?pig.price*100+pig.cost+pig.expenses:lots.reduce((n,l)=>n+l.cost,0)))+
-    (job.format?row('Материал',rub(s.supplies.find(b=>b.item===products[job.format].format).unit)):'')+
+  const {spec,expense,factor,pig}=planJob(s,job);
+  const outputs=distribute(spec,0,factor);
+  return '<p class="warn">Свинья №'+pig.id+' · '+pig.weight+' кг. Передача в цех необратима.</p>'+
+    row('Сырьё',money(pig.price*100+pig.cost+pig.expenses))+
     outputList(outputs)+row('Обработка',rub(expense)+' · '+(spec.days?spec.days+' дн.':'сразу'));
 }
 export function previewJob(s,ui) {
   const el=document.querySelector('.job-preview');
-  if(!el) return;
+  if(!el || el.id==='batchPreview') return;
   const job=readJob(ui);
   try { el.innerHTML=jobSummary(s,job); }
   catch(e) { el.textContent=e.message; }
@@ -157,37 +125,112 @@ export function machineInfo(s,ui) {
     '<small>Меняется только это здание. Текущие партии сохраняются.</small>');
 }
 const storageOptions=(s,destination=false)=>storeKeys(s).map(k=>'<option value="'+k+'">'+storeNames[k]+(destination?' · свободно '+free(s,k):'')+'</option>').join('');
-export function bulkLoad(s,ui,recipe) {
+function stepper(id,title,n,value) {
+  return '<div class="line-count portion-count"><span>'+title+'</span>'+btn('step:'+id+':-1','−','soft')+
+    '<input type="number" inputmode="numeric" id="'+id+'" min="1" max="'+n+'" value="'+value+'" aria-label="'+title+'">'+
+    btn('step:'+id+':1','+','soft')+btn('step:'+id+':max','Макс.','soft')+'</div>';
+}
+export function bulkLoad(s,ui,recipe,slot) {
   const m=machine(s,ui.houseId);
-  if(!recipe && machineRecipes(m).length>1) return recipeMenu(m,'bulkLoad');
+  if(!recipe && machineRecipes(m).length>1) return recipeMenu(s,m,'bulkLoad');
   const spec=recipeFor(m,recipe),load=machineLevel(m).load;
-  ui.lineRecipe=spec.id;
   const n=lineCount(m)-s.factory.batches.filter(b=>b.house===m.id).length;
+  ui.lineRecipe=spec.id;
+  ui.loading={selection:{},slot};
   if(!n) return modal(spec.name,'Все линии заняты. Заберите готовые партии.');
-  const formats=Object.values(products).filter(p=>p.base && s.market.goods[p.id]);
-  return modal(spec.name+' · загрузка',
-    '<div class="bulk-fields"><label>Линий из '+n+'<input id="lineQty" type="number" inputmode="numeric" min="1" max="'+n+'" value="'+n+'"></label>'+
-    btn('allLines','Все линии','soft')+
+  const mix=spec.id==='mix',pack=spec.id==='pack';
+  return modal(icon(m.type)+spec.name+' · свободно '+n,
+    '<div class="bulk-fields">'+
     (spec.id==='meat'?'':'<label>Сырьё<select id="rawFrom"><option value="any">Все запасы</option>'+storageOptions(s)+'</select></label>')+
-    (load>1?'<label>Порций на линию<input type="number" id="lineLoad" inputmode="numeric" min="1" max="'+load+'" value="1"></label>'+
-      '<small>До '+load+' порций по '+Object.values(spec.inputs).reduce((a,b)=>a+b,0)+' шт.</small>':'')+
-    (spec.id==='pack'?'<label>Фасовка<select id="bulkFormat">'+formats.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join('')+'</select></label>':'')+
+    '<div id="ingredients"></div>'+
+    (load>1&&!mix?stepper('lineLoad','Порций на линию',load,1):'')+
+    stepper('lineQty',pack?'Упаковок':'Линий',n,slot===undefined?n:1)+
+    btn('allLines','Максимальная загрузка','soft')+
     '</div><div class="job-preview" id="batchPreview"></div>'+btn('startLines','Подтвердить запуск','primary'));
 }
+const field=id=>document.getElementById(id);
+function resources(s,from,r) {
+  const counts={};
+  for(const l of raw(s)) {
+    if(from!=='any' && from!==l.from) continue;
+    const p=products[l.product];
+    if(r.id==='pack'?!p.base && formats[p.category]:eligible(r,l.product))
+      counts[p.id]=(counts[p.id]??0)+l.quantity-l.reserved;
+  }
+  return counts;
+}
+function ingredients(r,counts,j,capacity) {
+  const entries=Object.entries(counts);
+  const items=Object.entries(r.inputs);
+  if(r.id==='meat') return '';
+  if(r.id==='pack') {
+    const base=products[j.format]?.base;
+    return '<div class="ingredient-grid">'+entries.map(([id,n])=>btn('selectBase:'+id,
+      icon(id)+label(id)+' ×'+n,base===id?'primary':'soft')).join('')+'</div>'+
+      (base?'<div class="actions">'+formatsFor(base).map(n=>btn('format:'+packId(base,n),
+        icon(packId(base,n))+'×'+n,units(j.format)===n?'primary':'soft')).join('')+'</div>':
+        '<small>Выберите продукт для фасовки</small>');
+  }
+  if(r.id!=='mix') return items.map(([id,q])=>row(icon(id)+label(id)+' · '+q+' на порцию','Есть '+(counts[id]??0))).join('');
+  const total=Object.values(j.selection).reduce((a,b)=>a+b,0);
+  return '<div class="mix-tray">'+Object.entries(j.selection).map(([id,q])=>btn('mix:'+id+':-1',
+    icon(id)+q+' −','soft')).join('')+'</div>'+row('Выбрано',total+' шт.')+row('Вместимость линий',capacity+' шт.')+
+    '<small>3 шт. → 1 корм. Нажмите на продукт в загрузке, чтобы убрать единицу. Неполные тройки останутся в запасах.</small>'+
+    entries.map(([id,n])=>'<div class="line-count">'+btn('mix:'+id+':1',icon(id)+label(id)+' ×'+n,'soft')+
+      btn('mix:'+id+':3','+3','soft')+btn('mix:'+id+':max','Все','soft')+btn('mix:'+id+':0','×','soft')+'</div>').join('')+
+    btn('mixClear','Очистить','soft');
+}
+export function adjustLines(s,ui,name,a,b) {
+  const j=ui.loading,r=recipes[ui.lineRecipe],m=machine(s,ui.houseId);
+  const qty=field('lineQty'),load=machineLevel(m).load;
+  const counts=resources(s,field('rawFrom')?.value??'any',r);
+  if(name==='step') {
+    const el=field(a);
+    el.value=b==='max'?el.max:Math.max(1,Math.min(+el.max,+el.value+Number(b)));
+  }
+  if(name==='mixClear'||name==='rawFrom') j.selection={};
+  if(name==='rawFrom') delete j.format;
+  if(name==='selectBase') j.format=packId(a,formatsFor(a)[0]);
+  if(name==='format') j.format=a;
+  if(name==='allLines') {
+    qty.value=qty.max;
+    if(r.id==='mix') j.selection={...counts};
+    if(field('lineLoad')) {
+      // Maximise full portions across free lines, including a partial final line.
+      field('lineLoad').value=load;
+      j.maximize=true;
+    }
+  } else j.maximize=false;
+  if(name==='mix') {
+    const n=j.selection[a]??0;
+    const next=b==='max'?counts[a]:b==='0'?0:Math.min(counts[a],n+Number(b));
+    if(next>0) j.selection[a]=next;
+    else delete j.selection[a];
+  }
+  previewLines(s,ui);
+}
 export function previewLines(s,ui) {
-  const field=document.querySelector('#batchPreview');
-  if(!field) return;
-  const m=machine(s,ui.houseId),r=recipeFor(m,ui.lineRecipe),submit=document.querySelector('[data-action="startLines"]');
-  const options={house:m.id,quantity:document.querySelector('#lineQty').valueAsNumber,
-    from:document.querySelector('#rawFrom')?.value??'any',load:document.querySelector('#lineLoad')?.valueAsNumber??1,
-    recipe:r.id,format:document.querySelector('#bulkFormat')?.value};
+  const preview=field('batchPreview');
+  if(!preview) return;
+  const j=ui.loading,m=machine(s,ui.houseId),r=recipeFor(m,ui.lineRecipe),submit=document.querySelector('[data-action="startLines"]');
+  const options={house:m.id,quantity:field('lineQty').valueAsNumber,firstSlot:j.slot,
+    from:field('rawFrom')?.value??'any',load:field('lineLoad')?.valueAsNumber??machineLevel(m).load,
+    recipe:r.id,format:j.format,selection:r.id==='mix'?j.selection:undefined,maximize:j.maximize};
+  const counts=resources(s,options.from,r);
   const items=map=>Object.entries(map).map(([id,q])=>row(icon(id)+label(id),q+' шт.')).join('');
+  field('ingredients').innerHTML=ingredients(r,counts,j,options.quantity*options.load*3);
   submit.disabled=true;
   ui.linePlan=null;
   try {
     const plan=planLines(s,options);
-    const pigs=plan.jobs.filter(j=>j.animal).map(j=>j.animal);
-    field.innerHTML=row('Будет запущено',plan.jobs.length+' из '+options.quantity)+
+    const pigs=plan.jobs.filter(job=>job.animal).map(job=>job.animal);
+    const required=r.id==='pack'?{[products[j.format].base]:units(j.format),[products[j.format].format]:1}:
+      {...r.inputs,...r.materials};
+    const needed=Object.entries(required).filter(([id])=>materials[id] || r.id==='pack').map(([id,n])=>{
+      const have=materials[id]?supplyCount(s,id):counts[id]??0;
+      return row(icon(id)+label(id)+' · есть '+have,'Нужно '+n*options.load*options.quantity);
+    }).join('');
+    preview.innerHTML=needed+row('Будет запущено',plan.jobs.length+' из '+options.quantity)+
       (plan.reason?'<small class="warn">'+plan.reason+'</small>':'')+
       (pigs.length?'<strong class="warn">Передача необратима. Свиньи №'+pigs.join(', №')+'</strong>':'')+
       '<strong>Потребуется</strong>'+items(plan.inputs)+row('Обработка',rub(plan.expense))+
@@ -196,7 +239,7 @@ export function previewLines(s,ui) {
       ui.linePlan={options,expected:JSON.stringify(plan)};
       submit.disabled=false;
     }
-  } catch(e) {field.textContent=e.message;}
+  } catch(e) {preview.textContent=e.message;}
 }
 export function bulkTake(s,ui) {
   const jobs=s.factory.batches.filter(b=>b.house===ui.houseId && !daysLeft(s,b)).sort((a,b)=>a.slot-b.slot);

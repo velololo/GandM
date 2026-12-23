@@ -4,7 +4,9 @@ import { runRobot } from './cleaning.js';
 import { trees } from '../data/trees.js';
 import { crops } from '../data/crops.js';
 import { automateRanch, finishRanchDay } from './ranch.js';
-import { traffic } from './demand.js';
+import { expirePromos } from './promotions.js';
+import { visitors } from '../data/balance.js';
+import { traffic, intensity } from './demand.js';
 import { time } from '../data/balance.js';
 import { check, roll, log } from './utils.js';
 import { arrive, visit } from './customers.js';
@@ -15,8 +17,12 @@ import { updateMarket } from './market.js';
 import { deliver } from './suppliers.js';
 import { ledger } from './economy.js';
 
+export function setShift(s,{seconds}) {
+  check(s.phase==='prep' && time.lengths.includes(seconds));
+  s.shiftSeconds=seconds;
+}
 export function clock(s) {
-  const minutes = 60*time.openHour + Math.floor(s.elapsed / time.shiftSeconds * (time.closeHour-time.openHour)*60);
+  const minutes = 60*time.openHour + Math.floor(s.elapsed / s.shiftSeconds * (time.closeHour-time.openHour)*60);
   return [Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
 export function open(s) {
@@ -27,6 +33,7 @@ export function open(s) {
 export function close(s) {
   check(s.phase==='open');
   s.phase='closing';
+  expirePromos(s);
   runRobot(s,true);
   log(s, s.customers.length ? 'Магазин закрыт. Обслужите оставшихся покупателей' : 'Смена завершена');
 }
@@ -37,10 +44,11 @@ export function tick(s) {
   runRobot(s,s.phase==='closing');
   if (s.phase!=='open') return;
   s.elapsed++;
-  if (s.elapsed>=time.shiftSeconds) return close(s);
-  if (s.elapsed>=s.nextArrival) {
-    arrive(s);
-    s.nextArrival += Math.round(roll(s,time.arrivals)/traffic(s));
+  if (s.elapsed>=s.shiftSeconds) return close(s);
+  while(s.elapsed>=s.nextArrival) {
+    if(s.customers.length<visitors.concurrent) arrive(s);
+    else s.stats.turnedAway++;
+    s.nextArrival+=roll(s,time.arrivals)*s.shiftSeconds/time.shiftSeconds/(traffic(s)*intensity(s.elapsed,s.shiftSeconds));
   }
 }
 export function nextDay(s) {
@@ -61,6 +69,7 @@ export function nextDay(s) {
   grow(s);
   growTrees(s);
   expire(s);
+  expirePromos(s);
   expireOutputs(s);
   deliver(s);
   updateMarket(s);

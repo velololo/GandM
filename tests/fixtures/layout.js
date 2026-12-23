@@ -23,7 +23,7 @@ function mountTestState(state,page) {
   go(page);
 }
 
-function tillFixture(n,animations,keys=Object.keys(crops).filter(key=>key!=='wheat')) {
+function tillFixture(n,animations,keys=Object.keys(crops).filter(key=>!['sugarBeet','wheat'].includes(key))) {
   const state=createGame(22);
   state.phase='closing';
   state.settings.animations=animations;
@@ -71,7 +71,7 @@ window.layoutTest={
     s.turnover=12000;
     while(s.day<18) testNext(s);
     if(full) {
-      for(const id of ['orchard','tree-pear','tree-plum','tree-cherry','tree-peach',
+      for(const id of ['orchard','tree-pear','tree-plum','tree-cherry','tree-peach','tree-raspberry','tree-currant','tree-blueberry','tree-apricot',
         ...Array(4).fill('orchardLand'),...Array(14).fill('orchardSlot')]) testUpgrade(s,{id});
       const types=Object.values(testTrees);
       s.orchard.forEach((p,i)=>{

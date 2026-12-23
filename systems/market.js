@@ -33,7 +33,7 @@ export function updateMarket(s, first = false) {
       const price=p.base?packagePrice(goods[p.base].price,p.units):1;
       const history=[...(old?.goods[p.id]?.history??[]),price].slice(-market.history);
       goods[p.id]={price,history,trend:0,demand:p.base?goods[p.base].demand:p.demand*(target===p.id?special.demand:1)};
-      s.prices[p.id]??=price;
+      s.prices[p.id]??=Math.min(market.priceLimit,price);
       continue;
     }
     const affected = p.id === target;

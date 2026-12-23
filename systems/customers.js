@@ -1,10 +1,12 @@
-import { visitors as cfg, profiles, profileMix, time } from '../data/balance.js';
+import { offer } from './promotions.js';
+import { eventAt } from './calendar.js';
+import { visitors as cfg, profiles, time } from '../data/balance.js';
 import { products, productAvailable, baseId, units } from '../data/products.js';
 import { soil, cleanliness } from './cleaning.js';
 import { available } from './storage.js';
 import { settleUnit } from './inventory.js';
 import { access, navigation, owner, entrance, threshold, serviceCell } from './shop.js';
-import { offerings, assortment, acceptance, budgets, traffic, missed } from './demand.js';
+import { offerings, assortment, acceptance, budgets, traffic, buyerProfiles, popularity, missed } from './demand.js';
 import { nextID, rand, roll, between, pick, sum, clamp, log } from './utils.js';
 
 const line=s=>s.customers.filter(c=>c.ticket).sort((a,b)=>a.ticket-b.ticket);
@@ -15,22 +17,34 @@ export function queueHead(s) {
   return c?.stage==='queue' && c.cell===serviceCell(s)?c:undefined;
 }
 function wish(s,items) {
-  const weight=id=>s.market.goods[id].demand;
+  const boost=new Map();
+  for(const p of offerings(s)) if(p.promo) {
+    const id=baseId(p.product);
+    boost.set(id,Math.max(boost.get(id)??0,offer(s,p).percent/50));
+  }
+  const weight=id=>popularity(s,id)*(1+(boost.get(id)??0));
   let r=rand(s)*sum(items,weight);
   return items.find(id=>(r-=weight(id))<0)??items[0];
 }
 export function arrive(s) {
   const stocked=assortment(s).filter(id=>productAvailable(s,products[id]));
   const known=Object.keys(s.market.goods).filter(id=>!products[id].base && productAvailable(s,products[id]));
-  const favorite=wish(s,stocked.length && rand(s)<cfg.preference?stocked:known);
+  const flow=traffic(s);
+  const local=stocked.length && rand(s)<Math.min(.94,cfg.preference+.12*(stocked.length-1)+.07*(flow-1));
+  const favorite=wish(s,local?stocked:known);
   const wants=[favorite];
-  if(known.length>1 && rand(s)<cfg.secondChoice) wants.push(wish(s,known.filter(id=>id!==favorite)));
-  const profile=s.levels.packer?pick(s,profileMix):'regular';
+  const extra=stocked.length>=3?Math.min(3,1+Math.floor(flow/4)):1;
+  for(let i=0;i<extra && wants.length<known.length;i++) {
+    if(rand(s)>cfg.secondChoice+(stocked.length>=3 ? .22:0)) break;
+    const pool=stocked.length>wants.length?stocked:known;
+    wants.push(wish(s,pool.filter(id=>!wants.includes(id))));
+  }
+  const profile=s.levels.packer || eventAt(s)?pick(s,buyerProfiles(s)):'regular';
   const patience=roll(s,cfg.patience);
   s.stats.visitors++;
   s.customers.push({
-    id:nextID(s),profile,wants,patience,left:patience,budget:Math.round(roll(s,budgets(s))*profiles[profile].budget),
-    capacity:roll(s,cfg.capacity)+Math.min(cfg.maxExtra,Math.floor((traffic(s)-1)*2+.5)),
+    id:nextID(s),profile,wants,patience,left:patience,budget:Math.round(roll(s,budgets(s,flow))*profiles[profile].budget),
+    capacity:roll(s,cfg.capacity)+Math.min(cfg.maxExtra,Math.floor((flow-1)*2+.5)),
     sensitivity:between(s,cfg.sensitivity),satisfaction:1,
     stage:'entry',browse:0,method:rand(s)<cfg.cardChance?'card':'cash',
     basket:[],scanned:0,change:[],tender:0,
@@ -39,12 +53,17 @@ export function arrive(s) {
 }
 function request(s,c,product,substitute=false) {
   const profile=profiles[c.profile??'regular'],space=c.capacity-c.basket.length;
-  const want=roll(s,[1,Math.min(space,Math.ceil(s.market.goods[product].demand*cfg.units))*profile.units]);
+  const multiplier=eventAt(s)?.volume??1;
+  const want=roll(s,[1,Math.ceil(Math.min(space,Math.ceil(popularity(s,product)*cfg.units))*profile.units*multiplier)]);
   const budget=c.budget-total(c);
-  const packs=offerings(s).map(p=>p.product).filter(id=>products[id].base===product &&
-    units(id)<=want && s.prices[id]<=budget && s.prices[id]/units(id)<s.prices[product]);
-  packs.sort((a,b)=>s.prices[a]/units(a)-s.prices[b]/units(b)||units(b)-units(a));
-  const choice=packs.length && rand(s)<profile.preference?packs[0]:product;
+  const options=offerings(s).filter(p=>baseId(p.product)===product);
+  const unitPrice=p=>offer(s,p).price/units(p.product);
+  const loose=options.filter(p=>p.product===product);
+  const reference=loose.length?Math.min(...loose.map(unitPrice)):s.prices[product];
+  const packs=options.filter(p=>units(p.product)>1 && units(p.product)<=want &&
+    offer(s,p).price<=budget && unitPrice(p)<reference);
+  packs.sort((a,b)=>unitPrice(a)-unitPrice(b)||units(b.product)-units(a.product));
+  const choice=packs.length && (!loose.length || rand(s)<profile.preference)?packs[0].product:product;
   const count=Math.min(space,Math.floor(want/units(choice)));
   const demand=s.stats.demand;
   demand[product]=(demand[product]??0)+count*units(choice);
@@ -64,13 +83,13 @@ function refuse(s,c,reason) {
 }
 function choose(s,c,p) {
   const {product}=c.request;
-  const price=s.prices[product],budget=c.budget-total(c);
+  const {price,regular}=offer(s,p),budget=c.budget-total(c);
   if(budget<price) return refuse(s,c,'budget');
   if(rand(s)>=acceptance(s,product,price,c.sensitivity*profiles[c.profile??'regular'].sensitivity,budget)) return refuse(s,c,'price');
   for(const lot of p.lots) {
     while(available(lot)>0 && c.request.remaining && total(c)+price<=c.budget) {
       lot.reserved++;
-      c.basket.push({unit:nextID(s),section:p.id,lot:lot.id,product,price});
+      c.basket.push({unit:nextID(s),section:p.id,lot:lot.id,product,price,regular});
       c.request.remaining--;
     }
   }
@@ -93,7 +112,10 @@ export function depart(s,c,paid) {
   Object.assign(c,{stage:'exit',ticket:0,basket:[],scanned:0,change:[],tender:0,request:null,target:null});
 }
 function step(s,c,goal,nav) {
-  const next=nav.towards(c.cell,goal);
+  let next=nav.towards(c.cell,goal);
+  // Limit travel overhead on large maps while following accessible cells.
+  for(let i=1;next!=null && next!==goal && i<Math.ceil(Math.max(s.rows,s.columns)/10);i++)
+    next=nav.towards(next,goal);
   if(next!=null) {
     c.cell=next;
     if(c.cell<s.rows*s.columns && !c.tracked && (rand(s)<cfg.trackChance || c.stage==='exit')) {
@@ -103,7 +125,7 @@ function step(s,c,goal,nav) {
   }
   return c.cell===goal;
 }
-function search(s,c,nav) {
+function search(s,c,nav,displays) {
   if(!c.request) {
     if(c.cursor>=c.wants.length || c.basket.length===c.capacity) {
       if(!c.basket.length) return depart(s,c,false);
@@ -118,8 +140,13 @@ function search(s,c,nav) {
     request(s,c,c.wants[c.cursor++]);
   }
   const r=c.request;
-  const choices=offerings(s).filter(p=>p.product===r.product);
-  const p=choices.find(p=>p.id===c.target)??choices[0];
+  const choices=(displays.get(r.product)??[]).filter(p=>p.lots.some(available));
+  const score=p=>{
+    const {price,percent}=offer(s,p);
+    const enough=Math.min(1,sum(p.lots,available)/r.remaining);
+    return price*(1-.05*enough-percent*.001*c.sensitivity);
+  };
+  const p=choices.find(p=>p.id===c.target)??choices.sort((a,b)=>score(a)-score(b))[0];
   if(!p) return refuse(s,c,r.remaining===r.original?'missing':'short');
   if(c.target!==p.id) {
     c.target=p.id;
@@ -131,11 +158,16 @@ function search(s,c,nav) {
   if(step(s,c,target,nav) && --c.browse<=0) choose(s,c,p);
 }
 export function visit(s) {
+  const displays=new Map();
+  for(const p of offerings(s)) {
+    if(!displays.has(p.product)) displays.set(p.product,[]);
+    displays.get(p.product).push(p);
+  }
   const nav=navigation(s), positions=nav.queue, waiting=line(s);
   for(const c of [...s.customers]) {
     switch(c.stage) {
       case 'entry': c.cell=entrance(s);c.stage='search';break;
-      case 'search': search(s,c,nav);break;
+      case 'search': search(s,c,nav,displays);break;
       case 'walk':
       case 'queue': {
         const index=waiting.indexOf(c);

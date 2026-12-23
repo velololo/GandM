@@ -1,10 +1,19 @@
 import { equipment } from '../../data/equipment.js';
-import { directions } from '../../systems/economy.js';
+import { directions, retailStats } from '../../systems/economy.js';
 import { factoryUpgrades, materials } from '../../data/factory.js';
 import { ranchUpgrades, feeds, species } from '../../data/ranch.js';
 
-// Strip exactly the fields introduced in schemas 6 through 9 for legacy snapshot comparisons.
+// Strip exactly the fields introduced in schemas 6 through 10 for legacy snapshot comparisons.
 export function projectV5(s,old) {
+  delete s.calendar;
+  delete s.shiftSeconds;
+  delete s.gear.autoTill;
+  delete s.levels.sugarBeet;
+  for(const id of ['raspberry','currant','blueberry','apricot']) {
+    delete s.levels['tree-'+id];
+    delete s.market.supplies['sapling-'+id];
+  }
+  for(const id of ['sugarBeet','autoTill']) delete s.market.supplies[id];
   delete s.zones;
   delete s.cold;
   for(const id of ['bedField','bedEstate','treeField','treeEstate']) delete s.levels[id];
@@ -30,7 +39,7 @@ export function projectV5(s,old) {
   for(const key of Object.keys(ranchUpgrades)) delete s.levels[key];
   for(const key of Object.keys({...feeds,...species})) delete s.market.supplies[key];
   for(const e of [...s.history,s.stats]) {
-    for(const key of Object.keys(directions())) delete e[key];
+    for(const key of Object.keys({...directions(),...retailStats()})) delete e[key];
     delete e.ranchInvestments;
     delete e.resale;
     delete e.consumedFeed;

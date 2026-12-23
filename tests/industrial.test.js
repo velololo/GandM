@@ -1,3 +1,4 @@
+import { retailStats } from '../systems/economy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -42,7 +43,8 @@ function launch(s,options) {
 test('v8 archive keeps 108 / 264 places, automation, reservation and running + finished jobs',()=>{
   const text=readFileSync(new URL('./fixtures/v8-industry.json',import.meta.url),'utf8');
   const old=JSON.parse(text),s=decode(text);
-  assert.equal(s.version,9);
+  for(const e of [...old.history,old.stats]) Object.assign(e,retailStats());
+  assert.equal(s.version,10);
   for(const key of ['day','cash','stats','history','fixtures','ranch','contracts','supplies','store','bag','beds','orchard'])
     assert.deepEqual(s[key],old[key]);
   assert.ok(s.contracts.some(o=>o.lots.length));
@@ -182,14 +184,14 @@ test('packaging from cold stock keeps age and consumes only available materials,
   const {plan}=launch(s,{house,quantity:3,recipe:'pack',format:'carrot-pack-5',from:'cold'});
   assert.equal(plan.jobs.length,2);
   assert.equal(supplyCount(s,'sack'),0);
-  put(s,'store','carrot',s.day,66,1000);
+  put(s,'store','carrot',s.day,69,1000);
   collectLines(s,{house,to:'store'});
   assert.equal(free(s,'store'),1);
   assert.equal(s.factory.batches.length,1);
   assert.throws(()=>collectLines(s,{house,to:'store'}));
   collectLines(s,{house,to:'cold'});
   assert.equal(s.cold.find(l=>l.pack).age,.25);
-  assert.equal(used(s.cold),25);
+  assert.equal(used(s.cold),22);
   validate(s);
 });
 

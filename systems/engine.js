@@ -15,21 +15,24 @@ import { updateMarket } from './market.js';
 import { ledger } from './economy.js';
 import { upgrade } from './progression.js';
 import { order, aid, editCart, purchaseCart } from './suppliers.js';
-import { open, close, tick, nextDay } from './time.js';
+import { setShift, open, close, tick, nextDay } from './time.js';
 import { change, scan, pay } from './checkout.js';
 import { scrub } from './cleaning.js';
 
 import { dismantle } from './removal.js';
 import { tend } from './orchard.js';
 
-export const VERSION = 9;
+import { calendar } from './calendar.js';
+import { advertise, promote } from './promotions.js';
+
+export const VERSION = 10;
 export const defaults = {scale:1, speed:1, volume:0.35, animations:true, theme:'light', background:'farm'};
 const zeroes = registry => Object.fromEntries(Object.keys(registry).map(id=>[id,0]));
 
 export function createGame(seed = Math.floor(Math.random()*2**32)) {
   const s = {
-    version:VERSION, rng:seed, sequence:0, settings:{...defaults},
-    day:start.day, phase:'prep', elapsed:0, nextArrival:time.firstArrival, paused:false,
+    version:VERSION, calendar:calendar(), rng:seed, sequence:0, settings:{...defaults},
+    day:start.day, shiftSeconds:time.shiftSeconds, phase:'prep', elapsed:0, nextArrival:time.firstArrival, paused:false,
     cash:start.cash, rating:start.rating, turnover:0, aidDay:0,
     contracts:[], factory:emptyFactory(), ranch:emptyRanch(), orchard:[], beds:Array.from({length:start.beds},()=>emptyBed()), supplies:[],
     bag:[], store:[], cold:[], zones:{}, orders:[], levels:zeroes(upgrades), gear:zeroes(equipment),
@@ -44,7 +47,7 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
   return s;
 }
 
-export const commands = {selectZone, harvestZone, collectAnimals, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
+export const commands = {setShift, advertise, promote, selectZone, harvestZone, collectAnimals, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
   open, close, nextDay, scan, change, pay, scrub,
   pause(s) { s.paused = !s.paused; },
   configure(s,options) { Object.assign(s.settings, options); },
@@ -53,6 +56,8 @@ export const commands = {selectZone, harvestZone, collectAnimals, expandMachine,
 // A drag may visit dozens of plots. Isolate only the records the tool can
 // change, keeping failed commands atomic without copying the entire farm.
 function workingCopy(s,action,{index,tool,to='bag'}) {
+  // Scans and denomination changes touch only the customer, even on a large farm.
+  if(action==='scan'||action==='change') return {...s,customers:structuredClone(s.customers)};
   if(!['farm','tend'].includes(action)) return structuredClone(s);
   const key=action==='farm'?'beds':'orchard';
   check(Number.isInteger(index) && index>=0 && index<s[key].length);

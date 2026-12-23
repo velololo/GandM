@@ -8,17 +8,17 @@ function fixture(id,name,cost,day,capacities,allowed,options={}) {
   const sections=capacities.map((capacity,i)=>({capacity,allowed:options.rules?.[i]??allowed}));
   return {id,name,cost,day,category:'trade',max:limits.fixtures,sections,allowed,size,turns,preservation,points,layout,
     sprite:'assets/shop/'+(options.art??id)+'.svg', open:'assets/shop/'+(options.art??id)+'-open.svg',
-    info:capacities.length+' секц. по '+capacities[0]+' шт.'+(preservation<1?' · хранение ×'+1/preservation:'')};
+    info:capacities.length+' секц. по '+capacities[0]+' мест'+(preservation<1?' · хранение ×'+1/preservation:'')};
 }
 export const fixtures = {
   bin:fixture('bin','Торговая корзина',145,1,[10],produce),
   counter:fixture('counter','Овощной прилавок',540,1,[12,12,12],['root','fruit'],{
     ...doubleWidth,layout:'bins'}),
-  shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],[...produce,'egg','cereal','flour']),
+  shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],[...produce,'egg','cereal','flour','sugar','preserve']),
   cooler:fixture('cooler','Холодильная витрина',950,3,[10,10,10],['greens','berry','fruit','egg','meat','dairy'],{
     size:[2,1],preservation:0.5,layout:'bins',points:[[0,1],[1,1]]}),
   large_bin:fixture('large_bin','Большая торговая корзина',750,1,[48],produce,{...doubleWidth,layout:'woven'}),
-  bulkRack:fixture('bulkRack','Оптовый стеллаж',950,5,[30,30,30],[...produce,'egg','flour'],{art:'shelf'}),
+  bulkRack:fixture('bulkRack','Оптовый стеллаж',950,5,[30,30,30],[...produce,'egg','flour','sugar','preserve'],{art:'shelf'}),
   bulkCooler:fixture('bulkCooler','Вместительный холодильник',2450,7,[30,30,30,30],['meat','dairy','egg'],{art:'fridge',preservation:.25,points:[[0,1]]}),
   fridge:fixture('fridge','Закрытый холодильник',1750,5,[8,8,8,8],[...produce,'egg','meat','dairy','drink'],{
     preservation:0.25,points:[[0,1]]}),
@@ -51,7 +51,8 @@ export const equipment = {
   coldRoom:{name:'Холодильная камера',icon:'fridge',category:'storage',cost:2250,fixed:true,day:6,capacity:144,
     preservation:.25,max:limits.storageUnits,info:'144 места отдельно от обычного склада. За ночь товар стареет на ¼ дня.'},
   ...tools,
-  till:{name:'Умная касса', icon:'register', category:'trade', cost:1850, day:5, max:1, info:'Подсветка подходящего номинала сдачи.'},
+  autoTill:{name:'Касса III',icon:'register',category:'trade',cost:3900,day:10,previous:'till',max:1,fixed:true,info:'Подбирает точную сдачу после сканирования. Выдачу подтверждаете вы.'},
+  till:{name:'Умная касса II', icon:'register', category:'trade', cost:1850, day:5, max:1, info:'Подсветка подходящего номинала сдачи.'},
 };
 
 export const toolLevel=(s,path)=>1+toolPaths[path].filter(id=>s.gear[id]).length;

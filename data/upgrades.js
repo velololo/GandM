@@ -9,6 +9,7 @@ const maxPlaces=land.capacity-land.amount+expansion.max*(expansion.capacity-expa
 export const upgrades = {
   ...factoryUpgrades,
   ...ranchUpgrades,
+  sugarBeet:{name:'Сахарная свёкла',icon:'sugarBeet',cost:360,day:5,max:1,info:'Для сахара и жома. За 3 дня даёт 16 шт., с компостом 24.'},
   wheat:{name:'Пшеница',icon:'wheat',cost:280,day:4,max:1,info:'Сырьё для муки и корма. Урожай 20 шт., с компостом 30. Розница не окупит семена.'},
   ...Object.fromEntries([['beds',3],['bedField',12],['bedEstate',24]].map(([id,amount])=>[id,{
     name:'Новые грядки · +'+amount,icon:'garden',cost:landPrices[id]*amount,amount,

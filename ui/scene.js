@@ -3,6 +3,8 @@ import { escape } from './common.js';
 import { workshops, productionFloor, machineBar } from './factory.js';
 import { machine } from '../systems/factory.js';
 import { machines } from '../data/factory.js';
+import { dateOf } from '../systems/calendar.js';
+import { offer } from '../systems/promotions.js';
 import { units } from '../data/products.js';
 import { houseById } from '../systems/ranch.js';
 import { paddock, interior } from './ranch.js';
@@ -42,7 +44,7 @@ export const hints={
   rebuild:'Выберите объект и место или перетащите его. Проверьте позицию и нажмите «Поставить»',
   cursor:'Нажмите на витрину, чтобы выложить товар',hand:'Коснитесь мусора или перетащите его на значок руки',
   broom:'Сметите пыль движением веника',mop:'Проведите по следам и пятнам',
-  pan:'Двигайте сцену одним пальцем',gardenPan:'Двигайте поле. Коснитесь грядки для подробностей',
+  pan:'Листайте зал вертикально. Влево и вправо — ползунком под залом. Отключите камеру для работы инструментом',gardenPan:'Двигайте поле. Коснитесь грядки для подробностей',
 };
 export function sidebar(s,ui) {
   const size=queue(s).length;
@@ -76,7 +78,7 @@ export function bedView(b,i) {
   const c=crops[b.crop],ready=ripe(b);
   const label=`Грядка ${i+1} · ${c?c.name+' · ':''}${stage(b)}`;
   const phase=ready?'ripe':b.growth===0?'sown':b.growth<c.days/2?'new':'growing';
-  const sprout=c?.id==='wheat'?icon(c.stages[ready?2:b.growth?1:0]):ready?icon(c.stages[2]):!b.growth?'<i class="grain"></i>':icon('sprout');
+  const sprout=['sugarBeet','wheat'].includes(c?.id)?icon(c.stages[ready?2:b.growth?1:0]):ready?icon(c.stages[2]):!b.growth?'<i class="grain"></i>':icon('sprout');
   return btn('bed:'+i,`<span class="soil"></span><span class="sign">${i+1}</span>
     ${c?`<span class="plants ${phase}">${sprout.repeat(6)}</span>
       <span class="crop-label">${icon(ready?'check':thirsty(b)?'drop':c.id)}<span class="crop-text">${c.name} ${b.growth}/${c.days}</span>${b.fed?icon('feed'):''}</span>`:
@@ -139,24 +141,30 @@ export function display(f,s,open=false,selected=null) {
       products[p.product].base?icon(p.product).repeat(Math.min(n/units(p.product),markers)):
       icon(products[p.product].icon).repeat(Math.ceil(n/p.capacity*markers));
     const pack=products[p.product]?.units;
+    const {price,percent}=p.product?offer(s,p):{};
+    const reserved=p.lots.reduce((a,l)=>a+l.reserved,0);
     const item=p.product?products[p.product]?.name:'Пусто';
     if(!open) return '<span class="mini-pile">'+pile+'</span>'+
-      (spec.layout==='woven'?`<span class="bin-count">${n}/${p.capacity}${p.product?'<span>'+rub(s.prices[p.product])+'</span>':''}</span>`:'');
+      (spec.layout==='woven'?`<span class="bin-count">${qty}/${p.capacity}${p.product?'<span>'+rub(price)+'</span>':''}</span>`:'');
     return `<div class="slot ${p.id===selected?'chosen':''}" data-slot="${p.id}">
       ${btn('part:'+p.id,`<span class="fruit-pile">${pile||icon(qty?'lock':'plus')}</span>
-        <span class="qty">${pack?n/pack+' уп. · ':''}${n}/${p.capacity}${n<qty?' · '+icon('lock')+(qty-n):''}</span>`,
+        <span class="qty">${pack?n/pack+' уп. · ':''}${qty}/${p.capacity}${reserved?' · '+icon('lock')+reserved:''}</span>`,
         'pick',`aria-label="Секция ${i+1} · ${item}"`)}
-      ${p.product?btn('price:'+p.product,rub(s.prices[p.product]),'tag'):''}
+      ${p.product?btn('price:'+p.product,(percent?'−'+percent+'% ':'')+rub(price),percent?'tag sale':'tag'):''}
     </div>`;
   }).join('');
   return `<span class="cabinet ${f.type} ${spec.layout} ${open?'large':''}"><img draggable="false" alt="" src="${open?spec.open:spec.sprite}">
     <span class="bays">${parts}</span></span>`;
 }
+function saleTag(s,f) {
+  const discount=Math.max(...f.sections.map(p=>p.promo?offer(s,p).percent:0));
+  return discount?'<span class="sale-tag">'+icon('discount')+'−'+discount+'%</span>':'';
+}
 export function furniture(s) {
   const hidden=new Set(s.dirt.map(d=>dirtCell(s,d)));
   const trace='<span class="covered" title="Под оборудованием осталась грязь">'+icon('broom')+'</span>';
   return btn('go:register',register,'furniture till',`data-object="register" style="${coords(s,registerCell(s),[1.26,.68])}"`)+
-    s.fixtures.filter(f=>f.cell!==null).map(f=>btn('fixture:'+f.id,display(f,s)+
+    s.fixtures.filter(f=>f.cell!==null).map(f=>btn('fixture:'+f.id,display(f,s)+saleTag(s,f)+
       (footprint(s,f).some(n=>hidden.has(n))?trace:''),
       'furniture'+(f.turn?' sideways':''),`data-object="${f.id}" aria-label="${fixtures[f.type].name}" style="${coords(s,f.cell,dimensions(f))}"`)).join('');
 }
@@ -242,14 +250,15 @@ export function scene(s,ui) {
   const zones=spec.label?zoneCount(s,id):0;
   const page=zones?zonePage(s,id):0;
   const flag=zones>1?btn('zones',icon(id)+'<span>'+escape(zoneName(s,id,page))+'</span> · '+(page+1)+'/'+zones+' ▾','zone-switch'):'';
-  const boardButton=id==='shop'?btn('contracts','<i></i>Опт<b class="order-count"></b>','order-board','title="Оптовые заказы"'):'';
+  const boardButton=id==='shop'?'<div class="wall-tools">'+btn('calendar',icon('calendar')+'<b>'+dateOf(s.day).date+'</b>','calendar','aria-label="Календарь"')+btn('contracts','<i></i>Опт<b class="order-count"></b>','order-board','title="Оптовые заказы"')+'</div>':'';
   return `<section class="scene ${id}${s.gear.irrigation?' irrigated':''}">
     <div class="viewport"><div class="world">
       <div class="scenery" style="--cut:${spec.edge};--rim-cut:${spec.foot}">
-        <div class="surface"></div><div class="horizon">${boardButton}</div><div class="edge"></div>
+        <div class="surface"></div><div class="horizon"></div><div class="edge"></div>
       </div>
       ${flag}${boards[id](s,ui)}
     </div></div>
+    ${boardButton}
     <div class="scene-hud">
       ${roomName?btn('leaveHouse',icon('arrow')+roomName,'place return-yard','aria-label="На участок"'):spec.label?territories(s,ui):`<div class="shop-header"><div class="place">Магазин<small id="purity">Чистота ${cleanliness(s)}%</small></div>${btn('bag',icon('bag')+'<span class="pack-stock"></span>','compact-pack','aria-label="Рюкзак" title="Рюкзак"')}</div>`}
       <div class="view-controls">
@@ -258,6 +267,8 @@ export function scene(s,ui) {
         ${control('hint','help','Подсказка')}
       </div>
     </div>
+    ${id==='shop'?'<div><div class="shop-rail" hidden>'+btn('slide:-1','◀','soft','aria-label="Влево"')+
+      '<input type="range" min="0" step="1" id="hallX" aria-label="Горизонтальная прокрутка">'+btn('slide:1','▶','soft','aria-label="Вправо"')+'</div></div>':''}
     <div class="dock"></div>
   </section>`;
 }

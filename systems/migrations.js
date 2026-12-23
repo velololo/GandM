@@ -1,13 +1,14 @@
 import { emptyFactory } from './factory.js';
 import { factoryUpgrades, materials } from '../data/factory.js';
-import { directions } from './economy.js';
+import { calendar } from './calendar.js';
+import { retailStats, directions } from './economy.js';
 import { catalogue } from '../data/suppliers.js';
-import { start } from '../data/balance.js';
+import { start, time } from '../data/balance.js';
 import { emptyRanch } from './ranch.js';
 import { buildings, feeds, species, ranchUpgrades } from '../data/ranch.js';
 import { upgrades } from '../data/upgrades.js';
 import { trees } from '../data/trees.js';
-import { initialQuote } from './market.js';
+import { initialQuote, registerGoods } from './market.js';
 import { fixtures } from '../data/equipment.js';
 import { check, nextID, positive } from './utils.js';
 import { fixture, point, entrance, queueCells } from './shop.js';
@@ -177,5 +178,19 @@ export function migrateV8(s) {
   }
   for(const m of s.factory.machines) m.level=0;
   s.version=9;
+  return s;
+}
+
+export function migrateV9(s) {
+  s.calendar=calendar();
+  s.shiftSeconds=time.shiftSeconds;
+  for(const id of ['sugarBeet','cannery','sugarPlant','tree-raspberry','tree-currant','tree-blueberry','tree-apricot'])
+    s.levels[id]??=0;
+  s.gear.autoTill=0;
+  for(const [id,item] of Object.entries(catalogue)) s.market.supplies[id]??=initialQuote(item.cost);
+  for(const e of [...s.history,s.stats]) Object.assign(e,retailStats());
+  for(const f of s.fixtures) for(const p of f.sections) delete p.promo;
+  registerGoods(s);
+  s.version=10;
   return s;
 }

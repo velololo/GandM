@@ -102,6 +102,11 @@ export function layout(ui,restore=false) {
   if(!view || !view.clientWidth || !view.clientHeight) return;
   const area=currentArea(ui),{spec,zoom}=area;
   const board=view.querySelector('.board'),world=view.querySelector('.world');
+  if(area.id==='shop') {
+    const rail=view.closest('.scene').querySelector('.shop-rail');
+    rail.hidden=zoom===1 && Number(board.dataset.columns)<=start.columns;
+    view.onscroll=()=>syncShop(view);
+  }
   const w=view.clientWidth,h=view.clientHeight;
   const count=Number(board.dataset.rows)||board.childElementCount;
   const {columns,rows,gap,cellWidth,cellHeight}=spec.grid(w,h,count,Number(board.dataset.columns));
@@ -122,6 +127,7 @@ export function layout(ui,restore=false) {
   scene.querySelector('[data-action="zoom:-1"]').disabled=zoom<=1;
   scene.querySelector('[data-action="zoom:1"]').disabled=zoom>=2.6;
   if(restore) view.scrollTo(area.x,area.y);
+  if(area.id==='shop') syncShop(view);
 }
 export function magnify(ui,z,anchor,previous=anchor) {
   const view=document.querySelector('.viewport');
@@ -136,6 +142,7 @@ export function magnify(ui,z,anchor,previous=anchor) {
   layout(ui);
   view.scrollLeft=x*camera.zoom-anchor[0]+rect.left;
   view.scrollTop=y*camera.zoom-anchor[1]+rect.top;
+  if(camera.id==='shop') syncShop(view);
 }
 
 export function saveZoneCamera(s,ui) {
@@ -152,4 +159,18 @@ export function loadCameras(s,ui,only) {
     const fallback=id==='factory' && !s.zones[id]?s.factory.camera:{x:0,y:0,zoom:1};
     Object.assign(ui.areas[id],saved??fallback);
   }
+}
+
+// Horizontal input is deliberately separate from gestures on merchandise.
+export function syncShop(view) {
+  const scene=view.closest('.scene.shop');
+  if(!scene) return;
+  const rail=scene.querySelector('.shop-rail'),slider=rail.querySelector('input');
+  const max=Math.max(0,view.scrollWidth-view.clientWidth);
+  rail.hidden=!max;
+  slider.max=max;
+  slider.value=view.scrollLeft;
+  rail.firstElementChild.disabled=view.scrollLeft<=0;
+  rail.lastElementChild.disabled=view.scrollLeft>=max-1;
+  scene.classList.toggle('scrolled',view.scrollTop>30);
 }

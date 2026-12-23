@@ -3,9 +3,9 @@ import { storeKeys, storeNames } from '../systems/storage.js';
 import { fixtures } from '../data/equipment.js';
 import { fits, section, sections, owner, rebuildIssue } from '../systems/shop.js';
 import { sum } from '../systems/utils.js';
-import { forecast } from '../systems/demand.js';
+import { forecast, popularity, loosePrice } from '../systems/demand.js';
 import { display } from './scene.js';
-import { products } from '../data/products.js';
+import { products, volume } from '../data/products.js';
 import { crops } from '../data/crops.js';
 import { catalogue } from '../data/suppliers.js';
 import { market } from '../data/balance.js';
@@ -30,7 +30,7 @@ function lots(s,key,batches=location(s,key)) {
     const left=remaining(s,key,b);
     return `<div class="entry">${icon(item.icon)}<div><b>${item.name} × ${b.quantity}</b>
       <small class="${left<=1?'warn':''}">Сбор · день ${b.day} · Осталось ${left} дн.${b.reserved?' · В резерве '+b.reserved:''}</small>
-      ${b.pack?'<small>Содержимое '+money(b.pack.content)+' · тара '+money(b.pack.material)+'</small>'+
+      ${b.pack?'<small>'+volume(b.product)+' мест · содержимое '+money(b.pack.content)+' · тара '+money(b.pack.material)+'</small>'+
       btn('unpack:'+key+':'+b.id,'Распаковать','soft'):''}</div>${btn('move:'+key+':'+b.id,'Перенести','soft',disabled(!available(b)))}</div>`;
   }).join('') || '<p class="muted">Здесь пока пусто</p>';
 }
@@ -108,7 +108,7 @@ function shelfList(s,page=0) {
       if((f.cell!==null)!==installed) return '';
       const spec=fixtures[f.type],qty=sum(f.sections,p=>used(p.lots));
       return `<div class="entry fixture-entry"><img src="${spec.sprite}" width="46" alt="">
-        <div>${spec.name} №${i+1}<small>${qty} из ${sum(f.sections,p=>p.capacity)} шт.</small></div>
+        <div>${spec.name} №${i+1}<small>${qty} из ${sum(f.sections,p=>p.capacity)} мест</small></div>
         ${installed?btn('fixture:'+f.id,'Открыть','soft'):btn('place:'+f.id,'Разместить','primary',disabled(!!rebuildIssue(s)))}</div>`;
     }).join('');
     return `<section class="fixture-group"><h3>${label}</h3>${entries||'<small>Пока нет</small>'}</section>`;
@@ -139,7 +139,7 @@ export function fixtureView(s,ui) {
     '<small>Выберите товар внизу или перетащите его в секцию</small>';
   return `<section class="display-page">
     <div class="display-head">${btn('leaveFixture',icon('arrow'),'soft reverse','title="Назад"')}
-      <h2>${spec.name}</h2></div>
+      <h2>${spec.name}</h2>${part.lots.length?btn('promo',part.promo?'−'+part.promo.percent+'%':'Акция','soft'):''}</div>
     <div class="showcase">${display(f,s,true,ui.part)}</div>
     <div class="part-actions">${transfer}</div>
     <div class="stock-tray"><div class="tray-head">
@@ -157,10 +157,10 @@ export function priceInfo(s,id,price) {
   const diff=Math.round(100*(price/q.price-1));
   const margin=cost===null?'—':money(price*100-cost)+' · '+Math.round((1-cost/100/price)*100)+'%';
   return (p.base?row('Содержимое',p.units+' шт.')+row('Цена за единицу',rub(unit))+
-    row('Скидка к поштучной цене',Math.round((1-unit/s.prices[p.base])*100)+'%'):'')+
+    row('Скидка к поштучной цене',Math.round((1-unit/loosePrice(s,id))*100)+'%'):'')+
     row('Средняя себестоимость',cost===null?'Нет остатков':money(cost))+
     row('Рыночная цена',rub(q.price))+row('Отклонение от рынка',(diff>0?'+':'')+diff+'%')+
-    row('Маржа',margin)+row('Текущий спрос',Math.round(q.demand*100)+'%')+
+    row('Маржа',margin)+row('Текущий спрос',Math.round(popularity(s,id)*100)+'%')+
     row('Вероятность покупки',Math.round(forecast(s,id,price)*100)+'%');
 }
 export function priceView(s,id) {

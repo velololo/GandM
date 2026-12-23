@@ -79,5 +79,5 @@ export function dispatchArea(s,o) {
       (o.canCancel?'<small>По старым условиям поставка может быть невыполнима. После отмены товары останутся в зоне отгрузки.</small>'+
         btn('cancel:'+o.id,'Отменить без штрафа','soft'):''):
       o.status==='offer'?btn('accept:'+o.id,'Принять до дня '+o.acceptBy,'primary'):'')+
-    (reserved?'<h3>Зона отгрузки</h3><small>Без охлаждения. Кнопки справа возвращают товар.</small>'+returns+reserved:''));
+    (reserved?'<h3>Зона отгрузки · '+used(o.lots)+' мест</h3><small>Без охлаждения. Кнопки справа возвращают товар.</small>'+returns+reserved:''));
 }

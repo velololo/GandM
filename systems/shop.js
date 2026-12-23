@@ -158,6 +158,7 @@ export function place(s, options) {
 export function assign(s,{id,product}) {
   const p=section(s,id);
   check(!p.lots.length && (product===null || s.market.goods[product] && fits(owner(s,id),p,product)),'Проверьте совместимость и освободите секцию');
+  if(p.product!==product) delete p.promo;
   p.product=product;
 }
 export function setPrice(s,{product,price}) {

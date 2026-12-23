@@ -234,13 +234,13 @@ function pack(g,product,n,inputs) {
   load(g,'pack',inputs??[take(g,product,n)],{format});
   return format;
 }
-test('pack and unpack preserve oldest age, full volume, exact material and content costs at capacity',()=>{
+test('pack and unpack preserve oldest age, compact volume, exact material and content costs at capacity',()=>{
   const g=start('packer');
   put(g.state,'bag','carrot',g.state.day-2,4,451,1.5);
   put(g.state,'store','carrot',g.state.day,6,749);
   const format=pack(g,'carrot',10,[take(g,'carrot',4),take(g,'carrot',6,'store')]);
   const id=g.state.factory.batches[0].id;
-  put(g.state,'bag','lettuce',g.state.day,27,403);
+  put(g.state,'bag','lettuce',g.state.day,33,403);
   assert.throws(()=>output(g));
   reload(g);
   output(g,'store');
@@ -248,9 +248,12 @@ test('pack and unpack preserve oldest age, full volume, exact material and conte
   const lot=g.state.store[0];
   assert.equal(lot.cost,2100);
   assert.equal(lot.age,1.5);
-  assert.equal(used(g.state.store),10);
+  assert.equal(used(g.state.store),4);
   assert.equal(objects(g.state.store),1);
-  assert.throws(()=>g.dispatch('stock',{product:format,quantity:1,from:'store',to:g.state.fixtures[0].sections[0].id}));
+  const shelf=g.state.fixtures[0].sections[0].id;
+  g.dispatch('stock',{product:format,quantity:1,from:'store',to:shelf});
+  assert.equal(free(g.state,shelf),4);
+  g.dispatch('stock',{product:format,quantity:1,from:shelf,to:'store'});
   day(g);
   g.dispatch('unpack',{id:lot.id,from:'store'});
   assert.equal(g.state.store[0].age,2.5);
@@ -368,7 +371,7 @@ test('packed meat keeps its id, age and volume in a cooled section and after dis
   const id=g.state.bag[0].id;
   assert.throws(()=>g.dispatch('move',{from:'bag',id,quantity:1,to:g.state.fixtures[0].sections[0].id}));
   g.dispatch('move',{from:'bag',id,quantity:1,to:section});
-  assert.equal(free(g.state,section),10);
+  assert.equal(free(g.state,section),23);
   for(let i=0;i<4;i++) day(g);
   reload(g);
   g.dispatch('dismantle',{id:cooler.id,to:'store'});

@@ -24,12 +24,13 @@ import { changeGiven } from './checkout.js';
 import { stains, pattern } from './cleaning.js';
 import { positive } from './utils.js';
 
-import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8 } from './migrations.js';
+import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8, migrateV9 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  9: migrateV9,
   8: migrateV8,
   7: migrateV7,
   6: migrateV6,
@@ -89,6 +90,16 @@ function checkOrchard(s) {
   }
 }
 export function validate(s) {
+  verify(list(s.calendar,28) && s.calendar.length>0);
+  let end=0;
+  for(const e of s.calendar) {
+    verify(positive(e.day) && e.day>end && positive(e.days) && e.day+e.days<=29 &&
+      typeof e.name==='string' && typeof e.note==='string' && typeof e.id==='string' &&
+      bounded(e.flow,1,4) && bounded(e.volume,1,3) && list(e.profiles,12) &&
+      e.profiles.every(k=>known(profiles,k)) && map(e.categories) &&
+      Object.values(e.categories).every(n=>bounded(n,.1,10)));
+    end=e.day+e.days-1;
+  }
   verify(s.version===VERSION && map(s.cart.items) && nat(s.cart.revision) &&
     Object.entries(s.cart.items).every(([key,n])=>known(offers,key) && positive(n) && n<=(offers[key].max??limits.order)));
   const options = s.settings;
@@ -97,7 +108,7 @@ export function validate(s) {
     ['farm','plain','dusk','custom'].includes(options.background));
   verify(nat(s.rng) && s.rng<2**32 && nat(s.sequence) && positive(s.day) && nat(s.aidDay) &&
     validCost(s.cash) && validCost(s.turnover) && bounded(s.rating,1,5) && bool(s.paused) &&
-    ['prep','open','closing'].includes(s.phase) && nat(s.elapsed) && s.elapsed<=time.shiftSeconds && positive(s.nextArrival));
+    ['prep','open','closing'].includes(s.phase) && nat(s.elapsed) && time.lengths.includes(s.shiftSeconds) && s.elapsed<=s.shiftSeconds && bounded(s.nextArrival,1,1e6));
   verify(list(s.news,30) && bool(s.unread) && s.news.every(n=>positive(n.day) && typeof n.text==='string'));
   verify(list(s.history) && s.history.length===s.day-start.day);
   s.history.forEach((entry,i)=>checkLedger(entry,i+start.day));
@@ -199,6 +210,12 @@ export function validate(s) {
       else verify(!p.lots.length);
       verify(p.capacity===spec.sections[i].capacity && (p.product===null ||
         (known(s.market.goods,p.product) && fits(f,p,p.product))));
+      if(p.promo!==undefined) {
+        const a=p.promo;
+        verify(p.lots.length && a.product===p.product && nat(a.percent) && bounded(a.percent,5,60) &&
+          bool(a.shift) && nat(a.until) && bounded(a.until,s.day,s.day+27) &&
+          (!a.shift || a.until===s.day && s.phase!=='closing'));
+      }
       inventory(p.id,p.lots,p);
     });
   }
@@ -240,11 +257,14 @@ export function validate(s) {
       (!c.change.length || (c.scanned===c.basket.length && c.method==='cash')));
     for (const line of c.basket) {
       unique(line.unit);
+      if(line.regular!==undefined) verify(positive(line.regular) && bounded(line.regular,line.price,market.priceLimit));
       verify(!s.fixtures.some(f=>f.cell===null && f.sections.some(p=>p.id===line.section)));
       const match=lots.get(line.lot);
       verify(match && match.key===line.section && sectionIDs.has(line.section) && match.product===line.product &&
         positive(line.price) && line.price<=market.priceLimit && --match.reserved>=0);
     }
+    if(s.gear.autoTill && paying && c.method==='cash' && c.scanned===c.basket.length)
+      verify(total(c)+changeGiven(c)===c.tender);
     verify(total(c)<=c.budget && (c.method==='card' || !paying ? !c.tender : c.tender>=total(c)));
   }
   for (const item of lots.values()) verify(item.reserved===0);
@@ -371,7 +391,7 @@ function checkFactory(s,unique) {
       verify(b.animal<b.id && bounded(b.factor,.1,1.1));
       factor=b.factor;
     }
-    if(b.recipe!=='meat' && b.recipe!=='pack') verify(inputCost+b.expense===b.cost);
+
     if(b.recipe==='mix') {
       factor=b.outputs[0].quantity;
       verify(positive(factor) && factor<=machineLevel(m).load && inputCount===factor*spec.inputs.plants);
@@ -380,6 +400,15 @@ function checkFactory(s,unique) {
       verify(positive(factor) && factor<=machineLevel(m).load);
       for(const [item,q] of Object.entries(spec.inputs)) verify(objects(b.inputs.filter(l=>l.product===item))===q*factor);
     }
+    const supplies=Object.entries(spec.materials??{});
+    verify(list(b.materials??[]) && (b.materials?.length??0)===supplies.length);
+    let materialsCost=0;
+    for(const [i,[item,n]] of supplies.entries()) {
+      const row=b.materials[i];
+      verify(row.item===item && row.quantity===n*factor && validCost(row.cost));
+      materialsCost+=row.cost;
+    }
+    if(!['meat','pack'].includes(b.recipe)) verify(inputCost+materialsCost+b.expense===b.cost);
     verify(b.expense===spec.expense*100*(b.recipe==='meat'?1:factor));
     if(b.recipe==='pack') {
       const l=b.outputs[0];
