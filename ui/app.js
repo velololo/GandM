@@ -1,3 +1,5 @@
+import { distribution, distributionList, sectionPlan, rules, lanes, laneList, unused, disposal, selectionRows } from './logistics.js';
+import { retailRows } from '../systems/retail.js';
 import { assignments, routes, workPreview, collectionReport } from './management.js';
 import { collection } from '../systems/management.js';
 import { stockPlan, replenish, updateDraft } from './restock.js';
@@ -22,7 +24,7 @@ import { decode, SaveManager } from '../systems/save.js';
 import { createAreas, visibleTools, currentArea, rememberCamera, layout, magnify } from './areas.js';
 import { scrub, cleanliness } from '../systems/cleaning.js';
 import { used, capacity } from '../systems/storage.js';
-import { section, occupant, rebuildIssue } from '../systems/shop.js';
+import { section, occupant, rebuildIssue, owner } from '../systems/shop.js';
 import { selection, paintBlueprint, removalDialog } from './rebuild.js';
 import { offerings } from '../systems/demand.js';
 import { checkout, updateCheckout, resizeBelts } from './till.js';
@@ -38,7 +40,7 @@ import { ticking, prepareFarm } from '../systems/time.js';
 import { stage, thirsty, harvestSize } from '../systems/farming.js';
 import { modal, btn, icon, escape, rub, row, toolNames } from './common.js';
 import { setBackground, loadBackground } from './background.js';
-import { hud, sidebar, scene, patch, bedView, tools, hints, updatePeople, furniture, display, updateDirt } from './scene.js';
+import { hud, sidebar, scene, patch, bedView, tools, hints, updatePeople, updateFurniture, display, updateDirt } from './scene.js';
 import { warehouse, bag, fixtureView, shelves, transfer, seeds, prices, priceInfo, priceView } from './stock.js';
 import { purchase, procurement, reviewCart, summary, statistics, settings, help, breakdown } from './pages.js';
 
@@ -133,7 +135,7 @@ function header() {
 }
 function redrawShop() {
   const s=game.state;
-  patch($('.fittings'),furniture(s));
+  updateFurniture(s,$('.fittings'));
   patch($('.order-count'),String(s.contracts.filter(o=>['offer','active'].includes(o.status)).length));
   patch($('.pack-stock'),used(s.bag)+'/'+capacity(s,'bag'));
   paintBlueprint(s,ui,display);
@@ -637,6 +639,7 @@ async function action(key) {
     case 'menu': return show(modal('Ещё',[
       broken?'<p class="warn">Автосохранение отключено. Скачайте копию через настройки.</p>':'',
       `<div class="pair"><span>${icon('star')}Репутация ${s.rating.toFixed(1)}</span><b>${s.phase==='open'?'Открыт':s.phase==='prep'?'Подготовка':'Закрытие'}</b></div>`,
+      btn('distribution',icon('shelf')+'Выкладка','soft'),btn('lanes',icon('register')+'Кассы','soft'),
       btn('go:stats',icon('stats')+'Статистика','soft'),btn('go:settings',icon('settings')+'Настройки','soft'),
       btn('news',icon('bell')+'Уведомления','soft'),btn('help',icon('help')+'Как играть','soft'),
       btn('pause',s.paused?'Продолжить':'Пауза','soft'),embedded?btn('exit','Закрыть игру','soft'):''
@@ -662,7 +665,8 @@ async function action(key) {
       if(game.state.paused) resumePrompt();
       return;
     case 'open':
-      if (!a && !offerings(s).length) {
+      if (!a && !offerings(s).length && !(s.retail.enabled &&
+        retailRows(s).some(x=>x.a?.auto && x.need && x.stock))) {
         return confirmBox('Витрины пусты','<p>Покупатели уйдут без покупок. Можно завершить день без открытия магазина и дождаться урожая.</p>','open:force','Всё равно открыть');
       }
       exitRebuild();
@@ -738,6 +742,54 @@ async function action(key) {
       return render();
     case 'endRebuild':
       exitRebuild();
+      return render();
+    case 'distribution': return show(distribution(s,ui));
+    case 'distPage': ui.distPage=id;return show(distribution(s,ui));
+    case 'rules': return show(rules(s));
+    case 'minimum':
+      apply('configureRetail',{key:'minimum',product:$('#reserveSku').value,value:$('#minimum').valueAsNumber});
+      return show(rules(game.state));
+    case 'sectionPlan': return show(sectionPlan(s,id));
+    case 'savePlan': {
+      const plan={id,product:$('#sku').value||null,all:b==='all',auto:$('#automatic').checked,
+        priority:+$('#priority').value,target:$('#goal').valueAsNumber,source:$('#origin').value};
+      const targets=plan.all?owner(s,id).sections:[section(s,id)];
+      if(plan.product && targets.some(p=>p.lots.length && p.product!==plan.product)) {
+        ui.pendingPlan=plan;
+        return confirmBox('Сменить после продажи?','<p>Остатки сохранятся. Чтобы сменить товар сразу, отмените действие и снимите остатки в витрине.</p>','deferPlan','После продажи');
+      }
+      apply('assign',plan);
+      render();
+      return ui.part?back():show(distribution(game.state,ui));
+    }
+    case 'deferPlan': return commit('assign',{...ui.pendingPlan,defer:true});
+    case 'bulkAuto':
+      apply('configureRetail',{key:'auto',ids:selectionRows(s,ui).filter(x=>x.a).map(x=>x.p.id),value:!!id});
+      render();
+      return show(distribution(game.state,ui));
+    case 'refill':
+      apply('refill',a?{fixture:id}:{group:ui.group});
+      render();
+      return ui.part && a?back():show(distribution(game.state,ui));
+    case 'lanes': return show(lanes(s));
+    case 'toggleTerminal':
+      apply('toggleTerminal',{id});
+      patch($('#lanes'),laneList(game.state));
+      return render();
+    case 'unused': return show(unused(s));
+    case 'selectUnused':
+      for(const field of dialog.querySelectorAll('[data-unused]')) field.checked=true;
+      return;
+    case 'disposal': {
+      const ids=b?[Number(b)]:[...dialog.querySelectorAll('[data-unused]:checked')].map(el=>+el.dataset.unused);
+      check(ids.length,'Выберите оборудование');
+      ui.disposal={ids,mode:a};
+      return show(disposal(s,ids,a));
+    }
+    case 'dispose':
+      apply('dispose',{...ui.disposal,to:a,confirm:true});
+      ui.moving=ui.disposal=null;
+      back();
       return render();
     case 'removeFixture':
       return show(removalDialog(s,ui.moving.id));
@@ -894,6 +946,19 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const el=e.target;
   try {
+    if(['distGroup','distFilter'].includes(el.id)) {
+      ui[el.id==='distGroup'?'group':'filter']=el.value;
+      ui.distPage=0;
+      return show(distribution(game.state,ui));
+    }
+    if(el.id==='reserveSku') {$('#minimum').value=game.state.retail.minimum[el.value]??0;return;}
+    if(el.dataset.retail) {
+      const key=el.dataset.retail;
+      apply('configureRetail',{key,value:el.type==='checkbox'?el.checked:key==='interval'?Number(el.value):el.value});
+      render();
+      if($('#distList')) patch($('#distList'),distributionList(game.state,ui));
+      return;
+    }
     if(el.dataset.target) el.value=game.state.management.targets[el.dataset.target]??0;
     if(el.dataset.group) return apply('planStock',{category:el.dataset.group,enabled:el.checked});
     if(el.dataset.enabled) return apply('planStock',{item:el.dataset.enabled,enabled:el.checked});
@@ -956,7 +1021,7 @@ function advance() {
   fraction+=elapsed*s.settings.speed;
   if (fraction<1) return;
   const oldHead=queueHead(s)?.id;
-  const oldPhase=s.phase;
+  const oldPhase=s.phase,oldStock=s.stats.autoUnits;
   const before=s.customers.map(c=>c.id+c.stage+c.basket.length).join();
   while (fraction>=1) {game.tick(); fraction--;}
   const changed=before!==s.customers.map(c=>c.id+c.stage+c.basket.length).join();
@@ -968,7 +1033,9 @@ function advance() {
     if (dialog.querySelector('[data-action^="pay:"]')) back();
   }
   if(ui.page==='shop' && !ui.part) redrawShop();
-  if(changed && (ui.part || ['stats','crate'].includes(ui.page))) render();
+  if($('#lanes')) patch($('#lanes'),laneList(s));
+  if($('#distList')) patch($('#distList'),distributionList(s,ui));
+  if((changed || oldStock!==s.stats.autoUnits) && (ui.part || ['stats','crate'].includes(ui.page))) render();
   if(ui.page==='register' && oldHead!==queueHead(s)?.id) {
     if(queueHead(s)) ui.sale=null;
     render();

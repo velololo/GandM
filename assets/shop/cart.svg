@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" stroke="#43281c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+  <linearGradient id="oak" x2="0" y2="100%"><stop stop-color="#ffe592"/><stop offset="1" stop-color="#c47528"/></linearGradient>
+ </defs>
+ <ellipse cx="67" cy="91" rx="45" ry="7" stroke="none" fill="#57351655"/>
+ <circle cx="41" cy="84" r="10" fill="#7293a2"/><circle cx="94" cy="84" r="10" fill="#7293a2"/>
+ <path d="M7 14h12l11 57h80" stroke-width="10" fill="none"/>
+ <path d="M7 14h12l11 57h80" stroke="#c1eef0" stroke-width="4" fill="none"/>
+ <path d="M33 26h76l-7 39H39Z" fill="url(#oak)"/>
+ <path d="M37 39h69M40 52h63" stroke="#a8612e" stroke-width="3"/>
+ <circle cx="52" cy="24" r="12" fill="#e44528"/>
+ <circle cx="75" cy="19" r="13" fill="#99c234"/>
+ <circle cx="94" cy="24" r="11" fill="#f3a229"/>
+ <rect x="30" y="27" width="82" height="10" rx="4" fill="#ffdb85"/>
+ <path d="M51 40v21m40-21v21" stroke="#fff195"/>
+</svg>

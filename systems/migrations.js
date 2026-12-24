@@ -1,3 +1,6 @@
+import { retailState } from './retail.js';
+import { defaultPlan } from './shop.js';
+import { serviceStats } from './economy.js';
 import { emptyFactory } from './factory.js';
 import { factoryUpgrades, materials } from '../data/factory.js';
 import { calendar } from './calendar.js';
@@ -203,5 +206,22 @@ export function migrateV10(s) {
     s.market.supplies[id]=initialQuote(t.cost);
   }
   s.version=11;
+  return s;
+}
+
+// Prices of individual legacy purchases were not recorded. Leave the old
+// fixture records intact and use the catalogue fallback only at disposal.
+export function migrateV11(s) {
+  s.retail=retailState();
+  s.terminals=[];
+  for(const id of ['bulkStock','autoStock','kiosk','deepBin','industrialFridge','marketIsland','coldIsland']) {
+    s.gear[id]=0;
+    s.market.supplies[id]??=initialQuote(catalogue[id].cost);
+  }
+  for(const f of s.fixtures) for(const p of f.sections) {
+    if(p.product) s.retail.plans[p.id]=defaultPlan(p.product);
+  }
+  for(const e of [...s.history,s.stats]) Object.assign(e,serviceStats());
+  s.version=12;
   return s;
 }

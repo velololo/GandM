@@ -102,7 +102,7 @@ export function procurement(s,ui) {
       <div class="subgroups" role="group" aria-label="${active.name}">${tabs}</div>
       <label class="show-bought"><input type="checkbox" id="showBought" ${ui.showBought?'checked':''}> Показать приобретённое</label>
     </div>${aid}
-    <div class="card goods"><h2>${supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge && !s.gear.bulkCooler?
+    <div class="card goods"><h2>${supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge && !s.gear.bulkCooler && !s.gear.industrialFridge && !s.gear.coldIsland?
       '<p class="warn">До покупки хлева учтите, что для продажи молока понадобится холодильная витрина или закрытый холодильник.</p>':''}${goods}</div>
     ${orders?card('В пути · день '+(s.day+1),orders):''}
     <div class="cart-bar">${btn('review',icon('basket')+'Корзина · '+rub(cartTotal(s)),'primary',disabled(!cartTotal(s)))}</div>`,
@@ -137,7 +137,15 @@ export function summary(e) {
     row('Из них в сад и саженцы',money(e.orchardInvestments))+
     (e.ranchInvestments?row('Из них в животноводство',money(e.ranchInvestments)):'')+
     (e.consumedFeed?row('Справочно · корм за цикл',money(e.consumedFeed)):'')+
-    (e.resale?row('Выкуп животных',money(e.resale)):'')+
+    (e.resale>e.fixtureResale?row('Выкуп животных',money(e.resale-e.fixtureResale)):'')+
+    (e.fixtureResale?row('Продажа оборудования',money(e.fixtureResale)):'')+
+    '<details><summary>Кассы и выкладка</summary>'+
+    row('Ручная · покупателей',e.served-e.selfServed)+row('Выручка ручной кассы',money(e.revenue-e.wholesale-e.selfRevenue))+
+    row('Самообслуживание · покупателей',e.selfServed)+row('Выручка терминалов',money(e.selfRevenue))+
+    row('Среднее ожидание',e.served?(e.waitTicks/e.served).toFixed(1)+' с':'—')+
+    row('Ушли из очереди',e.queueLost)+row('Переводы',e.transfers)+
+    row('Продано единиц',e.retailUnits)+row('Продано упаковок',e.retailPacks)+
+    row('Автовыкладка',e.autoUnits+' шт.')+row('Не хватило на складе',e.stockMiss+' шт.')+'</details>'+
     row('Ошибки сдачи',money(e.changeError))+row('Чистая прибыль',money(profit(e)))+
     `<div class="total">${row('Изменение баланса',money(cashFlow(e)))}</div>`+
     row('Посетители',e.visitors)+row('Обслужено',e.served)+row('Ушли без покупки',e.lost);
@@ -184,7 +192,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.6.2</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.6.3</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`

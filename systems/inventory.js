@@ -2,7 +2,7 @@ import { inventories } from './storage.js';
 import { check, nextID, positive, sum } from './utils.js';
 import { location, roomFor, available, oldest } from './storage.js';
 
-import { owner, section, fits } from './shop.js';
+import { owner, section, fits, defaultPlan } from './shop.js';
 import { products } from '../data/products.js';
 
 export const supplyCount = (s, item) => sum(s.supplies, b => b.item === item ? b.quantity : 0);
@@ -39,6 +39,7 @@ export function put(s, key, product, day, quantity, cost, age=s.day-day, pack=nu
     check(!lots.length || shelf.product === product, 'В этой секции другой товар');
     if(shelf.product!==product) delete shelf.promo;
     shelf.product = product;
+    s.retail.plans[key]??={...defaultPlan(product),auto:!!s.gear.autoStock};
   }
   check(!!products[product].base===!!pack && (!pack || quantity===1));
   const batch = !pack && lots.find(b => b.product === product && b.day === day && b.age === age);

@@ -11,7 +11,7 @@ import { spend } from './economy.js';
 import { emptyBed } from './farming.js';
 import { hall, start } from '../data/balance.js';
 import { expandHall, fixture } from './shop.js';
-import { check } from './utils.js';
+import { check, nextID } from './utils.js';
 
 export const hallUpgrade=id=>id==='widen'||id==='room';
 export const bedCount=s=>Object.entries(upgrades).reduce((n,[id,u])=>
@@ -68,9 +68,15 @@ export function upgrade(s,{id}) {
   if (hallUpgrade(id)) expandHall(s,id);
   return spec.name + ' · улучшение куплено';
 }
-export function install(s,id,quantity) {
+export function install(s,id,quantity,unit=equipment[id].cost) {
   check(!equipment[id].previous || s.gear[equipment[id].previous]);
   check(s.gear[id] + quantity <= equipment[id].max);
   s.gear[id] += quantity;
-  if (fixtures[id]) for (let i=0;i<quantity;i++) s.fixtures.push(fixture(s,id));
+  if (fixtures[id]) for (let i=0;i<quantity;i++) s.fixtures.push(fixture(s,id,null,unit));
+  if(id==='autoStock') {
+    s.retail.enabled=true;
+    for(const a of Object.values(s.retail.plans)) a.auto=true;
+  }
+  if(id==='kiosk') for(let i=0;i<quantity;i++)
+    s.terminals.push({id:nextID(s),paid:unit,enabled:true,line:[],elapsed:0,served:0,revenue:0});
 }

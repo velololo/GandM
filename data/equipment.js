@@ -1,5 +1,5 @@
 import { limits } from './scale.js';
-import { toolPaths, toolPrices, automation } from './balance.js';
+import { retail, toolPaths, toolPrices, automation } from './balance.js';
 const produce = ['root','greens','fruit','berry'];
 const doubleWidth={size:[2,1],turns:[0,90],points:[[0,1],[1,1],[0,-1],[1,-1],[-1,0],[2,0]]};
 function fixture(id,name,cost,day,capacities,allowed,options={}) {
@@ -10,7 +10,18 @@ function fixture(id,name,cost,day,capacities,allowed,options={}) {
     sprite:'assets/shop/'+(options.art??id)+'.svg', open:'assets/shop/'+(options.art??id)+'-open.svg',
     info:capacities.length+' секц. по '+capacities[0]+' мест'+(preservation<1?' · хранение ×'+1/preservation:'')};
 }
+function perimeter(n) {
+  return Array.from({length:n},(_,i)=>[[i,n],[i,-1],[-1,i],[n,i]]).flat();
+}
+const chilled=[...produce,'meat','dairy','egg','drink'];
+const island={size:[4,4],points:perimeter(4),layout:'island'};
 export const fixtures = {
+  deepBin:fixture('deepBin','Глубокая корзина',1550,8,[96],produce,{...doubleWidth,layout:'woven'}),
+  industrialFridge:fixture('industrialFridge','Промышленный холодильник',4700,12,[40,40,40,40],chilled,{
+    size:[2,2],points:perimeter(2),preservation:.25,layout:'quad'}),
+  marketIsland:fixture('marketIsland','Торговый остров',7900,14,Array(5).fill(96),
+    [...produce,'egg','cereal','flour','sugar','preserve'],island),
+  coldIsland:fixture('coldIsland','Холодильный остров',10600,16,Array(5).fill(80),chilled,{...island,preservation:.25}),
   bin:fixture('bin','Торговая корзина',145,1,[10],produce),
   counter:fixture('counter','Овощной прилавок',540,1,[12,12,12],['root','fruit'],{
     ...doubleWidth,layout:'bins'}),
@@ -56,6 +67,12 @@ export const equipment = {
     ...t,category:t.requires?'livestock':'garden',fixed:true,max:1,
   }])),
   ...fixtures,
+  bulkStock:{name:'Массовая выкладка II',icon:'shelf',category:'trade',cost:2800,day:7,max:1,fixed:true,
+    info:'Заполнение назначенных секций из запасов по всему магазину, по витрине или по группе.'},
+  autoStock:{name:'Автовыкладка III',icon:'crate',category:'trade',cost:9600,day:14,turnover:12000,previous:'bulkStock',max:1,fixed:true,
+    info:'Утренняя выкладка и регулярное пополнение секций в течение смены. Настройте в «Витринах».'},
+  kiosk:{name:'Касса самообслуживания',icon:'register',category:'trade',cost:14800,day:18,turnover:20000,max:retail.terminal.limit,fixed:true,
+    info:'Отдельная очередь за пределами зала. Принимает наличные и карты.'},
   rack:{name:'Стеллаж', icon:'crate', category:'storage', cost:640, capacity:48, max:limits.storageUnits, info:'Ещё 48 мест на складе.'},
   pallet:{name:'Палетный стеллаж',icon:'crate',category:'storage',cost:1680,fixed:true,day:5,capacity:240,
     max:limits.storageUnits,info:'Ещё 240 мест на обычном складе.'},

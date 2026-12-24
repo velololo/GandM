@@ -125,7 +125,7 @@ export function layout(ui,restore=false) {
   const top=Math.max(wallHeight(w,h,spec),world.querySelector('.zone-switch')?104:0);
   const bottom=area.id==='shop'?Math.max(48,cellHeight*.76):Math.min(art*spec.foot,Math.max(32,h*.13));
   const y=Math.max(top+Math.min(14,h*.025),spec.baseRows?h-bottom-spec.baseRows*cellHeight:0);
-  const height=Math.max(h,y+gridHeight+bottom);
+  const height=Math.max(h,y+gridHeight+bottom+Number(board.dataset.apron||0)*cellHeight);
   const worldWidth=spec.baseRows?Math.max(w,w+gridWidth-start.columns*cellWidth):w;
   Object.assign(world.style,{width:worldWidth*zoom+'px',height:height*zoom+'px'});
   if(area.id==='shop') world.style.setProperty('--hall-width',world.style.width);

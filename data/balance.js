@@ -72,3 +72,9 @@ export const toolPrices={
   autoFeed:{cost:3650,day:15,turnover:10500},
 };
 export const automation={cleanSpan:4,robotSteps:1,wateringSpan:3};
+
+// One tick is one simulated second, irrespective of the selected playback speed.
+export const retail={
+  interval:6, throughput:180, refund:.5,
+  terminal:{waiting:3, start:1, scan:1, card:2, cash:3, limit:visitors.concurrent},
+};

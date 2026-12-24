@@ -75,7 +75,7 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     const key=stall && currentArea(ui).tool==='clean'?'touch:'+stall.dataset.animal+':clean':e.target.closest('button')?.dataset.action;
     const area=currentArea(ui);
     const layout=ui.mode==='layout' && /^(bed|site|yard|workshop):/.test(key);
-    const action=layout?'layout':key==='zones'||key==='contracts'||key==='go:register'?'tap':scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
+    const action=layout?'layout':key==='lanes'||key==='zones'||key==='contracts'||key==='go:register'?'tap':scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
     const pan=scene && (area.pan || (action==='farm' && area.tool==='yard') || (action==='farm'&&!key) || (['tap','rebuild'].includes(action)&&!key));
     const tool=area?.tool;
     hand={key,tool,mode:pan?'pan':action,first:p,last:p,seen:new Set(),moved:false,hit:false,

@@ -3,8 +3,8 @@ import { products } from '../data/products.js';
 import { fixtures } from '../data/equipment.js';
 import { check, nextID, positive } from './utils.js';
 
-export function fixture(s,type,cell=null) {
-  return {id:nextID(s),type,cell,turn:0,sections:fixtures[type].sections.map(({capacity})=>
+export function fixture(s,type,cell=null,paid=fixtures[type].cost) {
+  return {id:nextID(s),paid,type,cell,turn:0,sections:fixtures[type].sections.map(({capacity})=>
     ({id:nextID(s),capacity,product:null,lots:[]}))};
 }
 export const sections = s => s.fixtures.flatMap(f=>f.sections);
@@ -62,6 +62,14 @@ export function footprint(s,f) {
 export function access(s,f,part) {
   const spec=fixtures[f.type];
   const i=f.sections.indexOf(part);
+  if(spec.layout==='island') {
+    // Each outer bin can be reached from its two adjoining sides. The
+    // central strip can be served from either end of the aisle.
+    const corners=[[[0,-1],[1,-1],[-1,0],[-1,1]],[[2,-1],[3,-1],[4,0],[4,1]],
+      [[-1,1],[-1,2],[4,1],[4,2],[1,4],[2,4],[1,-1],[2,-1]],
+      [[0,4],[1,4],[-1,2],[-1,3]],[[2,4],[3,4],[4,2],[4,3]]];
+    return corners[i].map(d=>offset(s,f.cell,d)).filter(n=>n>=0);
+  }
   const position=(i+.5)*spec.size[0]/f.sections.length;
   // Prefer the side of the counter nearest this particular compartment.
   return spec.points.slice().sort(([a],[b])=>Math.abs(a+.5-position)-Math.abs(b+.5-position))
@@ -155,11 +163,26 @@ export function place(s, options) {
   s.robot=null;
   Object.assign(s.fixtures.find(p=>p.id===id),{cell,turn});
 }
-export function assign(s,{id,product}) {
+export const defaultPlan=product=>({product,target:100,auto:false,priority:1,source:'default'});
+export function assign(s,{id,product,all=false,defer=false,target=100,auto=!!s.gear.autoStock,priority=1,source='default'}) {
   const p=section(s,id);
-  check(!p.lots.length && (product===null || s.market.goods[product] && fits(owner(s,id),p,product)),'Проверьте совместимость и освободите секцию');
-  if(p.product!==product) delete p.promo;
-  p.product=product;
+  const f=owner(s,id);
+  const plan={product,target,auto,priority,source};
+  check(product===null || validPlan(s,f,p,plan),'Проверьте настройки и совместимость товара');
+  const parts=all?f.sections.filter(q=>!product || validPlan(s,f,q,plan)):[p];
+  check(defer || parts.every(q=>!q.lots.length || !product || q.product===product),
+    'Сначала освободите секцию или выберите смену после продажи');
+  for(const q of parts) {
+    if(product) s.retail.plans[q.id]={...plan};
+    else delete s.retail.plans[q.id];
+  }
+}
+export function validPlan(s,f,p,a) {
+  return a && Object.hasOwn(s.market.goods,a.product) && fits(f,p,a.product) &&
+    positive(a.target) && a.target<=100 && [0,1,2].includes(a.priority) &&
+    typeof a.auto==='boolean' && (!a.auto || !!s.gear.autoStock) &&
+    ['default','store','cold','bag'].includes(a.source) &&
+    (a.source!=='cold' || !!s.gear.coldRoom);
 }
 export function setPrice(s,{product,price}) {
   check(Object.hasOwn(s.market.goods,product) && positive(price) && price<=market.priceLimit,`Цена от 1 до ${market.priceLimit} ₽`);

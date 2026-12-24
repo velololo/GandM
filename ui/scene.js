@@ -6,7 +6,8 @@ import { machine } from '../systems/factory.js';
 import { machines } from '../data/factory.js';
 import { dateOf } from '../systems/calendar.js';
 import { offer } from '../systems/promotions.js';
-import { units } from '../data/products.js';
+import { laneOf, laneCapacity } from '../systems/terminals.js';
+import { units, volume } from '../data/products.js';
 import { houseById } from '../systems/ranch.js';
 import { paddock, interior } from './ranch.js';
 import { buildings } from '../data/ranch.js';
@@ -16,7 +17,7 @@ import { currentArea, visibleTools } from './areas.js';
 import { products } from '../data/products.js';
 import { crops } from '../data/crops.js';
 import { fixtures } from '../data/equipment.js';
-import { used, available, capacity } from '../systems/storage.js';
+import { used, available, capacity, objects } from '../systems/storage.js';
 import { supplyCount } from '../systems/inventory.js';
 import { stage, ripe, thirsty } from '../systems/farming.js';
 import { queue } from '../systems/customers.js';
@@ -126,7 +127,7 @@ export function tools(s,ui) {
 // Pack the visible fruit in staggered rows, from the front towards the back.
 function hamper(product,n,capacity,open) {
   const max=open?18:12;
-  const count=products[product].base?Math.min(n/units(product),max):Math.ceil(n/capacity*max);
+  const count=Math.ceil(n/units(product)/Math.floor(capacity/volume(product))*max);
   const order=[2,3,1,4,0,5];
   return Array.from({length:count},(_,i)=>{
     const row=Math.floor(i/6),col=order[i%6];
@@ -141,16 +142,20 @@ export function display(f,s,open=false,selected=null) {
     const qty=used(p.lots), n=p.lots.reduce((a,l)=>a+available(l)*units(l.product),0);
     const markers=spec.layout==='bins'?6:open?8:4;
     const pile=!p.product?'':spec.layout==='woven'?hamper(p.product,n,p.capacity,open):
-      products[p.product].base?icon(p.product).repeat(Math.min(n/units(p.product),markers)):
+      products[p.product].base?icon(p.product).repeat(Math.ceil(n/units(p.product)/Math.floor(p.capacity/volume(p.product))*markers)):
       icon(products[p.product].icon).repeat(Math.ceil(n/p.capacity*markers));
+    const a=s.retail.plans[p.id],planned=products[a?.product];
     const pack=products[p.product]?.units;
+    const label=a && s.retail.labels?`<b class="shelf-mark ${qty?'':'vacant'} ${a.auto?(s.retail.enabled?'live':'off'):''}"
+      style="--level:${100*qty/p.capacity}%">${icon(planned.icon)}${planned.base?'×'+planned.units+' ':''}${objects(p.lots)}</b>`:'';
+
     const {price,percent}=p.product?offer(s,p):{};
     const reserved=p.lots.reduce((a,l)=>a+l.reserved,0);
     const item=p.product?products[p.product]?.name:'Пусто';
-    if(!open) return '<span class="mini-pile">'+pile+'</span>'+
-      (spec.layout==='woven'?`<span class="bin-count">${qty}/${p.capacity}${p.product?'<span>'+rub(price)+'</span>':''}</span>`:'');
+    if(!open) return '<span class="mini-pile">'+pile+label+'</span>'+
+      (spec.layout==='woven' && s.retail.labels?`<span class="bin-count">${qty}/${p.capacity}${p.product?'<span>'+rub(price)+'</span>':''}</span>`:'');
     return `<div class="slot ${p.id===selected?'chosen':''}" data-slot="${p.id}">
-      ${btn('part:'+p.id,`<span class="fruit-pile">${pile||icon(qty?'lock':'plus')}</span>
+      ${btn('part:'+p.id,`<span class="fruit-pile">${pile||(!qty && planned?icon(planned.icon,'vacant'):icon(qty?'lock':'plus'))}</span>
         <span class="qty">${pack?n/pack+' уп. · ':''}${qty}/${p.capacity}${reserved?' · '+icon('lock')+reserved:''}</span>`,
         'pick',`aria-label="Секция ${i+1} · ${item}"`)}
       ${p.product?btn('price:'+p.product,(percent?'−'+percent+'% ':'')+rub(price),percent?'tag sale':'tag'):''}
@@ -163,13 +168,28 @@ function saleTag(s,f) {
   const discount=Math.max(...f.sections.map(p=>p.promo?offer(s,p).percent:0));
   return discount?'<span class="sale-tag">'+icon('discount')+'−'+discount+'%</span>':'';
 }
-export function furniture(s) {
+const across=s=>Math.floor(s.columns/1.5);
+const kioskPoint=(s,i)=>[i%across(s)*1.5,s.rows+.88+Math.floor(i/across(s))*1.16];
+function apron(s) {
+  return s.terminals.map((t,i)=>{
+    const [x,y]=kioskPoint(s,i);
+    return btn('lanes',`<img alt="" src="assets/shop/terminal.svg"><b>№${i+1} · ${t.line.length}/${laneCapacity}</b>`,
+      'self-station'+(t.enabled?'':' off'),`style="left:${100*x/s.columns}%;top:${100*y/s.rows}%"`);
+  });
+}
+// Keep unchanged cabinets and SVG instances mounted during sales. Replace
+// only the buttons whose content, coordinates or price tag actually changed.
+export function updateFurniture(s,layer) {
   const hidden=new Set(s.dirt.map(d=>dirtCell(s,d)));
   const trace='<span class="covered" title="Под оборудованием осталась грязь">'+icon('broom')+'</span>';
-  return btn('go:register',register,'furniture till',`data-object="register" style="${coords(s,registerCell(s),[1,.68])}"`)+
-    s.fixtures.filter(f=>f.cell!==null).map(f=>btn('fixture:'+f.id,display(f,s)+saleTag(s,f)+
+  const markup=[...apron(s),btn('go:register',register,'furniture till',`data-object="register" style="${coords(s,registerCell(s),[1,.68])}"`),
+    ...s.fixtures.filter(f=>f.cell!==null).map(f=>btn('fixture:'+f.id,display(f,s)+saleTag(s,f)+
       (footprint(s,f).some(n=>hidden.has(n))?trace:''),
-      'furniture'+(f.turn?' sideways':''),`data-object="${f.id}" aria-label="${fixtures[f.type].name}" style="${coords(s,f.cell,dimensions(f))}"`)).join('');
+      'furniture'+(f.turn?' sideways':''),`data-object="${f.id}" aria-label="${fixtures[f.type].name}" style="${coords(s,f.cell,dimensions(f))}"`))];
+  const last=layer.entries??[];
+  if(last.length!==markup.length) layer.innerHTML=markup.join('');
+  else for(const [i,html] of markup.entries()) if(last[i]!==html) layer.children[i].outerHTML=html;
+  layer.entries=markup;
 }
 export function updatePeople(s) {
   const bot=document.querySelector('.sweeper');
@@ -180,6 +200,16 @@ export function updatePeople(s) {
   }
   const layer=document.querySelector('.people-layer');
   if(!layer) return;
+  const cart=document.querySelector('.stock-cart');
+  if(cart && cart.dataset.count!==String(s.stats.autoUnits)) {
+    const f=s.fixtures.find(f=>f.sections.some(p=>p.id===s.retail.last));
+    cart.dataset.count=s.stats.autoUnits;
+    if(f?.cell!=null && s.stats.autoUnits) {
+      cart.style.cssText=coords(s,f.cell,[.85,.85]);
+      if(s.settings.animations && cart.animate) cart.animate([{opacity:0,translate:'-80% 0'},{opacity:1,offset:.3},{opacity:1,offset:.8},{opacity:0,translate:'40% 0'}],1800);
+    }
+  }
+  const manual=queue(s);
   for(const old of [...layer.children]) if(!s.customers.some(c=>old.id==='guest'+c.id)) old.remove();
   for(const c of s.customers) {
     let sprite=document.getElementById('guest'+c.id);
@@ -191,11 +221,18 @@ export function updatePeople(s) {
       sprite.firstChild.style.backgroundPosition=(c.id%2)*100+'% '+(Math.floor(c.id/2)%2)*100+'%';
       layer.append(sprite);
     }
-    const [x,y]=xy(s,c.cell);
+    let [x,y]=xy(s,c.cell);
+    const lane=laneOf(s,c);
+    const atLane=lane && c.cell===threshold(s) && c.stage==='queue';
+    if(atLane) {
+      [x,y]=kioskPoint(s,s.terminals.indexOf(lane));
+      x+=.47+.13*lane.line.indexOf(c.id);
+    }
+    sprite.classList.toggle('at-lane',!!atLane);
     sprite.style.transform=`translate(${x*100}%,${(y===s.rows?y-.25:y)*100}%)`;
     sprite.style.transitionDuration=0.8/s.settings.speed+'s';
-    sprite.style.zIndex=String(2+y);
-    const badge=c.stage==='queue'?String(queue(s).indexOf(c)+1):c.request?icon(c.request.product):'';
+    sprite.style.zIndex=String(2+Math.floor(y));
+    const badge=lane?'':c.stage==='queue'?String(manual.indexOf(c)+1):c.request?icon(c.request.product):'';
     patch(sprite.lastChild,badge);
   }
 }
@@ -243,11 +280,11 @@ const boards={
   factory:workshops,workroom:productionFloor,pigsty:interior,ranch:paddock,coop:interior,barn:interior,composter:interior,
   orchard:s=>`<div class="board">${zoneItems(s,'orchard',siteView).join('')}</div>`,
   garden:s=>`<div class="board">${zoneItems(s,'garden',bedView).join('')}</div>`,
-  shop:s=>`<div class="board" data-rows="${s.rows}" data-columns="${s.columns}" style="--rows:${s.rows};--cols:${s.columns}">
+  shop:s=>`<div class="board" data-apron="${Math.ceil(s.terminals.length/across(s))*1.16}" data-rows="${s.rows}" data-columns="${s.columns}" style="--rows:${s.rows};--cols:${s.columns}">
     <div class="threshold" aria-hidden="true" style="${coords(s,threshold(s),[1,.76])}">
       <i class="doormat"></i><i class="door-wings"></i>
     </div><div class="fittings"></div><div class="debris-layer"></div>
-    ${s.gear.robot?'<span class="sweeper" role="img" aria-label="Робот-уборщик"><i></i></span>':''}<div class="people-layer"></div><div class="blueprint"></div></div>`,
+    ${s.gear.robot?'<span class="sweeper" role="img" aria-label="Робот-уборщик"><i></i></span>':''}<div class="people-layer"></div><span class="stock-cart" aria-hidden="true"><i></i><img alt="" src="assets/shop/cart.svg"></span><div class="blueprint"></div></div>`,
 };
 export function scene(s,ui) {
   const {id,spec}=currentArea(ui);

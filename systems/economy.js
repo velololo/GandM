@@ -4,7 +4,9 @@ import {check, positive} from './utils.js';
 // Cash is paid in whole roubles. Batch and P&L values are integer kopecks.
 export const directions=()=>({gardenSales:0,animalSales:0,factorySales:0,fruitSales:0,wholesale:0,wholesaleCost:0,
   operations:0,factoryInvestments:0,packed:0,shipped:0,pigCost:0});
-export const retailStats=()=>({turnedAway:0,advertising:0,promoObjects:0,promoUnits:0,promoRevenue:0,promoCost:0,discount:0});
+export const serviceStats=()=>({selfServed:0,selfRevenue:0,queueLost:0,waitTicks:0,transfers:0,
+  retailUnits:0,retailPacks:0,autoUnits:0,stockMiss:0,fixtureResale:0});
+export const retailStats=()=>({...serviceStats(),turnedAway:0,advertising:0,promoObjects:0,promoUnits:0,promoRevenue:0,promoCost:0,discount:0});
 export function ledger(day) {
   return {...directions(),...retailStats(),day, ranchInvestments:0, resale:0, consumedFeed:0, revenue:0, purchases:0, investments:0, orchardInvestments:0, fruitRevenue:0, cogs:0, waste:0, discarded:0,
     visitors:0, served:0, lost:0, sold:{}, demand:{}, missed:{}, changeError:0};

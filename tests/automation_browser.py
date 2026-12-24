@@ -171,7 +171,7 @@ def exercise(browser, url):
         p.locator('.conveyor .item').first.tap()
     p.locator('.terminal').tap()
     current=state(p)
-    assert current['version']==11 and current['cash']==legacy['cash']+24
+    assert current['version']==12 and current['cash']==legacy['cash']+24
     assert current['stats']['served']==legacy['stats']['served']+1
     assert current['contracts']==legacy['contracts']
     p.reload()

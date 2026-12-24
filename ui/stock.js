@@ -120,7 +120,8 @@ function shelfList(s,page=0) {
   return pagination+(problem?'<small>'+problem+'</small>':'')+group(false,'Не установлено')+group(true,'В торговом зале');
 }
 export function shelves(s,page=0) {
-  return modal('Витрины',shelfList(s,page)+`<div class="actions">${btn('category:trade','Каталог','primary')}</div>`);
+  return modal('Витрины','<div class="actions">'+btn('distribution','Выкладка','primary')+btn('lanes','Кассы','soft')+
+    (s.fixtures.some(f=>f.cell===null)?btn('unused','Продажа','soft',disabled(!!rebuildIssue(s))):'')+'</div>'+shelfList(s,page)+`<div class="actions">${btn('category:trade','Каталог','primary')}</div>`);
 }
 export function fixtureView(s,ui) {
   const part=section(s,ui.part),f=owner(s,ui.part),spec=fixtures[f.type];
@@ -139,9 +140,10 @@ export function fixtureView(s,ui) {
     '<small>Выберите товар внизу или перетащите его в секцию</small>';
   return `<section class="display-page">
     <div class="display-head">${btn('leaveFixture',icon('arrow'),'soft reverse','title="Назад"')}
-      <h2>${spec.name}</h2>${part.lots.length?btn('promo',part.promo?'−'+part.promo.percent+'%':'Акция','soft'):''}</div>
+      <h2>${spec.name}</h2>${btn('sectionPlan:'+part.id,icon('settings'),'soft','title="Назначение секции" aria-label="Назначение секции"')}${part.lots.length?btn('promo',part.promo?'−'+part.promo.percent+'%':'Акция','soft'):''}</div>
     <div class="showcase">${display(f,s,true,ui.part)}</div>
-    <div class="part-actions">${transfer}</div>
+    <div class="part-actions">${s.retail.plans[part.id]?btn('sectionPlan:'+part.id,icon(products[s.retail.plans[part.id].product].icon)+
+      products[s.retail.plans[part.id].product].name+' · '+s.retail.plans[part.id].target+'%'+(s.retail.plans[part.id].auto?' ↻':''),'soft plan-chip'):''}${transfer}</div>
     <div class="stock-tray"><div class="tray-head">
       ${storeKeys(s).map(k=>btn('source:'+k,icon(k==='store'?'crate':k==='cold'?'fridge':k)+storeNames[k],key===k?'primary':'soft')).join('')}
       <label>Шт. <input id="units" type="number" min="1" max="${part.capacity}" inputmode="numeric" value="${ui.units}" ${disabled(ui.fill)}></label>

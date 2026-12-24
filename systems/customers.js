@@ -1,3 +1,5 @@
+import { laneOf, enqueue, rebalance } from './terminals.js';
+import { stockIndex, supply } from './retail.js';
 import { offer } from './promotions.js';
 import { eventAt } from './calendar.js';
 import { visitors as cfg, profiles, time } from '../data/balance.js';
@@ -9,7 +11,8 @@ import { access, navigation, owner, entrance, threshold, serviceCell } from './s
 import { offerings, assortment, acceptance, budgets, traffic, buyerProfiles, popularity, missed } from './demand.js';
 import { nextID, rand, roll, between, pick, sum, clamp, log } from './utils.js';
 
-const line=s=>s.customers.filter(c=>c.ticket).sort((a,b)=>a.ticket-b.ticket);
+const line=s=>s.customers.filter(c=>c.ticket && !laneOf(s,c))
+  .sort((a,b)=>Number(!!b.scanned)-Number(!!a.scanned)||a.ticket-b.ticket);
 export const queue=s=>line(s).filter(c=>c.stage==='queue');
 export const total=c=>sum(c.basket,l=>l.price);
 export function queueHead(s) {
@@ -73,6 +76,10 @@ function request(s,c,product,substitute=false) {
 function refuse(s,c,reason) {
   const r=c.request;
   missed(s,r.product,reason,r.remaining);
+  if(reason==='short'||reason==='missing') {
+    const stock=supply(stockIndex(s).get(r.product));
+    s.stats.stockMiss+=Math.max(0,r.remaining-stock)*units(r.product);
+  }
   c.satisfaction-=cfg.missed;
   c.request=null;
   c.target=null;
@@ -98,7 +105,10 @@ function choose(s,c,p) {
   else if(total(c)+price>c.budget) refuse(s,c,'budget');
 }
 export function depart(s,c,paid) {
+  const lane=laneOf(s,c);
+  if(lane) lane.line.splice(lane.line.indexOf(c.id),1);
   if(!paid) {
+    if(c.ticket) s.stats.queueLost++;
     for(const l of c.basket) {
       settleUnit(s,l,false);
       missed(s,l.product,'wait',1);
@@ -110,6 +120,7 @@ export function depart(s,c,paid) {
   const score=c.satisfaction-cfg.wait*(1-c.left/c.patience)-cfg.dirt*(1-cleanliness(s)/100);
   s.rating=clamp(s.rating+(score-cfg.neutral)*cfg.reputationStep,1,5);
   Object.assign(c,{stage:'exit',ticket:0,basket:[],scanned:0,change:[],tender:0,request:null,target:null});
+  if(lane && !paid) rebalance(s);
 }
 function step(s,c,goal,nav) {
   let next=nav.towards(c.cell,goal);
@@ -135,6 +146,7 @@ function search(s,c,nav,displays) {
       }
       c.stage='walk';
       c.ticket=nextID(s);
+      enqueue(s,c);
       return;
     }
     request(s,c,c.wants[c.cursor++]);
@@ -158,6 +170,7 @@ function search(s,c,nav,displays) {
   if(step(s,c,target,nav) && --c.browse<=0) choose(s,c,p);
 }
 export function visit(s) {
+  rebalance(s);
   const displays=new Map();
   for(const p of offerings(s)) {
     if(!displays.has(p.product)) displays.set(p.product,[]);
@@ -170,9 +183,11 @@ export function visit(s) {
       case 'search': search(s,c,nav,displays);break;
       case 'walk':
       case 'queue': {
-        const index=waiting.indexOf(c);
-        if(step(s,c,positions[Math.min(index,positions.length-1)],nav)) c.stage='queue';
-        if(c.stage==='queue' && --c.left<=0) depart(s,c,false);
+        const lane=laneOf(s,c);
+        const first=lane?.line[0]===c.id;
+        const goal=lane?threshold(s):positions[Math.min(waiting.indexOf(c),positions.length-1)];
+        if(step(s,c,goal,nav)) c.stage='queue';
+        if(c.stage==='queue' && !first && --c.left<=0) depart(s,c,false);
         break;
       }
       case 'exit':

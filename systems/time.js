@@ -1,3 +1,5 @@
+import { serveTerminals } from './checkout.js';
+import { autoRefill } from './retail.js';
 import { refreshContracts } from './contracts.js';
 import { expireOutputs } from './factory.js';
 import { runRobot } from './cleaning.js';
@@ -25,6 +27,7 @@ export function clock(s) {
 }
 export function open(s) {
   check(s.phase==='prep','Сегодня магазин уже открывался');
+  autoRefill(s,true);
   s.phase='open';
   s.nextArrival=time.firstArrival;
 }
@@ -39,6 +42,8 @@ export const ticking = s => !s.paused && (s.phase==='open' || s.customers.length
 export function tick(s) {
   if (!ticking(s)) return;
   visit(s);
+  serveTerminals(s);
+  autoRefill(s);
   runRobot(s,s.phase==='closing');
   if (s.phase!=='open') return;
   s.elapsed++;
@@ -70,6 +75,7 @@ export function nextDay(s) {
   s.elapsed=0;
   s.nextArrival=time.firstArrival;
   s.stats=ledger(s.day);
+  for(const t of s.terminals) {t.served=0;t.revenue=0;}
   grow(s);
   growTrees(s);
   expire(s);
@@ -77,6 +83,7 @@ export function nextDay(s) {
   expireOutputs(s);
   deliver(s);
   prepareFarm(s);
+  autoRefill(s,true);
   updateMarket(s);
   refreshContracts(s);
   const ready = s.beds.filter(ripe).length;

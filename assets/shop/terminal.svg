@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180" stroke-linejoin="round" stroke-linecap="round">
+<linearGradient id="case" x2="0" y2="100%"><stop offset="0.00" stop-color="#fff9d1"/><stop offset="0.50" stop-color="#c3d6c6"/><stop offset="1.00" stop-color="#67928b"/></linearGradient>
+<rect x="14" y="147" width="132" height="22" rx="10" fill="#364c50" stroke="#412b23" stroke-width="6"/>
+<rect x="32" y="59" width="96" height="98" rx="10" fill="url(#case)" stroke="#423233" stroke-width="7"/>
+<rect x="22" y="9" width="116" height="85" rx="12" fill="#488788" stroke="#372e33" stroke-width="8"/>
+<rect x="33" y="19" width="94" height="58" rx="8" fill="#143846" stroke="none" stroke-width="0"/>
+<path d="M55 48l14 13 32-29" fill="none" stroke="#97f4b7" stroke-width="9"/>
+<rect x="10" y="90" width="140" height="21" rx="6" fill="url(#case)" stroke="#3c3332" stroke-width="6"/>
+<rect x="50" y="93" width="60" height="13" rx="5" fill="#cd5846" stroke="#4b2d26" stroke-width="4"/>
+<rect x="51" y="122" width="56" height="16" rx="5" fill="#304554" stroke="none" stroke-width="0"/>
+<path d="M62 130h26" fill="none" stroke="#f7dda4" stroke-width="5"/>
+
+</svg>

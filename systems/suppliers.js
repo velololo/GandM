@@ -35,7 +35,7 @@ export function deliver(s) {
   for (const {item,quantity,unit} of s.orders) {
     if(species[item]) {
       for(let i=0;i<quantity;i++) admit(s,item,unit);
-    } else if (catalogue[item].max) install(s,item,quantity);
+    } else if (catalogue[item].max) install(s,item,quantity,unit);
     else giveSupply(s,item,quantity,unit);
     log(s, `Доставка · ${catalogue[item].name} × ${quantity}`);
   }

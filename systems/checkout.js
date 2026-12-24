@@ -1,3 +1,5 @@
+import { threshold } from './shop.js';
+import { guests, duration, rebalance } from './terminals.js';
 import { products, units } from '../data/products.js';
 import { visitors } from '../data/balance.js';
 import { check, sum } from './utils.js';
@@ -18,6 +20,7 @@ export function scan(s,{id,index,unit}) {
   check(Number.isInteger(index) && index>=c.scanned && index<c.basket.length, 'Товар уже отсканирован');
   // Keep the scanned items together at the front of the basket.
   c.basket.splice(c.scanned,0,...c.basket.splice(index,1));
+  if(!c.scanned) c.waited=c.patience-c.left;
   c.scanned++;
   if(s.gear.autoTill && c.method==='cash' && c.scanned===c.basket.length) {
     let left=due(c);
@@ -44,8 +47,13 @@ export function pay(s,{id}) {
   const difference = c.method === 'cash' ? due(c)-changeGiven(c) : 0;
   check(!s.gear.autoTill || !difference);
   if (difference) c.satisfaction -= visitors.error;
+  return complete(s,c,difference);
+}
+function complete(s,c,difference,terminal) {
   let cost = 0;
   for (const line of c.basket) {
+    s.stats.retailUnits+=units(line.product);
+    if(units(line.product)>1) s.stats.retailPacks++;
     const basis=settleUnit(s,line,true);
     cost+=basis;
     if(line.regular>line.price) {
@@ -60,6 +68,24 @@ export function pay(s,{id}) {
   }
   const amount = total(c)+difference;
   revenue(s,amount,cost,difference);
+  s.stats.waitTicks+=c.waited??(c.patience-c.left);
+  if(terminal) {
+    terminal.served++;
+    terminal.revenue+=amount*100;
+    s.stats.selfServed++;
+    s.stats.selfRevenue+=amount*100;
+  }
   depart(s,c,true);
   return `+${amount} ₽ · ${difference ? 'Ошибка сдачи, репутация снижена' : 'Покупка оплачена'}`;
+}
+
+export function serveTerminals(s) {
+  for(const t of s.terminals) {
+    const c=guests(s,t)[0];
+    if(!c || c.stage!=='queue' || c.cell!==threshold(s)) continue;
+    if(++t.elapsed<duration(c)) continue;
+    complete(s,c,0,t);
+    t.elapsed=0;
+  }
+  rebalance(s);
 }

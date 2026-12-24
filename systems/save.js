@@ -27,12 +27,16 @@ import { changeGiven } from './checkout.js';
 import { stains, pattern } from './cleaning.js';
 import { positive } from './utils.js';
 
-import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8, migrateV9, migrateV10 } from './migrations.js';
+import { intervals, orders } from './retail.js';
+import { laneCapacity, duration } from './terminals.js';
+import { validPlan } from './shop.js';
+import { migrateV11, migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8, migrateV9, migrateV10 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  11: migrateV11,
   10: migrateV10,
   9: migrateV9,
   8: migrateV8,
@@ -182,7 +186,7 @@ export function validate(s) {
   }
   verify(s.columns===start.columns+s.levels.widen && s.rows*s.columns<=hall.maxArea &&
     s.rows===start.rows+s.levels.room*upgrades.room.amount && !('register' in s) &&
-    list(s.fixtures) && s.gear.shelf>0 && validLayout(s));
+    list(s.fixtures) && validLayout(s));
   for (const id of Object.keys(fixtures)) {
     verify(s.fixtures.filter(f=>f.type===id).length===s.gear[id]);
   }
@@ -217,6 +221,7 @@ export function validate(s) {
   const sectionIDs=new Set();
   for(const f of s.fixtures) {
     unique(f.id);
+    verify(f.paid===undefined || validCost(f.paid));
     verify(known(fixtures,f.type) && (f.cell===null || nat(f.cell)));
     const spec=fixtures[f.type];
     verify(list(f.sections) && f.sections.length===spec.sections.length);
@@ -235,6 +240,7 @@ export function validate(s) {
       inventory(p.id,p.lots,p);
     });
   }
+  checkRetail(s,unique);
   const floor=reachable(s);
   verify(s.robot===null || (s.gear.robot && floor.has(s.robot)));
   verify(list(s.dirt,visitors.dirtLimit));
@@ -257,6 +263,7 @@ export function validate(s) {
     verify(nat(c.cell) && (floor.has(c.cell) ||
       (c.stage!=='search' && c.cell===threshold(s) ||
        (paying || c.stage==='exit') && c.cell===serviceCell(s))));
+    if(c.waited!==undefined) verify(nat(c.waited) && c.waited<=c.patience-c.left);
     if(paying) unique(c.ticket);
     else verify(c.ticket===0);
     verify((paying || !c.scanned) && nat(c.cursor) && c.cursor<=c.wants.length && bool(c.tracked) &&
@@ -465,4 +472,40 @@ function checkContracts(s,unique,inventory) {
     verify(o.lots.every(l=>l.reserved===0 && o.lines.some(line=>line.product===l.product)));
     inventory('dispatch',o.lots,null,Number.MAX_SAFE_INTEGER);
   }
+}
+
+function checkRetail(s,unique) {
+  const r=s.retail;
+  verify(map(r) && map(r.plans) && map(r.minimum) && map(r.cursors) &&
+    [r.enabled,r.afterClose,r.labels,r.bag].every(bool) && (!r.enabled || s.gear.autoStock) &&
+    intervals.includes(r.interval) && orders.includes(r.order) && nat(r.countdown) &&
+    r.countdown<=r.interval && nat(r.last));
+  const parts=new Map(s.fixtures.flatMap(f=>f.sections.map(p=>[String(p.id),{p,f}])));
+  for(const [id,a] of Object.entries(r.plans)) {
+    const row=parts.get(id);
+    verify(row && map(a) && validPlan(s,row.f,row.p,a));
+  }
+  for(const [id,n] of Object.entries(r.minimum)) verify(known(s.market.goods,id) && nat(n));
+  const cursor=k=>/^[012]-/.test(k) && known(s.market.goods,k.slice(2));
+  for(const [key,v] of Object.entries(r.cursors))
+    verify(/^[012]$/.test(key)?typeof v==='string' && cursor(v):cursor(key) && positive(v));
+  verify(list(s.terminals) && s.terminals.length===s.gear.kiosk && list(s.customers));
+  const assigned=new Set();
+  let served=0,revenue=0;
+  for(const t of s.terminals) {
+    unique(t.id);
+    verify(validCost(t.paid) && bool(t.enabled) && nat(t.elapsed) && validCost(t.served) &&
+      validCost(t.revenue) && list(t.line,laneCapacity) && (t.enabled || t.line.length<=Number(!!t.elapsed)));
+    for(const id of t.line) {
+      const c=s.customers.find(x=>x.id===id);
+      verify(c && !assigned.has(id) && !c.scanned && ['queue','walk'].includes(c.stage));
+      assigned.add(id);
+    }
+    const head=s.customers.find(c=>c.id===t.line[0]);
+    if(t.elapsed) verify(head && head.stage==='queue' && head.cell===threshold(s) && t.elapsed<duration(head));
+    served+=t.served;
+    revenue+=t.revenue;
+  }
+  verify(served===s.stats.selfServed && revenue===s.stats.selfRevenue && served<=s.stats.served &&
+    revenue<=s.stats.revenue && s.stats.fixtureResale<=s.stats.resale);
 }
