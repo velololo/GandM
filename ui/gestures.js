@@ -26,6 +26,7 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     cancelAnimationFrame(raf);
     raf=0;
     ghost?.remove();
+    $('.drop-plot')?.classList.remove('drop-plot');
     screen.classList.remove('carrying');
     ghost=null;
     pending=[];
@@ -73,13 +74,16 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     const stall=e.target.closest('.stall[data-animal]');
     const key=stall && currentArea(ui).tool==='clean'?'touch:'+stall.dataset.animal+':clean':e.target.closest('button')?.dataset.action;
     const area=currentArea(ui);
-    const action=key==='zones'||key==='contracts'||key==='go:register'?'tap':scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
+    const layout=ui.mode==='layout' && /^(bed|site|yard|workshop):/.test(key);
+    const action=layout?'layout':key==='zones'||key==='contracts'||key==='go:register'?'tap':scene?ui.page==='garden'?'farm':area.tool==='rebuild'?'rebuild':area.tool==='cursor'?'tap':'clean':'object';
     const pan=scene && (area.pan || (action==='farm' && area.tool==='yard') || (action==='farm'&&!key) || (['tap','rebuild'].includes(action)&&!key));
     const tool=area?.tool;
     hand={key,tool,mode:pan?'pan':action,first:p,last:p,seen:new Set(),moved:false,hit:false,
       html:scene?'':target.querySelector('.pixel,.currency')?.outerHTML,
       rect:scene?$('.board').getBoundingClientRect():null,rows:state.rows,columns:state.columns,
       path:[p],start:performance.now()};
+    if(ui.mode==='assign' && hand.mode==='farm') hand.html=icon(ui.paint||'close');
+    if(hand.mode==='layout') hand.html=icon('rebuild');
     if(hand.mode==='rebuild') {
       hand.previous=ui.moving;
       hand.grip=grab(state,ui.moving,Number(key.split(':')[1]));
@@ -151,6 +155,11 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
       const cell=col<0 || col>=width || row<0 || row>=hand.rows || x>=width || y>=hand.rows?-1:row*width+col;
       return movePreview({...selected,cell});
     }
+    if(hand.mode==='layout') {
+      $('.drop-plot')?.classList.remove('drop-plot');
+      at(p)?.closest('.board>button')?.classList.add('drop-plot');
+      return cursor();
+    }
     if(hand.mode==='tap') return;
     if(hand.mode==='farm'||hand.mode==='clean') {
       if(hand.trash) screen.classList.add('carrying');
@@ -180,6 +189,11 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
       if(!h) return stop();
       if(!$('dialog[open]')) {
         const drop=at(h.last);
+        if(h.mode==='layout') {
+          const key=drop?.closest('.board>button')?.dataset.action;
+          if(!h.moved) run(h.key);
+          else if(key && key!==h.key) run('dragPlot:'+h.key.split(':')[1]+':'+key.split(':')[1]);
+        }
         if((h.mode==='farm'||h.mode==='pan') && !h.moved && /^(bed|site):/.test(h.key)) work(Number(h.key.split(':')[1]),h);
         if(!h.moved && (h.mode==='farm'||(h.mode==='pan'&&!currentArea(data().ui).pan)) && /^(workshop|station|yard|touch|category|process):/.test(h.key)) run(h.key);
         if(h.trash && (!h.moved || drop?.closest('[data-action="tool:hand"]')))

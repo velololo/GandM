@@ -243,7 +243,7 @@ export function previewLines(s,ui) {
 }
 export function bulkTake(s,ui) {
   const jobs=s.factory.batches.filter(b=>b.house===ui.houseId && !daysLeft(s,b)).sort((a,b)=>a.slot-b.slot);
-  return modal('Готовые партии',jobs.length?'<label>Куда забрать <select id="bulkTo">'+storageOptions(s,true)+'</select></label>'+
+  return modal('Готовые партии',jobs.length?'<label>Куда забрать <select id="bulkTo"><option value="">По настройкам</option>'+storageOptions(s,true)+'</select></label>'+
     '<small>Собираются только целые партии. Готовый корм попадёт в припасы.</small>'+
     '<div class="batch-options">'+jobs.map(b=>'<label class="batch-choice"><input type="checkbox" value="'+b.id+'"> №'+(b.slot+1)+' '+
       b.outputs.map(l=>outputIcon(l.item)+' × '+l.quantity).join(' ')+'</label>').join('')+'</div>'+

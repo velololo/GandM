@@ -6,12 +6,12 @@ import { nextDay, open, tick, ticking } from '../systems/time.js';
 import { upgrade, install, upgradeLimit } from '../systems/progression.js';
 import { order } from '../systems/suppliers.js';
 import { stock, transferStock } from '../systems/inventory.js';
-import { collectLines, expandMachine, installMachine } from '../systems/factory.js';
+import { expandMachine, installMachine } from '../systems/factory.js';
 import { lineCount } from '../data/factory.js';
 import { limits } from '../data/scale.js';
 import { visitors, toolPaths } from '../data/balance.js';
 import { readyCount, build, expandHouse } from '../systems/ranch.js';
-import { selectZone, harvestZone, collectAnimals, zoneCount } from '../systems/zones.js';
+import { route, collectBulk } from '../systems/management.js';
 import { ripe } from '../systems/farming.js';
 import { fruitReady } from '../systems/orchard.js';
 import { roomFor, used } from '../systems/storage.js';
@@ -80,13 +80,16 @@ function workingFarm() {
     lines:sum(s.factory.machines,lineCount),jobs:s.factory.batches.length,...restore(s)});
   const days=[],shifts=[],restores=[],ledgers=[];
   let offers=0,large=0,harvested=0,animalUnits=0;
+  for(const item of ['harvester','milker','eggCollector']) order(s,{item,quantity:1});
+  for(const area of ['garden','orchard','factory','ranch']) route(s,{area,item:'to',to:'store'});
+  route(s,{area:'ranch',item:'cowMilk',to:'cold'});
   transferStock(s,{from:'cold',to:'store'});
   for(let day=1;day<=8;day++) {
     days.push(ms(()=>nextDay(s)));
     assert.ok(s.ranch.animals.every(a=>a.mood===100));
     if(day===1) {
       const collectMs=ms(()=>{
-        for(const m of s.factory.machines.slice(0,20)) collectLines(s,{house:m.id,to:'store'});
+        collectBulk(s,{area:'factory'});
       });
       assert.equal(s.factory.batches.length,0);
       console.log('320 jobs',{collectMs});
@@ -95,15 +98,11 @@ function workingFarm() {
       const ready=area==='garden'?s.beds.every(ripe):s.orchard.every(fruitReady);
       if(!ready) continue;
       const before=used(s.store);
-      for(let page=0;page<zoneCount(s,area);page++) {
-        selectZone(s,{area,page});
-        harvestZone(s,{area,to:'store'});
-      }
+      collectBulk(s,{area,all:true});
       harvested+=used(s.store)-before;
     }
     animalUnits+=sum(s.ranch.animals,readyCount);
-    collectAnimals(s,{tool:'gather',to:'store'});
-    for(let i=0;i<3;i++) collectAnimals(s,{tool:'milk',to:'cold'});
+    collectBulk(s,{area:'ranch'});
     assert.equal(sum(s.ranch.animals,readyCount),0);
     const plan=commitments(s);
     for(const o of s.contracts.filter(o=>o.status==='offer' && o.day===s.day)) {

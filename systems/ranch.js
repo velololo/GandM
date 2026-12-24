@@ -110,7 +110,7 @@ export function finishRanchDay(s) {
     for(const key of ['dirt','litter']) a[key]=a[key].map(n=>Math.min(husbandry.dirtLimit,n+t.dirt));
   }
 }
-function collectLots(s,a,to='bag') {
+export function collectLots(s,a,to='bag') {
   const n=readyCount(a),product=species[a.type].product;
   check(n && inventories.includes(to) && free(s,to)>=n,'Освободите место для сбора · нужно '+n);
   for(const l of a.lots) put(s,to,product,l.day,l.quantity,l.cost);

@@ -1,3 +1,4 @@
+import { modeBar } from './management.js';
 import { zoneItems, zoneCount, zonePage, zoneName } from '../systems/zones.js';
 import { escape } from './common.js';
 import { workshops, productionFloor, machineBar } from './factory.js';
@@ -76,10 +77,11 @@ export function hud(s,ui) {
 }
 export function bedView(b,i) {
   const c=crops[b.crop],ready=ripe(b);
-  const label=`Грядка ${i+1} · ${c?c.name+' · ':''}${stage(b)}`;
+  const label=`Грядка ${i+1} · ${c?c.name+' · ':''}${stage(b)}`+(b.assigned?' · далее '+crops[b.assigned].name:'');
   const phase=ready?'ripe':b.growth===0?'sown':b.growth<c.days/2?'new':'growing';
   const sprout=['sugarBeet','wheat'].includes(c?.id)?icon(c.stages[ready?2:b.growth?1:0]):ready?icon(c.stages[2]):!b.growth?'<i class="grain"></i>':icon('sprout');
   return btn('bed:'+i,`<span class="soil"></span><span class="sign">${i+1}</span>
+    ${b.assigned?icon(b.assigned,'assignment'+(c?' future':'')):''}
     ${c?`<span class="plants ${phase}">${sprout.repeat(6)}</span>
       <span class="crop-label">${icon(ready?'check':thirsty(b)?'drop':c.id)}<span class="crop-text">${c.name} ${b.growth}/${c.days}</span>${b.fed?icon('feed'):''}</span>`:
       !b.tilled?icon('plus','cross'):''}`,
@@ -87,6 +89,7 @@ export function bedView(b,i) {
     `title="${label}" aria-label="${label}"`);
 }
 export function tools(s,ui) {
+  if(ui.mode) return modeBar(ui);
   const shop=ui.page==='shop';
   if(shop && ui.areas.shop.tool==='rebuild') return rebuildBar(s,ui.moving);
   const stock=trees[ui.species]?.stock;
@@ -251,9 +254,9 @@ export function scene(s,ui) {
   const roomName=id==='workroom'?machines[machine(s,ui.houseId).type].name:buildings[id]?.name;
   const zones=spec.label?zoneCount(s,id):0;
   const page=zones?zonePage(s,id):0;
-  const flag=zones>1?btn('zones',icon(id)+'<span>'+escape(zoneName(s,id,page))+'</span> · '+(page+1)+'/'+zones+' ▾','zone-switch'):'';
+  const flag=zones===1?btn('zones',icon(id)+'Управление ▾','zone-switch'):zones>1?btn('zones',icon(id)+'<span>'+escape(zoneName(s,id,page))+'</span> · '+(page+1)+'/'+zones+' ▾','zone-switch'):'';
   const boardButton=id==='shop'?'<div class="wall-tools">'+btn('calendar',icon('calendar')+'<b>'+dateOf(s.day).date+'</b>','calendar','aria-label="Календарь"')+btn('contracts','<i></i>Опт<b class="order-count"></b>','order-board','title="Оптовые заказы"')+'</div>':'';
-  return `<section class="scene ${id}${s.gear.irrigation?' irrigated':''}">
+  return `<section class="scene ${id} ${ui.mode||''}${s.management.showAssignments?'':' hide-assignments'}${s.gear.irrigation?' irrigated':''}">
     <div class="viewport"><div class="world">
       <div class="scenery" style="--cut:${spec.edge};--rim-cut:${spec.foot}">
         <div class="surface"></div><div class="horizon"></div><div class="edge"></div>

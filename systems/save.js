@@ -1,3 +1,6 @@
+import { areas, routeProducts } from './management.js';
+import { resources, groups, validTarget } from './restock.js';
+import { unlocked } from './farming.js';
 import { limits, zoneSizes } from '../data/scale.js';
 import { zoneCount } from './zones.js';
 import { bedCount } from './progression.js';
@@ -17,19 +20,20 @@ import { products, quoted } from '../data/products.js';
 import { catalogue } from '../data/suppliers.js';
 import { defaults, VERSION } from './engine.js';
 import { validLayout, serviceCell, threshold, reachable, fits } from './shop.js';
-import { used, objects, capacity } from './storage.js';
+import { used, objects, capacity, storeKeys } from './storage.js';
 import { ledger } from './economy.js';
 import { total } from './customers.js';
 import { changeGiven } from './checkout.js';
 import { stains, pattern } from './cleaning.js';
 import { positive } from './utils.js';
 
-import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8, migrateV9 } from './migrations.js';
+import { migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8, migrateV9, migrateV10 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  10: migrateV10,
   9: migrateV9,
   8: migrateV8,
   7: migrateV7,
@@ -116,6 +120,17 @@ export function validate(s) {
   for (const [registry,levels] of [[upgrades,s.levels],[equipment,s.gear]]) {
     for (const [id,item] of Object.entries(registry)) verify(nat(levels[id]) && levels[id]<=item.max);
   }
+  const m=s.management;
+  verify(map(m) && bool(m.showAssignments) && map(m.routes));
+  for(const [values,allowed,valid] of [[m.targets,resources,validTarget],[m.disabled,resources,bool],[m.paused,groups,bool]])
+    verify(map(values) && Object.entries(values).every(([k,v])=>allowed.includes(k) && valid(v)));
+  const keys=storeKeys(s);
+  for(const area of areas) {
+    const r=m.routes[area];
+    verify(map(r) && keys.includes(r.to) && (r.fallback==='' || keys.includes(r.fallback)) && map(r.goods));
+    const goods=new Set(routeProducts(area).map(p=>p.id));
+    verify(Object.entries(r.goods).every(([k,v])=>goods.has(k) && keys.includes(v)));
+  }
   checkOrchard(s);
   verify(siteLimit(s)<=limits.orchard);
   verify(typeof s.market.label==='string');
@@ -133,6 +148,7 @@ export function validate(s) {
   verify(list(s.beds,limits.garden) && s.beds.length===bedCount(s));
   for (const b of s.beds) {
     verify(bool(b.tilled) && bool(b.fed) && nat(b.growth) && nat(b.water) && nat(b.cycles) && validCost(b.cost));
+    if ('assigned' in b) verify(known(crops,b.assigned) && unlocked(s,crops[b.assigned]));
     if (b.crop===null) verify(!(b.growth || b.water || b.fed || b.cost || b.cycles));
     else verify(b.tilled && known(crops,b.crop) && b.growth<=crops[b.crop].days &&
       b.water<=crops[b.crop].water && b.cycles<=crops[b.crop].repeat);

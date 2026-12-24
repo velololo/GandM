@@ -1,10 +1,15 @@
-import { equipment } from '../../data/equipment.js';
+import { equipment, bulkTools } from '../../data/equipment.js';
 import { directions, retailStats } from '../../systems/economy.js';
 import { factoryUpgrades, materials } from '../../data/factory.js';
 import { ranchUpgrades, feeds, species } from '../../data/ranch.js';
 
-// Strip exactly the fields introduced in schemas 6 through 10 for legacy snapshot comparisons.
+// Strip exactly the fields introduced in schemas 6 through 11 for legacy snapshot comparisons.
 export function projectV5(s,old) {
+  delete s.management;
+  for(const id of Object.keys(bulkTools)) {
+    delete s.gear[id];
+    delete s.market.supplies[id];
+  }
   delete s.calendar;
   delete s.shiftSeconds;
   delete s.gear.autoTill;

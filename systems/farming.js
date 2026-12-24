@@ -23,6 +23,11 @@ export function farm(s, {index, tool, seed, to}) {
   const bed = s.beds[index];
   check(bed);
   switch (tool) {
+    case 'assign':
+      check(seed===null || (Object.hasOwn(crops,seed) && unlocked(s,crops[seed])),'Культура ещё не открыта');
+      if(seed) bed.assigned=seed;
+      else delete bed.assigned;
+      break;
     case 'hoe':
       check(!bed.tilled, 'Грядка уже подготовлена');
       bed.tilled = true;
@@ -44,6 +49,7 @@ export function farm(s, {index, tool, seed, to}) {
       collect(s,bed,bed.crop,count,to);
       const again = bed.cycles < c.repeat;
       s.beds[index] = again ? {...emptyBed(true),crop:c.id,cycles:bed.cycles+1} : emptyBed();
+      if(bed.assigned) s.beds[index].assigned=bed.assigned;
       if(again) irrigateBed(s,s.beds[index]);
       return `+${count} · ${c.name}`;
     }
@@ -51,6 +57,7 @@ export function farm(s, {index, tool, seed, to}) {
       check(bed.tilled, 'Грядка уже пустая');
       writeOff(s, bed.cost);
       s.beds[index] = emptyBed();
+      if(bed.assigned) s.beds[index].assigned=bed.assigned;
       break;
     default: check(false);
   }

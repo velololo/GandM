@@ -1,4 +1,6 @@
-import { selectZone, harvestZone, collectAnimals } from './zones.js';
+import { management, assignZone, showAssignments, route, cultivate, collectBulk, movePlot } from './management.js';
+import { planStock, payPlan } from './restock.js';
+import { selectZone } from './zones.js';
 import { transferStock } from './inventory.js';
 import { contract } from './contracts.js';
 import { emptyFactory, expandMachine, startLines, collectLines, installMachine, startJob, collectJob, unpack } from './factory.js';
@@ -25,13 +27,13 @@ import { tend } from './orchard.js';
 import { calendar } from './calendar.js';
 import { advertise, promote } from './promotions.js';
 
-export const VERSION = 10;
+export const VERSION = 11;
 export const defaults = {scale:1, speed:1, volume:0.35, animations:true, theme:'light', background:'farm'};
 const zeroes = registry => Object.fromEntries(Object.keys(registry).map(id=>[id,0]));
 
 export function createGame(seed = Math.floor(Math.random()*2**32)) {
   const s = {
-    version:VERSION, calendar:calendar(), rng:seed, sequence:0, settings:{...defaults},
+    version:VERSION, management:management(), calendar:calendar(), rng:seed, sequence:0, settings:{...defaults},
     day:start.day, shiftSeconds:time.shiftSeconds, phase:'prep', elapsed:0, nextArrival:time.firstArrival, paused:false,
     cash:start.cash, rating:start.rating, turnover:0, aidDay:0,
     contracts:[], factory:emptyFactory(), ranch:emptyRanch(), orchard:[], beds:Array.from({length:start.beds},()=>emptyBed()), supplies:[],
@@ -47,7 +49,7 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
   return s;
 }
 
-export const commands = {setShift, advertise, promote, selectZone, harvestZone, collectAnimals, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
+export const commands = {setShift, advertise, promote, selectZone, assignZone, showAssignments, route, cultivate, collectBulk, movePlot, planStock, payPlan, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
   open, close, nextDay, scan, change, pay, scrub,
   pause(s) { s.paused = !s.paused; },
   configure(s,options) { Object.assign(s.settings, options); },

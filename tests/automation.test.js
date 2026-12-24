@@ -60,7 +60,7 @@ test('schema 7 moves an open cash receipt and next customer without touching mon
   for(const migrate of [migrateV3,migrateV4,migrateV5,migrateV6]) s=migrate(s);
   s.phase='open';
   const g=new Game(decode(JSON.stringify(s)));
-  assert.equal(g.state.version,10);
+  assert.equal(g.state.version,11);
   for(const e of [...s.history,s.stats]) Object.assign(e,retailStats());
   assert.equal(g.state.customers[0].cell,serviceCell(g.state));
   assert.equal(g.state.customers[1].cell,threshold(g.state));

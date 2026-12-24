@@ -1,6 +1,5 @@
-import { husbandry } from '../data/ranch.js';
-import { sum } from '../systems/utils.js';
-import { zoneAnimals, zoneItems, zoneCount, zonePage, zoneName } from '../systems/zones.js';
+import { managementPanel } from './management.js';
+import { zoneItems, zoneCount, zonePage, zoneName } from '../systems/zones.js';
 import { ripe } from '../systems/farming.js';
 import { fruitReady } from '../systems/orchard.js';
 import { houseById, readyCount, residents } from '../systems/ranch.js';
@@ -25,17 +24,7 @@ export function destinations(s,to) {
     storeKeys(s).map(k=>'<option value="'+k+'" '+(to===k?'selected':'')+'>'+storeNames[k]+' · '+free(s,k)+'</option>').join('')+
     '</select></label>';
 }
-function manualCollection(s,ui) {
-  const eggs=zoneAnimals(s,'gather'),milk=zoneAnimals(s,'milk');
-  if(!eggs.length && !milk.length) return '';
-  const count=list=>sum(list,readyCount);
-  const step=milk.length?Math.min(...milk.map(a=>a.steps))+1:0;
-  return destinations(s,ui.harvestTo)+'<div class="actions quick">'+
-    (eggs.length?btn('collectAnimals:gather','Собрать яйца · '+count(eggs),'primary'):'')+
-    (milk.length?btn('collectAnimals:milk','Доить · '+step+' / '+husbandry.milkSteps+' · молоко × '+count(milk),'primary'):'')+
-    '</div><small>Ручной сбор на текущем участке. Непоместившаяся продукция останется у животных.</small>';
-}
-export function zones(s,ui) {
+export function zones(s,ui,result='') {
   const id=ui.farmArea,page=zonePage(s,id),farm=id==='garden'||id==='orchard';
   const list=Array.from({length:zoneCount(s,id)},(_,i)=>{
     let ready=0,vacant=0,first=-1,empty=-1;
@@ -50,12 +39,13 @@ export function zones(s,ui) {
       (ready?btn('zone:'+i+':'+first,icon('check')+ready,'soft','title="К готовым"'):'')+
       (vacant?btn('zone:'+i+':'+empty,icon('plus')+vacant,'soft','title="К свободным"'):'')+'</div>';
   }).join('');
-  return modal(screens[id]+' · участки',
+  return modal(screens[id]+' · управление',
+    (result?'<b class="good">'+escape(result)+'</b>':'')+
+    managementPanel(s,ui)+
+    (!ui.mode && (farm || id==='ranch')?destinations(s,ui.harvestTo):'')+
     '<small>Галочка ведёт к готовой продукции. Плюс показывает свободные места или линии.</small>'+
     '<div class="zone-list">'+list+'</div>'+
     '<div class="actions"><input id="zoneName" maxlength="32" aria-label="Название текущего участка" value="'+
     escape(zoneName(s,id,page))+'">'+btn('renameZone','Назвать','soft')+'</div>'+
-    (id==='ranch'?manualCollection(s,ui):'')+
-    (farm?destinations(s,ui.harvestTo)+btn('harvestZone','Собрать созревшее на этом участке','primary'):'')+
     btn('category:'+(id==='factory'?'factory':id==='ranch'?'livestock':'farm'),'Расширить территорию','soft'));
 }

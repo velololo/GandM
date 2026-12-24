@@ -43,7 +43,18 @@ for(const [path,ids] of Object.entries(toolPaths)) {
       requires:category==='livestock'?'ranch':undefined,fixed:!['kit','sprinkler'].includes(id),...toolPrices[id]};
   }
 }
+export const bulkTools={
+  harvester:{name:'Сборщик урожая',icon:'basket',cost:2900,day:7,info:'Собрать зрелый урожай огорода и сада по участкам или целиком.'},
+  seeder:{name:'Сеялка',icon:'seeds',cost:2200,day:6,info:'Засеять подготовленные грядки по назначениям.'},
+  cultivator:{name:'Сеялка с культиватором',icon:'hoe',cost:1400,day:9,previous:'seeder',info:'При посеве автоматически готовит почву под доступные семена.'},
+  spreader:{name:'Разбрасыватель компоста',icon:'feed',cost:1800,day:7,info:'Удобрить растущие посадки в огороде и саду.'},
+  eggCollector:{name:'Яйцесборник',icon:'eggs',cost:2100,day:8,requires:'coop',info:'Собрать готовые яйца из всех курятников.'},
+  milker:{name:'Доильная установка',icon:'milk',cost:3500,day:9,requires:'barn',info:'Подоить коров и коз во всех хлевах, вместе или по отдельности.'},
+};
 export const equipment = {
+  ...Object.fromEntries(Object.entries(bulkTools).map(([id,t])=>[id,{
+    ...t,category:t.requires?'livestock':'garden',fixed:true,max:1,
+  }])),
   ...fixtures,
   rack:{name:'Стеллаж', icon:'crate', category:'storage', cost:640, capacity:48, max:limits.storageUnits, info:'Ещё 48 мест на складе.'},
   pallet:{name:'Палетный стеллаж',icon:'crate',category:'storage',cost:1680,fixed:true,day:5,capacity:240,

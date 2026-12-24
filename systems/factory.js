@@ -113,15 +113,20 @@ export function startJob(s,params) {
 export function outputAge(s,b,l) {
   return (l.age??0)+s.day-readyDay(b);
 }
-export function collectJob(s,{id,to='bag'}) {
+export function collectJob(s,{id,to='bag',routes={}}) {
   check(inventories.includes(to));
   const batch=s.factory.batches.find(b=>b.id===id);
   check(batch && !daysLeft(s,batch),'Партия ещё не готова');
-  const needed=sum(batch.outputs,l=>products[l.item]?l.quantity*volume(l.item):0);
-  check(free(s,to)>=needed,'Нужно свободных мест · '+needed);
+  const needed={};
+  for(const l of batch.outputs) if(products[l.item]) {
+    const key=routes[l.item]??to;
+    check(inventories.includes(key));
+    needed[key]=(needed[key]??0)+l.quantity*volume(l.item);
+  }
+  for(const [key,n] of Object.entries(needed)) check(free(s,key)>=n,'Нужно свободных мест · '+n);
   takeBatch(s,s.factory.batches,id);
   for(const l of batch.outputs) {
-    if(products[l.item]) put(s,to,l.item,l.day??readyDay(batch),l.quantity,l.cost,outputAge(s,batch,l),l.pack);
+    if(products[l.item]) put(s,routes[l.item]??to,l.item,l.day??readyDay(batch),l.quantity,l.cost,outputAge(s,batch,l),l.pack);
     else makeSupply(s,l.item,l.quantity,l.cost);
   }
   if(batch.outputs.some(l=>!products[l.item])) fillFeeders(s);

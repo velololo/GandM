@@ -15,7 +15,7 @@ import { farm } from '../../systems/farming.js';
 import { tend } from '../../systems/orchard.js';
 import { validate } from '../../systems/save.js';
 
-export function industrial(seed=52) {
+export function industrial(seed=52,goats=0) {
   const s=createGame(seed);
   s.settings.volume=0;
   while(s.day<16) nextDay(s);
@@ -46,9 +46,9 @@ export function industrial(seed=52) {
   }
   const construction=2000000-s.cash-spendLand;
   for(const path of Object.values(toolPaths)) for(const item of path) install(s,item,1);
-  for(const [item,quantity] of Object.entries({hen:160,cow:32,pig:8,grain:2400,hay:960,pigFeed:120,
+  for(const [item,quantity] of Object.entries({hen:160,cow:32-goats,goat:goats,pig:8,grain:2400,hay:960,pigFeed:120,
     pallet:80,coldRoom:32,bulkRack:20,bulkCooler:8,wheat:300,'sapling-apple':150,sack:1000}))
-    order(s,{item,quantity});
+    if(quantity) order(s,{item,quantity});
   nextDay(s);
   const delivered=2000000-s.cash-spendLand-construction;
   for(const [i,f] of s.fixtures.slice(1).entries()) place(s,{id:f.id,cell:64+Math.floor(i/14)*32+i%14});

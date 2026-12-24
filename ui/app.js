@@ -1,8 +1,12 @@
+import { assignments, routes, workPreview, collectionReport } from './management.js';
+import { collection } from '../systems/management.js';
+import { stockPlan, replenish, updateDraft } from './restock.js';
+import { supplyPlan } from '../systems/restock.js';
 import { calendarView, promoView, previewPromo } from './retail.js';
 import { unpackSpace } from '../systems/factory.js';
 import { market } from '../data/balance.js';
 import { zones } from './zones.js';
-import { zonePage } from '../systems/zones.js';
+import { territory, zonePage } from '../systems/zones.js';
 import { saveZoneCamera, loadCameras } from './areas.js';
 import { bulkLoad, previewLines, bulkTake, machineInfo } from './factory.js';
 import { quantityPicker, quantityCosts } from './pages.js';
@@ -110,6 +114,7 @@ function apply(action,params={},tone=490) {
   if (msg && action!=='stock') toast(msg);
   if (tone) beep(tone);
   persist();
+  return msg;
 }
 function show(html) {
   dialog.innerHTML=html;
@@ -151,7 +156,9 @@ function render(reset=false) {
     if(reset || !$('.scene.'+currentArea(ui).id)) {
       screen.innerHTML=scene(s,ui);
       patch($('.dock'),tools(s,ui));
+      if(ui.mode) $('.dock').style.height=ui.modeHeight+'px';
       layout(ui,true);
+      if(ui.mode==='layout') $('.board [data-action$=":'+ui.origin+'"]')?.classList.add('picked');
     }
     patch($('.dock'),tools(s,ui));
     if(ui.page==='shop') redrawShop();
@@ -193,6 +200,7 @@ function go(name) {
   exitRebuild();
   back();
   rememberCamera(ui);
+  ui.mode=ui.origin=null;
   ui.page=name;
   ui.part=ui.moving=ui.transferFrom=null;
   render(true);
@@ -229,6 +237,7 @@ function replace(state) {
   if (state.paused) resumePrompt();
 }
 function selectTool(name) {
+  if(ui.mode) return;
   if(name==='rebuild') {
     const issue=rebuildIssue(game.state);
     if(issue) return toast(issue,true);
@@ -261,6 +270,14 @@ function updatePlot(index) {
 function workPlot(index,stroke={}) {
   const spec=plots[ui.farmArea];
   const s=game.state,b=s[spec.rows][index],{tool,pan}=currentArea(ui);
+  if(ui.mode) {
+    if(ui.mode==='assign' && !pan) {
+      game.dispatch('farm',{index,tool:'assign',seed:ui.paint});
+      updatePlot(index);
+      stroke.changed=true;
+    }
+    return;
+  }
   if(pan) {
     if(ui.farmArea==='orchard') return show(siteInfo(b,index));
     const crop=crops[b.crop];
@@ -337,6 +354,20 @@ async function action(key) {
     back();
     render();
   };
+  if(ui.mode==='layout' && ['bed','site','yard','workshop','dragPlot'].includes(name)) {
+    if(currentArea(ui).pan) return;
+    const area=ui.farmArea,drag=name==='dragPlot';
+    const from=drag?id:ui.origin,to=drag?Number(b):id;
+    if(from==null) {
+      check(territory(s,area)[to]!=null,'Выберите установленную постройку');
+      ui.origin=to;
+    } else {
+      if(from!==to) apply('movePlot',{area,from,to});
+      ui.origin=null;
+    }
+    rememberCamera(ui);
+    return render(true);
+  }
   switch (name) {
     case 'back': return back();
     case 'go': return go(a);
@@ -352,9 +383,52 @@ async function action(key) {
       if(ui.page==='garden' && !ui.house) persist();
       rememberCamera(ui);
       ui.house=null;
+      ui.mode=ui.origin=null;
+      ui.all=false;
       ui.farmArea=a;
       render(true);
       return tip(area.pan?'pan':area.tool);
+    }
+    case 'scope': ui.all=a==='all';return show(zones(s,ui));
+    case 'routes': return show(routes(s,ui.farmArea));
+    case 'assignments': return show(assignments(s));
+    case 'assignZone':
+      return confirmBox('Весь участок',ui.paint?'Назначить культуру «'+crops[ui.paint].name+'» всем грядкам участка?':'Снять все назначения участка?','confirmZone');
+    case 'confirmZone':
+      apply('assignZone',{seed:ui.paint});
+      back();
+      return render(true);
+    case 'layoutMode':
+    case 'paint':
+    case 'deselect':
+    case 'finishMode': {
+      rememberCamera(ui);
+      if(!ui.mode) ui.modeHeight=$('.dock').getBoundingClientRect().height;
+      ui.mode=name==='finishMode'?null:name==='paint'?'assign':'layout';
+      ui.origin=null;
+      ui.paint=a||null;
+      currentArea(ui).pan=false;
+      back();
+      render(true);
+      if(name==='layoutMode') toast('Перетащите объект или выберите его и место. Занятые места поменяются.');
+      return;
+    }
+    case 'cultivate':
+      ui.work={area:ui.farmArea,all:ui.all,tool:a};
+      return show(workPreview(s,ui.work));
+    case 'doWork': {
+      const result=apply('cultivate',ui.work);
+      render(true);
+      return show(zones(game.state,ui,result));
+    }
+    case 'bulk':
+      ui.collection={area:ui.farmArea,all:ui.all,item:a};
+      return show(collectionReport(s,collection(s,ui.collection)));
+    case 'doBulk': {
+      const plan=collection(s,ui.collection);
+      apply('collectBulk',ui.collection);
+      render(true);
+      return show(collectionReport(game.state,plan,true));
     }
     case 'zones': return show(zones(s,ui));
     case 'renameZone':
@@ -376,14 +450,6 @@ async function action(key) {
       }
       return persist();
     }
-    case 'collectAnimals':
-      apply('collectAnimals',{tool:a,to:ui.harvestTo});
-      render(true);
-      return show(zones(game.state,ui));
-    case 'harvestZone':
-      apply('harvestZone',{area:ui.farmArea,to:ui.harvestTo});
-      back();
-      return render(true);
     case 'workshop': {
       const m=machine(s,s.factory.plots[id]);
       if(!m) return show(equipmentMenu(s,id));
@@ -418,7 +484,7 @@ async function action(key) {
       }
       if(name==='collectLines') {
         const ids=a==='all'?undefined:[...dialog.querySelectorAll('.batch-choice input:checked')].map(e=>Number(e.value));
-        apply('collectLines',{ids,house:ui.houseId,to:$('#bulkTo').value});
+        apply('collectBulk',{area:'factory',ids,house:ui.houseId,to:$('#bulkTo').value});
       }
       if(name==='install') apply('installMachine',{id,plot:Number(b)});
       if(name==='startJob') {
@@ -583,7 +649,9 @@ async function action(key) {
       if(area.pan) tip('pan');
       return;
     }
-    case 'hint': return tip(currentArea(ui).pan?'pan':currentArea(ui).tool,true);
+    case 'hint':
+      if(ui.mode) return toast(ui.mode==='assign'?'Проведите по грядкам или выберите весь участок.':'Выберите объект и место. Для другого участка нажмите активную вкладку.');
+      return tip(currentArea(ui).pan?'pan':currentArea(ui).tool,true);
     case 'zoom':
       magnify(ui,id?currentArea(ui).zoom+id*.2:1);
       if(ui.page==='garden' && !ui.house) persist();
@@ -745,6 +813,20 @@ async function action(key) {
     case 'category':
       ui.category=a;
       return go('truck');
+    case 'plan':
+      if(a) ui.planGroup=a;
+      return show(stockPlan(s,ui.planGroup));
+    case 'adjustStock': {
+      const field=dialog.querySelector('[data-draft="'+a+'"],[data-target="'+a+'"]');
+      field.value=Number(b)?clamp((field.valueAsNumber||0)+Number(b),0,Number(field.max)):0;
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      return;
+    }
+    case 'replenish':
+      show(replenish(s));
+      if($('#planTotal')) ui.draft=updateDraft(s);
+      return;
+    case 'payPlan': return commit('payPlan',ui.draft);
     case 'buy': ui.detail=a;return show(purchase(s,a));
     case 'review': ui.detail=null;return show(reviewCart(s));
     case 'quantity':
@@ -784,6 +866,7 @@ document.addEventListener('click',e=>{
   run(button.dataset.action);
 });
 document.addEventListener('keydown',e=>{
+  if(!dialog.open && e.key==='Escape' && ui.mode) return run(ui.origin==null?'finishMode':'deselect');
   if(!dialog.open && e.key==='Escape' && ui.areas.shop.tool==='rebuild') return run(ui.moving?'cancelPlace':'endRebuild');
   if (dialog.open || ui.part || e.target.matches('input,select,button') || e.ctrlKey || e.metaKey || e.altKey) return;
   if(e.code==='Space'){e.preventDefault();run('pause');}
@@ -791,6 +874,12 @@ document.addEventListener('keydown',e=>{
   if(keys[Number(e.key)-1]) selectTool(keys[Number(e.key)-1]);
 });
 document.addEventListener('input',e=>{
+  if(e.target.dataset.draft) ui.draft=updateDraft(game.state);
+  if(e.target.dataset.target && e.target.validity.valid && e.target.value) {
+    const item=e.target.dataset.target;
+    apply('planStock',{item,target:e.target.valueAsNumber},0);
+    dialog.querySelector('[data-missing="'+item+'"]').textContent=supplyPlan(game.state).find(r=>r.item===item).missing;
+  }
   if(e.target.id==='hallX') $('.viewport').scrollLeft=e.target.valueAsNumber;
   if(e.target.id==='salePercent') patch($('#promoPreview'),previewPromo(game.state,ui.part,e.target.valueAsNumber));
   if(e.target.id==='cartQty') quantityCosts(game.state,ui.quantityKey);
@@ -805,6 +894,14 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const el=e.target;
   try {
+    if(el.dataset.target) el.value=game.state.management.targets[el.dataset.target]??0;
+    if(el.dataset.group) return apply('planStock',{category:el.dataset.group,enabled:el.checked});
+    if(el.dataset.enabled) return apply('planStock',{item:el.dataset.enabled,enabled:el.checked});
+    if(el.dataset.route) return apply('route',{area:ui.farmArea,item:el.dataset.route,to:el.value});
+    if(el.id==='showAssignments') {
+      apply('showAssignments',{visible:el.checked});
+      return render(true);
+    }
     if(el.id==='harvestTo') {ui.harvestTo=el.value;return;}
 
     if(el.id==='showBought') {ui.showBought=el.checked;return render();}

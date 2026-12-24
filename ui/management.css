@@ -1,0 +1,29 @@
+.plan-row,.plan-footer,.field-stats {display:grid;gap:7px;min-width:0}
+.plan-row,.field-stats {background:var(--shade);padding:10px;border-radius:12px}
+.plan-row label,.field-mode {display:flex;align-items:center;gap:6px}
+.plan-row .pixel,.destination .pixel,.field-mode .pixel {width:26px;height:26px;flex-shrink:0}
+.order-size {display:grid;grid-template-columns:repeat(3,1fr) minmax(75px,2fr) 36px;gap:4px}
+.order-size input[type=number] {width:100%;min-width:0;padding:4px}
+.order-size button.soft {padding:2px;min-width:0;font-size:13px}
+.plan-footer {position:sticky;bottom:0;padding-block:10px;background:var(--paper);box-shadow:0 -4px 10px #68452312}
+.field-mode {width:100%;justify-content:center;line-height:1.15}
+.field-mode button,.field-mode strong {min-width:0;padding:4px 8px;white-space:normal;line-height:1.12}
+.field-mode button {min-height:40px}
+@container(max-width:540px) {
+  .field-mode {font-size:12px;gap:4px}
+  .field-mode button {font-size:12px}
+}
+.bed .assignment {position:absolute;width:27%;height:auto;aspect-ratio:1;opacity:.65;pointer-events:none}
+.bed:has(.assignment) .cross,.scene:not(.assign) .future,.hide-assignments:not(.assign) .assignment {display:none}
+.scene.assign .assignment {z-index:3;opacity:1;filter:drop-shadow(0 1px 3px #fff)}
+.scene.assign .future {right:7%;top:9%;width:23%}
+.scene.layout .board>button {cursor:grab}
+.scene.layout :is(.picked,.drop-plot) {outline:3px solid #fff3ae;box-shadow:0 0 0 5px #985922;z-index:1}
+.scene.layout .drop-plot {outline-color:#a9fa65}
+@media(max-width:380px) {
+  #hud .numbers {gap:2px}
+  #hud .numbers span:nth-child(2) .pixel {display:none}
+  #hud .numbers .balance {font-size:11px}
+  .destination:has(#harvestTo,[data-route]) {flex-wrap:wrap}
+  .destination :is(#harvestTo,[data-route]) {width:100%;flex:1 0 100%;max-width:100%}
+}

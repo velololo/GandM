@@ -9,7 +9,8 @@ import { buildings, feeds, species, ranchUpgrades } from '../data/ranch.js';
 import { upgrades } from '../data/upgrades.js';
 import { trees } from '../data/trees.js';
 import { initialQuote, registerGoods } from './market.js';
-import { fixtures } from '../data/equipment.js';
+import { management } from './management.js';
+import { fixtures, bulkTools } from '../data/equipment.js';
 import { check, nextID, positive } from './utils.js';
 import { fixture, point, entrance, queueCells } from './shop.js';
 import { used } from './storage.js';
@@ -192,5 +193,15 @@ export function migrateV9(s) {
   for(const f of s.fixtures) for(const p of f.sections) delete p.promo;
   registerGoods(s);
   s.version=10;
+  return s;
+}
+
+export function migrateV10(s) {
+  s.management=management();
+  for(const [id,t] of Object.entries(bulkTools)) {
+    s.gear[id]=0;
+    s.market.supplies[id]=initialQuote(t.cost);
+  }
+  s.version=11;
   return s;
 }

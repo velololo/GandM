@@ -11,7 +11,9 @@ import { put, transferStock, supplyCount, giveSupply } from '../systems/inventor
 import { installMachine, expandMachine, planLines, startLines, collectLines } from '../systems/factory.js';
 import { nextDay } from '../systems/time.js';
 import { daysLeft } from '../systems/processing.js';
-import { selectZone, harvestZone, collectAnimals, zoneItems } from '../systems/zones.js';
+import { collectBulk } from '../systems/management.js';
+import { care, readyCount } from '../systems/ranch.js';
+import { selectZone, zoneItems } from '../systems/zones.js';
 import { lineCount } from '../data/factory.js';
 import { limits, backpacks } from '../data/scale.js';
 import { traffic } from '../systems/demand.js';
@@ -44,7 +46,7 @@ test('v8 archive keeps 108 / 264 places, automation, reservation and running + f
   const text=readFileSync(new URL('./fixtures/v8-industry.json',import.meta.url),'utf8');
   const old=JSON.parse(text),s=decode(text);
   for(const e of [...old.history,old.stats]) Object.assign(e,retailStats());
-  assert.equal(s.version,10);
+  assert.equal(s.version,11);
   for(const key of ['day','cash','stats','history','fixtures','ranch','contracts','supplies','store','bag','beds','orchard'])
     assert.deepEqual(s[key],old[key]);
   assert.ok(s.contracts.some(o=>o.lots.length));
@@ -230,7 +232,8 @@ test('industrial farm grows off screen and keeps all jobs and feasible wholesale
   assert.ok(s.orchard.every(p=>p.progress===2));
   selectZone(s,{area:'garden',page:6});
   const before=used(s.cold);
-  harvestZone(s,{area:'garden',to:'cold'});
+  s.gear.harvester=1;
+  collectBulk(s,{area:'garden',to:'cold'});
   assert.equal(used(s.cold)-before,12*20);
   assert.equal(s.beds.filter(b=>b.crop).length,288);
   const plan=commitments(s),offers=s.contracts.filter(o=>o.status==='offer');
@@ -239,6 +242,16 @@ test('industrial farm grows off screen and keeps all jobs and feasible wholesale
   assert.deepEqual(decode(JSON.stringify(s)),s);
 });
 
+// Exercise each stall with the basic tools, without the paid milking upgrade.
+function collectAnimals(s,{tool,to}) {
+  let visited=0;
+  for(const a of s.ranch.animals) {
+    if(!readyCount(a) || (tool==='gather')!==(a.type==='hen') || readyCount(a)>free(s,to)) continue;
+    care(s,{tool,id:a.id,to});
+    visited++;
+  }
+  if(!visited) throw new Error('No ready stall with room');
+}
 test('manual zone collection leaves overflow in nests and requires all three milk strokes',()=>{
   const {s}=industrial();
   nextDay(s);

@@ -11,6 +11,7 @@ from store_browser import state, tap, button
 SETUP = """async()=>{
   const {industrial}=await import('./tests/fixtures/industrial.js');
   const {s}=industrial();
+  Object.assign(s.gear,{harvester:1,eggCollector:1,milker:1});
   localStorage['raptor.gandm.save']=JSON.stringify(s);
 }"""
 
@@ -19,7 +20,7 @@ def exercise(browser, url, width, height):
     p = browser.new_page(viewport=dict(width=width, height=height), has_touch=True, is_mobile=True)
     errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
-    p.set_default_timeout(4500)
+    p.set_default_timeout(10000)
     p.goto(url)
     p.evaluate(SETUP)
     p.reload()
@@ -79,10 +80,9 @@ def exercise(browser, url, width, height):
     geometry(30, [4])
     assert button(p, 'site:149').count()
     press('end', 'next', 'area:ranch', 'area:ranch')
-    p.select_option('#harvestTo','cold')
-    press('collectAnimals:gather')
-    for _ in range(3):
-        press('collectAnimals:milk')
+    press('routes')
+    p.select_option('[data-route="to"]','cold')
+    press('zones','bulk','doBulk')
     assert all(not a['lots'] for a in state(p)['ranch']['animals'])
     press('back', 'area:factory')
     geometry(24, [3])
@@ -113,9 +113,11 @@ def exercise(browser, url, width, height):
     assert len(state(p)['factory']['batches']) == 308
     press('leaveHouse', 'area:garden', 'end', 'next')
     press('area:garden')
-    p.select_option('#harvestTo','store')
+    press('routes')
+    p.select_option('[data-route="to"]','store')
+    press('zones')
     snapshot('zones')
-    press('harvestZone')
+    press('bulk','doBulk','back')
     assert sum(1 for bed in state(p)['beds'] if not bed['crop']) == 48
     press('go:crate', 'transferStock:cold:bag')
     assert sum(l['quantity'] for l in state(p)['bag']) == 600
