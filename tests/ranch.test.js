@@ -60,7 +60,7 @@ function tendAll(g) {
 test('5 → 6 keeps every original field and quote, ranch starts locked',()=>{
   const text=readFileSync(new URL('./fixtures/v5-hall.json',import.meta.url),'utf8');
   const s=decode(text);
-  assert.equal(s.version,13);
+  assert.equal(s.version,14);
   assert.equal(s.levels.ranch,0);
   assert.deepEqual(s.ranch.animals,[]);
   assert.equal(s.market.goods.eggs,undefined);

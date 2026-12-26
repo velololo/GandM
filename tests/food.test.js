@@ -21,7 +21,7 @@ const reload=s=>decode(JSON.stringify(s));
 function farm() {
   const s=createGame(891);s.cash=1e6;s.turnover=1e6;
   while(s.day<15) nextDay(s);
-  for(const id of ['ranch','barn','coop','pigsty','orchard','wheat','sunflower','factory','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','packer'])
+  for(const id of ['ranch','barn','coop','pigsty','orchard','wheat','tomato','sugarBeet','sunflower','factory','sugarPlant','factoryLand','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','packer'])
     upgrade(s,{id});
   s.factory.machines.forEach((m,plot)=>installMachine(s,{id:m.id,plot}));
   install(s,'pallet',16);install(s,'coldRoom',2);
@@ -41,7 +41,7 @@ function launch(s,r,{quantity=1,load=1}={}) {
   return s.factory.batches.filter(b=>b.recipe===r.id && b.day===s.day);
 }
 
-test('all 15 recipes, consumables, cost/age conservation, and ordinary packaging',()=>{
+test('all food recipes, consumables, cost/age conservation, and ordinary packaging',()=>{
   const s=farm();
   for(const [id] of foodGoods) {
     const r=recipes[id];assert.ok(s.market.goods[id]);assert.ok(products[packId(id,5)]);
@@ -138,7 +138,7 @@ test('schema 12 saves receive only new technology/material keys',()=>{
   for(const id of keys) delete s.levels[id];
   for(const id of ['sunflower','starter','rennet','blueMold','whiteMold','bottle','tin']) delete s.market.supplies[id];
   const old=structuredClone(s),n=reload(s);
-  assert.equal(n.version,13);
+  assert.equal(n.version,14);
   assert.deepEqual(n.beds,old.beds);assert.deepEqual(n.supplies,old.supplies);
   for(const id of keys) assert.equal(n.levels[id],0);
   assert.deepEqual(reload(n),n);
@@ -167,4 +167,33 @@ test('bulk pasta packaging, auto-refill and cold-only dairy rules use existing r
   assert.equal(s.stats.autoUnits,10);
   assert.ok(p.lots.every(l=>l.product===product && l.pack.base==='pasta' && l.age===0));
   validate(s);
+});
+
+test('sauce menu counts free ingredients and materials, shows output and sorts available recipes',()=>{
+  const s=farm(),m=factory(s,'cannery');
+  ingredients(s,recipes.ketchup,2);
+  put(s,'bag','tomato',s.day,6,0);
+  put(s,'store','ketchup',s.day,4,0);
+  const html=openStation(s,{houseId:m.id},0);
+  assert.match(html,/station:0:ketchup/);
+  assert.match(html,/Порций: 2/);
+  assert.match(html,/Томаты <b>18\/6/);
+  assert.match(html,/Бутылка с крышкой <b>6\/3/);
+  assert.match(html,/В запасах: Кетчуп: 4/);
+  assert.ok(html.indexOf('station:0:ketchup')<html.indexOf('station:0:mayonnaise'));
+});
+
+test('schema 13 sauce migration preserves old market and progress',()=>{
+  const s=farm();
+  s.version=13;
+  for(const id of Object.keys(products).filter(id=>/^(ketchup|mayonnaise)(-|$)/.test(id))) {
+    delete s.market.goods[id];delete s.prices[id];
+  }
+  const old=structuredClone(s),n=reload(s);
+  assert.equal(n.version,14);
+  assert.equal(n.market.goods.ketchup.price,125);
+  assert.equal(n.market.goods.mayonnaise.price,120);
+  for(const id of Object.keys(old.market.goods)) assert.deepEqual(n.market.goods[id],old.market.goods[id]);
+  for(const key of ['cash','day','factory','fixtures','store','bag','rng']) assert.deepEqual(n[key],old[key]);
+  assert.deepEqual(reload(n),n);
 });

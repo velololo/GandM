@@ -17,7 +17,7 @@ import { currentArea, visibleTools } from './areas.js';
 import { products } from '../data/products.js';
 import { crops } from '../data/crops.js';
 import { fixtures } from '../data/equipment.js';
-import { used, available, capacity, objects } from '../systems/storage.js';
+import { used, available, capacity } from '../systems/storage.js';
 import { supplyCount } from '../systems/inventory.js';
 import { stage, ripe, thirsty } from '../systems/farming.js';
 import { queue } from '../systems/customers.js';
@@ -146,14 +146,17 @@ export function display(f,s,open=false,selected=null) {
       icon(products[p.product].icon).repeat(Math.ceil(n/p.capacity*markers));
     const a=s.retail.plans[p.id],planned=products[a?.product];
     const pack=products[p.product]?.units;
-    const label=a && s.retail.labels?`<b class="shelf-mark ${qty?'':'vacant'} ${a.auto?(s.retail.enabled?'live':'off'):''}"
-      style="--level:${100*qty/p.capacity}%">${icon(planned.icon)}${planned.base?'×'+planned.units+' ':''}${objects(p.lots)}</b>`:'';
-
     const {price,percent}=p.product?offer(s,p):{};
     const reserved=p.lots.reduce((a,l)=>a+l.reserved,0);
     const item=p.product?products[p.product]?.name:'Пусто';
-    if(!open) return '<span class="mini-pile">'+pile+label+'</span>'+
-      (spec.layout==='woven' && s.retail.labels?`<span class="bin-count">${qty}/${p.capacity}${p.product?'<span>'+rub(price)+'</span>':''}</span>`:'');
+    if(!open) {
+      const auto=a?.auto?(s.retail.enabled?'live':'off'):'';
+      const ghost=!qty && planned?icon(planned.icon,'vacant'):'';
+      const tag=s.retail.labels && (a || spec.layout==='woven' || p.product)
+        ?`<b class="${spec.layout==='woven'?'bin-count':'shelf-mark'} ${auto}${qty?'':' vacant'}" title="${escape(planned?.name??item)}">
+          ${ghost}${qty}/${p.capacity}${p.product?'<span>'+rub(price)+'</span>':''}${auto?'<i class="auto-mark" aria-label="Автопополнение">↻</i>':''}</b>`:'';
+      return '<span class="mini-pile">'+pile+tag+'</span>';
+    }
     return `<div class="slot ${p.id===selected?'chosen':''}" data-slot="${p.id}">
       ${btn('part:'+p.id,`<span class="fruit-pile">${pile||(!qty && planned?icon(planned.icon,'vacant'):icon(qty?'lock':'plus'))}</span>
         <span class="qty">${pack?n/pack+' уп. · ':''}${qty}/${p.capacity}${reserved?' · '+icon('lock')+reserved:''}</span>`,
@@ -313,9 +316,8 @@ export function scene(s,ui) {
       </div>
       ${flag}${boards[id](s,ui)}
     </div></div>
-    ${boardButton}
     <div class="scene-hud">
-      ${roomName?btn('leaveHouse',icon('arrow')+roomName,'place return-yard','aria-label="На участок"'):spec.label?territories(s,ui):`<div class="shop-header"><div class="place">Магазин<small id="purity">Чистота ${cleanliness(s)}%</small></div>${btn('bag',icon('bag')+'<span class="pack-stock"></span>','compact-pack','aria-label="Рюкзак" title="Рюкзак"')}</div>`}
+      ${roomName?btn('leaveHouse',icon('arrow')+roomName,'place return-yard','aria-label="На участок"'):spec.label?territories(s,ui):`<div class="shop-header">${boardButton}<div class="place">Магазин<small id="purity">Чистота ${cleanliness(s)}%</small></div>${btn('bag',icon('bag')+'<span class="pack-stock"></span>','compact-pack','aria-label="Рюкзак" title="Рюкзак"')}</div>`}
       <div class="view-controls">
         ${btn('pan',icon('pan')+'Камера','pan','aria-pressed="false"')}
         <div class="zoom">${control('zoom:-1','minus','Уменьшить')}${btn('zoom:0','100%','','title="Исходный масштаб"')}${control('zoom:1','plus','Увеличить')}</div>

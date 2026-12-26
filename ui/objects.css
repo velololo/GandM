@@ -343,7 +343,7 @@
 .bin-count {
   position:absolute;top:139%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;
   border-radius:4px;padding:1px 4px;background:#fff2bf;color:#572709;font-size:clamp(9px,7cqw,15px);
-  font-weight:1000;line-height:1.15;box-shadow:0 1px 2px #6a350e
+  font-weight:1000;line-height:1.15;box-shadow:0 1px 2px #6a350e;display:flex;align-items:center
 }
 .bin-count span:before {content:' · '}
 .sideways .bin-count {

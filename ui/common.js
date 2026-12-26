@@ -46,7 +46,7 @@ const paths = {
 const sweet=new Set(['sugarBeet','beetShoot','beetLeaves','sugar','jar','jarBox','sugarPlant','cannery','festival','calendar','discount',
   ...Object.keys(products).filter(id=>products[id].category==='preserve' && !products[id].base)]);
 const food=new Set(['sunflower','sunflowerShoot','sunflowerLeaves','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks',
- 'starter','rennet','blueMold','whiteMold','bottle','tin','gouda','parmesan','gorgonzola','chevre','valencay','yogurt','butter','sunflowerOil','roastedSeeds','stew','cider','cutlets','dumplings','pasta','eggNoodles']);
+ 'starter','rennet','blueMold','whiteMold','bottle','tin','gouda','parmesan','gorgonzola','chevre','valencay','yogurt','butter','sunflowerOil','roastedSeeds','stew','ketchup','mayonnaise','cider','cutlets','dumplings','pasta','eggNoodles']);
 const industrial=new Set(['factory','crusher','mill','mixer','butcher','packer','pad','pigsty','pig','pigHead',
   'pigGrowing','pigGrowingHead','pigAdult','pigAdultHead','pigFeed','wheat','shoot','ears','flour','pork','fat','offal',
   'sack','crateBox','carton','tray','milkBox','bran']);

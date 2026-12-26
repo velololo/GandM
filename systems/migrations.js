@@ -234,3 +234,10 @@ export function migrateV12(s) {
   s.version=13;
   return s;
 }
+
+// Add new sauce quotations without rerolling existing prices or changing stock.
+export function migrateV13(s) {
+  registerGoods(s);
+  s.version=14;
+  return s;
+}

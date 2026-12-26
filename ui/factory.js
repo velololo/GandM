@@ -30,8 +30,31 @@ const raw=s=>storeKeys(s).flatMap(from=>s[from].map(l=>({...l,from}))).sort(olde
 const recipeFor=(m,id)=>machineRecipes(m).find(r=>!id || r.id===id);
 function recipeMenu(s,m,command) {
   const available=machineRecipes(m).filter(r=>Object.keys(r.outputs).every(id=>!products[id] || s.market.goods[id]));
-  return modal('Выберите рецепт','<div class="ingredient-grid">'+available.map(r=>
-    btn(command+':'+r.id,icon(r.id)+r.name,'soft')).join('')+'</div>'+
+  const stock=raw(s),counts={},finished={};
+  for(const l of stock) {
+    if(l.age>=products[l.product].life) continue;
+    if(!products[l.product].base) counts[l.product]=(counts[l.product]??0)+l.quantity-l.reserved;
+    const base=products[l.product].base??l.product;
+    finished[base]=(finished[base]??0)+l.quantity*units(l.product);
+  }
+  const options=available.map(r=>{
+    const checks=[
+      ...Object.entries(r.inputs).map(([id,q])=>({id,q,n:counts[id]??0})),
+      ...Object.entries(r.materials??{}).map(([id,q])=>({id,q,n:supplyCount(s,id)})),
+    ];
+    const portions=Math.max(0,Math.min(...checks.map(({q,n})=>Math.floor(n/q)), r.expense?Math.floor(s.cash/r.expense):Infinity));
+    const chamber=r.aging && !s.factory.machines.some(a=>a.type==='cheeseRoom' && s.factory.plots.includes(a.id));
+    const ready=portions>0 && !chamber;
+    const label=chamber?'Нужна камера':ready?'Порций: '+portions:'Не хватает ресурсов';
+    const supplies=checks.map(({id,q,n})=>'<span class="recipe-ingredient '+(n<q?'short':'')+'">'+
+      icon(id)+escape(products[id]?.name??materials[id]?.name??id)+' <b>'+n+'/'+q+'</b></span>').join('');
+    const output=Object.keys(r.outputs).filter(id=>products[id]).map(id=>
+      escape(products[id].name)+': '+(finished[id]??0)).join(' · ');
+    const title='<span class="recipe-heading">'+icon(r.id)+'<strong>'+escape(r.name)+'</strong><b class="recipe-status '+(ready?'ready':'short')+'">'+label+'</b></span>';
+    return {ready,html:btn(command+':'+r.id,title+'<span class="recipe-ingredients">'+supplies+'</span>'+
+      (output?'<small class="recipe-stock">В запасах: '+output+'</small>':''),'soft recipe-option')};
+  }).sort((a,b)=>Number(b.ready)-Number(a.ready));
+  return modal('Выберите рецепт','<div class="recipe-menu">'+options.map(r=>r.html).join('')+'</div>'+
     (available.length?'':'Откройте необходимое сырьё и оборудование в закупках.'));
 }
 export function workshops(s) {

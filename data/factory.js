@@ -2,7 +2,7 @@ import { limits } from './scale.js';
 export const factoryLand={plots:4,extra:2,extensions:(limits.factory-4)/2};
 export const machines={
   sugarPlant:{name:'Сахарный завод',cost:1350,day:6,turnover:1500,info:'Сахар из свёклы. Жом идёт на корм травоядным.'},
-  cannery:{name:'Консервный цех',cost:1950,day:8,turnover:2400,info:'Варенье, джемы и тушёнка. Нужна соответствующая тара.'},
+  cannery:{name:'Консервный цех',cost:1950,day:8,turnover:2400,info:'Варенье, джемы, тушёнка, кетчуп и майонез. Нужна соответствующая тара.'},
   dairyWorks:{name:'Молочный цех',cost:2400,day:9,turnover:3500,info:'Сыр из коровьего или козьего молока, йогурт и сливочное масло. Сыр передаётся в камеру созревания.'},
   cheeseRoom:{name:'Камера созревания',cost:1600,day:9,turnover:3500,info:'Автоматически принимает сыр из молочного цеха. 6 мест под партии с расширением до 48.'},
   oilPress:{name:'Маслобойня',cost:1900,day:8,turnover:2500,info:'Подсолнечное масло и семечки. Жмых поступает в зерновой корм кур.'},
@@ -49,7 +49,7 @@ export const materials={
   rennet:{name:'Сычужный фермент',cost:12,requires:'dairyWorks',info:'Одна порция на сырную партию.'},
   blueMold:{name:'Культура голубой плесени',cost:24,requires:'dairyWorks',info:'Для горгонзолы.'},
   whiteMold:{name:'Культура белой плесени',cost:18,requires:'dairyWorks',info:'Для валансе.'},
-  bottle:{name:'Бутылка с крышкой',cost:6,info:'Для растительного масла и сидра.',requires:'factory'},
+  bottle:{name:'Бутылка с крышкой',cost:6,info:'Для растительного масла, сидра и кетчупа.',requires:'factory'},
   tin:{name:'Жестяная банка',cost:8,requires:'cannery',info:'Для тушёнки.'},
   jar:{name:'Банка с крышкой',cost:8,requires:'cannery'}, jarBox:{name:'Коробка для банок',cost:12},
   sack:{name:'Мешок',cost:4}, crateBox:{name:'Ящик',cost:7}, carton:{name:'Коробка для яиц',cost:5},
@@ -111,6 +111,8 @@ export const foodGoods=[
   ['sunflowerOil','Подсолнечное масло','oil',62,60,1.12,'oilPress',['sunflower']],
   ['roastedSeeds','Семечки','pasta',24,35,.95,'oilPress',['sunflower']],
   ['stew','Тушёнка','preserve',108,60,1.1,'cannery',['butcher']],
+  ['ketchup','Кетчуп','preserve',125,45,1.18,'cannery',['tomato','sugarBeet','sugarPlant']],
+  ['mayonnaise','Майонез','preserve',120,20,1.2,'cannery',['coop','sunflower','oilPress']],
   ['cider','Яблочный сидр','drink',70,40,.85,'ciderWorks',['orchard']],
   ['cutlets','Котлеты','meat',72,5,1.08,'mealsWorks',['butcher','mill','coop']],
   ['dumplings','Пельмени','meat',58,7,1.22,'mealsWorks',['butcher','mill','coop']],
@@ -132,6 +134,8 @@ food('butter','dairyWorks',1,7,{cowMilk:8},{butter:3},{},{hay:2});
 food('sunflowerOil','oilPress',1,12,{sunflower:12},{sunflowerOil:5},{bottle:5},{grain:4});
 food('roastedSeeds','oilPress',1,8,{sunflower:10},{roastedSeeds:8});
 food('stew','cannery',1,12,{pork:6},{stew:6},{tin:6});
+food('ketchup','cannery',1,15,{tomato:6,sugar:1},{ketchup:3},{bottle:3});
+food('mayonnaise','cannery',1,12,{eggs:2,sunflowerOil:3},{mayonnaise:3},{jar:3});
 food('cider','ciderWorks',3,10,{apple:10},{cider:6},{bottle:6},{pigFeed:2});
 food('cutlets','mealsWorks',1,12,{pork:6,eggs:2,flour:2},{cutlets:10});
 food('dumplings','mealsWorks',1,14,{pork:4,flour:6,eggs:2},{dumplings:12});

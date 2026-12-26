@@ -31,7 +31,7 @@ import { retailState, refill, configureRetail } from './retail.js';
 import { toggleTerminal } from './terminals.js';
 import { dispose } from './removal.js';
 
-export const VERSION = 13;
+export const VERSION = 14;
 export const defaults = {scale:1, speed:1, volume:0.35, animations:true, theme:'light', background:'farm'};
 const zeroes = registry => Object.fromEntries(Object.keys(registry).map(id=>[id,0]));
 

@@ -46,7 +46,7 @@ test('v8 archive keeps 108 / 264 places, automation, reservation and running + f
   const text=readFileSync(new URL('./fixtures/v8-industry.json',import.meta.url),'utf8');
   const old=JSON.parse(text),s=decode(text);
   for(const e of [...old.history,old.stats]) Object.assign(e,retailStats());
-  assert.equal(s.version,13);
+  assert.equal(s.version,14);
   for(const key of ['day','cash','stats','history','fixtures','ranch','contracts','supplies','store','bag','beds','orchard'])
     assert.deepEqual(s[key],old[key]);
   assert.ok(s.contracts.some(o=>o.lots.length));

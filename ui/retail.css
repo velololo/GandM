@@ -3,22 +3,26 @@
 .shop-rail:not([hidden]) {display:flex;align-items:center;gap:6px;padding:2px 6px;background:var(--paper)}
 .shop-rail button {height:38px;min-height:38px;width:48px}
 .shop-rail input,#salePercent {flex:1;min-width:0;width:100%;margin:0;accent-color:#47863c;touch-action:none}
-.wall-tools {position:absolute;top:56px;left:50%;translate:-50%;display:flex;align-items:center;gap:12px}
-.shop .wall-tools .order-board {position:relative;translate:none;inset:auto;height:44px;font-size:15px}
-.wall-tools .calendar {height:46px;width:46px;position:relative;filter:drop-shadow(0 3px 1px #531c1444)}
+.scene.shop {grid-template-rows:auto minmax(0,1fr) auto auto}
+.shop .scene-hud {grid-row:1;position:relative;inset:auto;gap:5px;padding:5px 6px;background:var(--paper);border-bottom:2px solid var(--rim);pointer-events:auto}
+.shop .viewport {grid-row:2}
+.shop .shop-header {min-width:0;gap:4px}
+.shop .wall-tools {display:flex;gap:4px;align-items:center}
+.shop .wall-tools .order-board {position:relative;translate:none;inset:auto;width:44px;height:44px;font-size:12px;padding:0;aspect-ratio:auto}
+.shop .wall-tools .order-board i {display:none}
+.shop .wall-tools .order-count {position:absolute;top:-3px;right:-3px;font-size:10px;line-height:1.3}
+.shop .wall-tools .calendar {height:44px;width:44px;position:relative;filter:drop-shadow(0 3px 1px #531c1444)}
 .calendar .pixel {width:100%;height:100%}
 .calendar b {position:absolute;top:36%;color:#653521;font-size:20px;line-height:1.2}
-.shop.scrolled .wall-tools {left:6px;top:8px;translate:none;gap:2px}
-.shop.scrolled .order-board {width:44px;font-size:12px}
-.shop.scrolled .order-board :is(i,b),.shop.scrolled .place {display:none}
-.shop.scrolled .shop-header {padding-left:92px}
-@container(max-width:440px) {
-  .shop.scrolled .compact-pack {min-width:36px;padding:0}
-  .shop.scrolled .pack-stock {display:none}
-  .shop.scrolled .pan {font-size:0;width:34px}
+@container(max-width:620px) {
+  .shop .shop-header .place {display:none}
 }
-@container(max-height:370px) {
-  .wall-tools {top:48px}
+@container(max-width:380px) {
+  .shop .wall-tools .calendar,.shop .wall-tools .order-board {width:34px;height:36px}
+  .shop .scene-hud {padding-inline:3px;gap:2px}
+  .shop .shop-header .compact-pack {min-width:34px;width:34px;padding:0}
+  .shop .shop-header .pack-stock {display:none}
+  .shop .view-controls .pan {font-size:0;width:34px}
 }
 .month {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .month button {position:relative;min-width:0;padding:0;border-radius:8px;background:var(--soft);height:40px}

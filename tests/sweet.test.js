@@ -43,7 +43,7 @@ const take=(s,plot,to='store')=>collectLines(s,{house:s.factory.plots[plot],to})
 test('schema 9 from 88d19ab keeps a live smart till, running mill, age, basis and active dispatch',()=>{
   const text=readFileSync(new URL('fixtures/v9-market.json',import.meta.url),'utf8');
   const old=JSON.parse(text),s=decode(text);
-  assert.equal(s.version,13);
+  assert.equal(s.version,14);
   assert.equal(s.gear.till,1);
   assert.equal(s.gear.autoTill,0);
   assert.equal(queueHead(s).scanned,1);
