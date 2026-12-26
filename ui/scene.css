@@ -256,9 +256,16 @@ button.bed:active:not(:disabled) {transform:none}
 .covered .pixel {display:block;width:21px;height:21px}
 .people-layer {z-index:10}
 .guest {position:absolute;width:calc(100% / var(--cols));height:calc(100% / var(--rows));display:grid;place-items:end center;transition:transform .8s linear}
-.guest i {position:absolute;bottom:3%;height:104%;width:auto;aspect-ratio:1;background:url(../assets/shop/people.png) 0 0/200% 200%;filter:drop-shadow(0 3px 2px #47200655);animation:walk .7s ease-in-out infinite alternate}
+.guest > i {position:absolute;bottom:3%;height:104%;width:auto;aspect-ratio:1;
+  background:url(../assets/shop/people-walk.png) 0 var(--shopper-row,0%) / 400% 400% no-repeat;
+  filter:drop-shadow(0 3px 2px #47200655)}
+.guest.face-left > i {scale:-1 1}
+.guest[data-walk="a"] > i {animation:guest-step-a var(--travel,.8s) steps(1,end) 1}
+.guest[data-walk="b"] > i {animation:guest-step-b var(--travel,.8s) steps(1,end) 1}
+@keyframes guest-step-a {0%{background-position-x:33.3333%}25%{background-position-x:66.6667%}50%{background-position-x:100%}75%{background-position-x:66.6667%}}
+@keyframes guest-step-b {0%{background-position-x:33.3333%}25%{background-position-x:66.6667%}50%{background-position-x:100%}75%{background-position-x:66.6667%}}
+@media (prefers-reduced-motion:reduce) {.guest > i {animation:none!important}.guest {transition:none!important}}
 .guest b:not(:empty) {position:absolute;bottom:87%;right:5%;padding:2px 6px;background:#fff2c6;border-radius:9px;color:#693216;font-size:12px;border:2px solid #693216}
-@keyframes walk {to{translate:0 -3px}}
 .debris {position:absolute;width:calc(100% / var(--cols));height:calc(100% / var(--rows));color:#663318}
 .debris span {position:absolute;width:35%;height:36%;transform:translate(-50%,-50%);transition:opacity .1s}
 .debris .symbol {width:100%;height:100%;stroke-width:1.5}

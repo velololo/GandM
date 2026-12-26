@@ -218,7 +218,8 @@ export function updatePeople(s) {
       sprite.id='guest'+c.id;
       sprite.className='guest';
       sprite.innerHTML='<i></i><b></b>';
-      sprite.firstChild.style.backgroundPosition=(c.id%2)*100+'% '+(Math.floor(c.id/2)%2)*100+'%';
+      // The animation sheet keeps one shopper per row, with the idle pose in column one.
+      sprite.style.setProperty('--shopper-row', (c.id%4)*100/3+'%');
       layer.append(sprite);
     }
     let [x,y]=xy(s,c.cell);
@@ -229,8 +230,20 @@ export function updatePeople(s) {
       x+=.47+.13*lane.line.indexOf(c.id);
     }
     sprite.classList.toggle('at-lane',!!atLane);
-    sprite.style.transform=`translate(${x*100}%,${(y===s.rows?y-.25:y)*100}%)`;
-    sprite.style.transitionDuration=0.8/s.settings.speed+'s';
+    const position=[x,y===s.rows?y-.25:y];
+    const previous=sprite.guestPosition;
+    const duration=.8/s.settings.speed+'s';
+    sprite.style.setProperty('--travel',duration);
+    if(previous && (position[0]!==previous[0] || position[1]!==previous[1])) {
+      if(position[0]!==previous[0]) sprite.classList.toggle('face-left',position[0]<previous[0]);
+      // Alternate finite animations to restart on every real movement, including
+      // queue advances. A stationary shopper returns to the idle pose.
+      sprite.dataset.walk=sprite.dataset.walk==='a'?'b':'a';
+    }
+    if(!s.settings.animations || s.paused || document.hidden) delete sprite.dataset.walk;
+    sprite.guestPosition=position;
+    sprite.style.transform=`translate(${position[0]*100}%,${position[1]*100}%)`;
+    sprite.style.transitionDuration=duration;
     sprite.style.zIndex=String(2+Math.floor(y));
     const badge=lane?'':c.stage==='queue'?String(manual.indexOf(c)+1):c.request?icon(c.request.product):'';
     patch(sprite.lastChild,badge);
