@@ -409,7 +409,7 @@ test('trees, current growth, zero funds and free space bound harvest projections
 
 test('one mill can use two slots per day, with running jobs and their output counted once',()=>{
   const s=farm();
-  for(const id of ['wheat','factory','mill']) upgrade(s,{id});
+  for(const id of ['factory','wheat','mill']) upgrade(s,{id});
   const machine=s.factory.machines[0].id;
   s.factory.plots[0]=machine;
   put(s,'store','wheat',s.day,40,1200);

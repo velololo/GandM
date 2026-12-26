@@ -8,7 +8,8 @@ import { places, mature } from '../systems/ranch.js';
 import { stock, supplyCount, giveSupply, put, useSupply } from '../systems/inventory.js';
 import { capacity, free, used, objects } from '../systems/storage.js';
 import { queueHead, arrive } from '../systems/customers.js';
-import { cartTotal, purchased, orderLimit } from '../systems/suppliers.js';
+import { procurement } from '../ui/pages.js';
+import { cartTotal, purchased, orderLimit, quote, editCart } from '../systems/suppliers.js';
 import { entrance, xy, fits, fixture, validLayout, reachable, queueCells } from '../systems/shop.js';
 import { assortment, acceptance } from '../systems/demand.js';
 import { amount, complete, contractGoods } from '../systems/contracts.js';
@@ -29,7 +30,7 @@ function start(...machines) {
   g.state.cash=200000;
   g.state.turnover=20000;
   while(g.state.day<12) day(g);
-  for(const id of ['ranch','wheat','factory']) upgrade(g,id);
+  for(const id of ['ranch','factory','wheat']) upgrade(g,id);
   if(machines.length>4) upgrade(g,'factoryLand');
   for(const [plot,type] of machines.entries()) {
     upgrade(g,type);
@@ -449,4 +450,36 @@ test('offers require an actual producer, stock or a maturing animal within the d
   giveSupply(g.state,'pigFeed',1,27);
   assert.ok(offered().includes('pork'));
   reload(g);
+});
+
+test('industrial crops require production for new unlocks, not for legacy seed orders',()=>{
+  const g=new Game(createGame(900));
+  g.state.cash=200000;
+  g.state.turnover=20000;
+  while(g.state.day<6) day(g);
+  const ids=['wheat','sugarBeet','sunflower'];
+  for(const id of ids) {
+    assert.match(quote(g.state,id).reason,/Производство/);
+    assert.throws(()=>editCart(g.state,{key:'up-'+id,quantity:1}),/Производство/);
+    assert.throws(()=>upgrade(g,id),/Производство/);
+    assert.equal(orderLimit(g.state,id),0);
+  }
+  upgrade(g,'factory');
+  for(const id of ids) upgrade(g,id);
+  g.state.levels.factory=0;
+  reload(g);
+  for(const id of ids) {
+    assert.equal(quote(g.state,id).reason,'');
+    g.dispatch('order',{item:id,quantity:1});
+  }
+  reload(g);
+});
+
+test('procurement lists starter equipment and plots before advanced purchases',()=>{
+  const s=createGame(52);
+  for(const [category,first,last] of [['trade','shelf','industrialFridge'],['livestock','up-ranch','up-ranchLand'],['farm','up-orchard','up-treeField'],['factory','up-mill','up-pastaWorks']]) {
+    const html=procurement(s,{category,showBought:true});
+    const index=id=>html.indexOf('data-action="buy:'+id+'"');
+    assert.ok(index(first)>=0 && index(first)<index(last),category);
+  }
 });

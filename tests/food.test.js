@@ -21,7 +21,7 @@ const reload=s=>decode(JSON.stringify(s));
 function farm() {
   const s=createGame(891);s.cash=1e6;s.turnover=1e6;
   while(s.day<15) nextDay(s);
-  for(const id of ['ranch','barn','coop','pigsty','orchard','wheat','tomato','sugarBeet','sunflower','factory','sugarPlant','factoryLand','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','packer'])
+  for(const id of ['ranch','barn','coop','pigsty','orchard','factory','wheat','tomato','sugarBeet','sunflower','sugarPlant','factoryLand','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','packer'])
     upgrade(s,{id});
   s.factory.machines.forEach((m,plot)=>installMachine(s,{id:m.id,plot}));
   install(s,'pallet',16);install(s,'coldRoom',2);

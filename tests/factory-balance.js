@@ -140,8 +140,8 @@ function simulate(seed,{start,seeds=[],production=[],trees=0,pig,herd,wholesale}
     buy('cooler');
   }
   if(trees) {unlock('orchard');buy('sapling-apple',trees);}
-  if(seeds.includes('wheat')) unlock('wheat');
   if(production.length) unlock('factory');
+  if(seeds.includes('wheat')) unlock('wheat');
   production.forEach((type,plot)=>{
     unlock(type);installMachine(s,{id:s.factory.machines.at(-1).id,plot});
   });

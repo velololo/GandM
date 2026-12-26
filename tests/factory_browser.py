@@ -20,7 +20,7 @@ SEED = """async()=>{
  g.state.turnover=20000;
  g.state.settings.volume=0;
  while(g.state.day<12)g.dispatch('nextDay');
- for(const id of ['ranch','wheat','factory','factoryLand','ranchLand','ranchLand','room','widen','widen'])act(id);
+ for(const id of ['ranch','factory','wheat','factoryLand','ranchLand','ranchLand','room','widen','widen'])act(id);
  for(const [plot,type] of ['crusher','mill','packer','mixer','butcher'].entries()){
    act(type);
    if(plot)g.dispatch('installMachine',{id:g.state.factory.machines.at(-1).id,plot});
@@ -49,7 +49,7 @@ RETAIL = """async()=>{
  g.state.turnover=20000;
  g.state.settings.volume=0;
  while(g.state.day<12)g.dispatch('nextDay');
- for(const id of ['ranch','wheat','factory','packer'])g.dispatch('upgrade',{id});
+ for(const id of ['ranch','factory','wheat','packer'])g.dispatch('upgrade',{id});
  const house=g.state.factory.machines[0].id;
  g.dispatch('installMachine',{id:house,plot:0});
  put(g.state,'bag','radish',g.state.day,6,1200);

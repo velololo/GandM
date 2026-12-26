@@ -91,7 +91,8 @@ export function quote(s,key,n=1) {
   const machinesHeld=machines[id]?sum(Object.entries(s.cart.items),([k,q])=>k!==key && machines[offers[k]?.id]?q:0):0;
   const furniture=fixtures[id]?sum(Object.entries(s.cart.items),([k,q])=>k!==key && fixtures[k]?q:0):0;
   const limit=instant?Math.max(0,upgradeLimit(s,id,reserved)-plotsHeld-machinesHeld):Math.max(0,orderLimit(s,id)-held-furniture);
-  const reason=condition(s,spec)||(hallUpgrade(id) && (s.phase==='open'||s.customers.length)?'После закрытия':
+  const cropLock=spec.category==='seed' && !unlocked(s,crops[id]) && upgrades[id];
+  const reason=(cropLock && (condition(s,cropLock)||'Откройте культуру «'+cropLock.name+'»')) || condition(s,spec)||(hallUpgrade(id) && (s.phase==='open'||s.customers.length)?'После закрытия':
     buildings[id] && !limit?'Расширьте территорию фермы':
     species[id] && !places(s,spec.requires)?'Поставьте постройку на участке':
     species[id] && !limit?'Нет мест с учётом заказов':
