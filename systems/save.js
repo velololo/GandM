@@ -30,12 +30,13 @@ import { positive } from './utils.js';
 import { intervals, orders } from './retail.js';
 import { laneCapacity, duration } from './terminals.js';
 import { validPlan } from './shop.js';
-import { migrateV11, migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8, migrateV9, migrateV10 } from './migrations.js';
+import { migrateV12, migrateV11, migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8, migrateV9, migrateV10 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  12: migrateV12,
   11: migrateV11,
   10: migrateV10,
   9: migrateV9,
@@ -397,7 +398,11 @@ function checkFactory(s,unique) {
   for(const b of f.batches) {
     unique(b.id);
     const m=machine(s,b.house),key=b.house+':'+b.slot;
-    verify(m && ids.includes(b.house) && known(recipes,b.recipe) && recipes[b.recipe].machine===m.type &&
+    const r=recipes[b.recipe], aging=b.agingStart!==undefined;
+    const origin=aging?machine(s,b.origin):null;
+    verify(m && ids.includes(b.house) && known(recipes,b.recipe) &&
+      (aging?r.aging && m.type==='cheeseRoom' && origin?.type===r.machine && positive(b.agingStart) && b.agingStart>b.day && b.agingStart<=s.day:
+        r.machine===m.type && b.origin===undefined) &&
       positive(b.day) && b.day<=s.day && nat(b.slot) && b.slot<lineCount(m) && !slots.has(key) &&
       validCost(b.cost) && validCost(b.expense) && b.cost>=b.expense && list(b.outputs) && b.outputs.length);
     slots.add(key);
@@ -420,7 +425,7 @@ function checkFactory(s,unique) {
       verify(positive(factor) && factor<=machineLevel(m).load && inputCount===factor*spec.inputs.plants);
     } else if(!['meat','pack'].includes(b.recipe)) {
       factor=inputCount/Object.values(spec.inputs).reduce((n,q)=>n+q,0);
-      verify(positive(factor) && factor<=machineLevel(m).load);
+      verify(positive(factor) && factor<=machineLevel(origin??m).load);
       for(const [item,q] of Object.entries(spec.inputs)) verify(objects(b.inputs.filter(l=>l.product===item))===q*factor);
     }
     const supplies=Object.entries(spec.materials??{});

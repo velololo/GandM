@@ -22,7 +22,7 @@ export function calendarView(s,day=s.day) {
     const d=s.day-dateOf(s.day).date+a.day;
     return {a,d:d+a.days>s.day?d:d+monthDays};
   }).sort((a,b)=>a.d-b.d);
-  const active=new Set(Object.values(products).filter(p=>!p.base && productAvailable(s,p)).map(p=>category(p.id)));
+  const active=new Set(Object.values(products).filter(p=>!p.base && !p.technical && productAvailable(s,p)).map(p=>category(p.id)));
   const categories=Object.entries(e?.categories??{}).filter(([id])=>active.has(id))
     .map(([id,f])=>categoryNames[id]+' ×'+f).join(' · ');
   return modal('Календарь · день '+s.day,

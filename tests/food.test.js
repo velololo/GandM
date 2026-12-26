@@ -1,0 +1,170 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createGame } from '../systems/engine.js';
+import { decode, validate } from '../systems/save.js';
+import { recipes, foodGoods, materials, machineLevel } from '../data/factory.js';
+import { products, packId } from '../data/products.js';
+import { upgrade, install } from '../systems/progression.js';
+import { nextDay } from '../systems/time.js';
+import { installMachine, startLines, planLines, collectJob, expandMachine, outputAge } from '../systems/factory.js';
+import { waitingForAging, daysLeft, readyDay } from '../systems/processing.js';
+import { giveSupply, put, supplyCount } from '../systems/inventory.js';
+import { setPrice, fits, assign } from '../systems/shop.js';
+import { autoRefill } from '../systems/retail.js';
+import { contractGoods } from '../systems/contracts.js';
+import { forecastSupply, schedule } from '../systems/planning.js';
+import { machineBar, machineInfo, openStation, productionFloor } from '../ui/factory.js';
+import { icon } from '../ui/common.js';
+
+const reload=s=>decode(JSON.stringify(s));
+function farm() {
+  const s=createGame(891);s.cash=1e6;s.turnover=1e6;
+  while(s.day<15) nextDay(s);
+  for(const id of ['ranch','barn','coop','pigsty','orchard','wheat','sunflower','factory','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','packer'])
+    upgrade(s,{id});
+  s.factory.machines.forEach((m,plot)=>installMachine(s,{id:m.id,plot}));
+  install(s,'pallet',16);install(s,'coldRoom',2);
+  return s;
+}
+const factory=(s,type)=>s.factory.machines.find(m=>m.type===type);
+function ingredients(s,r,f=1) {
+  for(const [id,n] of Object.entries(r.inputs)) put(s,'store',id,s.day,n*f,n*f*125);
+  for(const [id,n] of Object.entries(r.materials??{})) giveSupply(s,id,n*f,materials[id].cost);
+}
+function launch(s,r,{quantity=1,load=1}={}) {
+  const opt={house:factory(s,r.machine).id,recipe:r.id,quantity,load};
+  const plan=planLines(s,opt);
+  assert.equal(plan.jobs.length,quantity);
+  startLines(s,{options:opt,expected:JSON.stringify(plan),confirm:true});
+  validate(s);
+  return s.factory.batches.filter(b=>b.recipe===r.id && b.day===s.day);
+}
+
+test('all 15 recipes, consumables, cost/age conservation, and ordinary packaging',()=>{
+  const s=farm();
+  for(const [id] of foodGoods) {
+    const r=recipes[id];assert.ok(s.market.goods[id]);assert.ok(products[packId(id,5)]);
+    ingredients(s,r);
+    const [b]=launch(s,r);
+    const total=b.cost;
+    const initialDay=s.day;
+    const feed=Object.fromEntries(Object.keys(r.byproducts).map(k=>[k,supplyCount(s,k)]));
+    for(let i=0;i<r.days;i++) {nextDay(s);validate(s);}
+    if(r.aging) assert.equal(b.house,factory(s,'cheeseRoom').id);
+    assert.equal(readyDay(b),initialDay+r.days);
+    assert.equal(daysLeft(s,b),0);
+    assert.equal(outputAge(s,b,b.outputs[0]),0);
+    assert.equal(b.outputs.reduce((n,x)=>n+x.cost,0),total);
+    assert.equal(b.outputs.find(x=>x.item===id).quantity,r.outputs[id]);
+    collectJob(s,{id:b.id,to:'store'});
+    for(const [item,n] of Object.entries(r.byproducts))
+      assert.equal(supplyCount(s,item),feed[item]+n);
+    assert.ok(s.store.some(l=>l.product===id && l.age===0));
+    validate(s);
+  }
+  assert.deepEqual(reload(s),s);
+});
+
+test('aging room FIFO, blocked dairy line, larger loads, and reliable save/load',()=>{
+  let s=farm(),dairy=factory(s,'dairyWorks'),room=factory(s,'cheeseRoom');
+  expandMachine(s,{id:dairy.id});expandMachine(s,{id:dairy.id});
+  const blue=recipes.gorgonzola;
+  ingredients(s,blue,7);
+  const a=launch(s,blue,{quantity:1,load:2})[0];
+  launch(s,blue,{quantity:5}); // seven portions in six chamber slots
+  nextDay(s);
+  assert.equal(s.factory.batches.filter(b=>b.house===room.id).length,6);
+  assert.equal(a.agingStart,s.day);
+  assert.equal(daysLeft(s,a),6);
+  assert.equal(machineLevel(room).slots,6);
+  s=reload(s);dairy=factory(s,'dairyWorks');room=factory(s,'cheeseRoom');
+  ingredients(s,recipes.gouda);
+  const [b]=launch(s,recipes.gouda);
+  nextDay(s);
+  assert.ok(waitingForAging(s,b));assert.equal(b.house,dairy.id);
+  assert.throws(()=>collectJob(s,{id:b.id,to:'store'}));
+  for(let i=0;i<5;i++) nextDay(s);
+  assert.equal(daysLeft(s,s.factory.batches.find(x=>x.id===a.id)),0);
+  assert.ok(waitingForAging(s,b));
+  const day=s.day;
+  collectJob(s,{id:a.id,to:'store'});
+  assert.equal(b.house,room.id);assert.equal(b.agingStart,day);
+  assert.equal(daysLeft(s,b),1);
+  nextDay(s);
+  assert.equal(outputAge(s,b,b.outputs[0]),0);
+  collectJob(s,{id:b.id,to:'store'});
+  validate(s);
+  assert.deepEqual(reload(s),s);
+});
+
+test('technical sunflower cannot be shelved or featured in wholesale, and food art is registered',()=>{
+  const s=farm();
+  assert.ok(products.sunflower.technical);
+  assert.equal(products[packId('sunflower',5)],undefined);
+  assert.equal(fits(s.fixtures[0],s.fixtures[0].sections[0],'sunflower'),false);
+  assert.throws(()=>setPrice(s,{product:'sunflower',price:3}));
+  put(s,'store','sunflower',s.day,30,1234);
+  assert.ok(!contractGoods(s).some(p=>p.id==='sunflower'));
+  const svg=readFileSync(new URL('../assets/food.svg',import.meta.url),'utf8');
+  const spriteIds=[...svg.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(new Set(spriteIds).size,spriteIds.length,'SVG IDs must be unique');
+  for(const id of ['sunflower','sunflowerShoot','sunflowerLeaves',...foodGoods.map(x=>x[0]),'dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','starter','rennet','blueMold','whiteMold','bottle','tin']){
+    assert.match(svg,new RegExp('id="'+id+'"'));
+    assert.match(icon(id),new RegExp('food.svg#'+id));
+  }
+  validate(s);
+});
+
+test('empty chamber UI has no loading action; contracts cannot promise seven-day blue cheese from scratch',()=>{
+  const s=farm(),room=factory(s,'cheeseRoom'),ui={houseId:room.id};
+  assert.match(productionFloor(s,ui),/Свободно/);
+  assert.doesNotMatch(machineBar(s,ui),/data-action="bulkLoad"/);
+  assert.match(machineInfo(s,ui),/6 партий/);
+  assert.match(openStation(s,ui,0),/автоматически/);
+  ingredients(s,recipes.gorgonzola);
+  const order={lots:[],due:s.day+5,lines:[{product:'gorgonzola',quantity:1,minLife:2}]};
+  assert.equal(schedule(s,forecastSupply(s),order),null);
+  const [b]=launch(s,recipes.gorgonzola);
+  nextDay(s);nextDay(s); // 5 days remaining — valid within order horizon
+  order.due=s.day+5;
+  assert.ok(schedule(s,forecastSupply(s),order));
+  assert.equal(daysLeft(s,b),5);
+});
+
+test('schema 12 saves receive only new technology/material keys',()=>{
+  const s=createGame(17);s.version=12;
+  const keys=['sunflower','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks'];
+  for(const id of keys) delete s.levels[id];
+  for(const id of ['sunflower','starter','rennet','blueMold','whiteMold','bottle','tin']) delete s.market.supplies[id];
+  const old=structuredClone(s),n=reload(s);
+  assert.equal(n.version,13);
+  assert.deepEqual(n.beds,old.beds);assert.deepEqual(n.supplies,old.supplies);
+  for(const id of keys) assert.equal(n.levels[id],0);
+  assert.deepEqual(reload(n),n);
+});
+
+test('bulk pasta packaging, auto-refill and cold-only dairy rules use existing retail systems',()=>{
+  const s=farm(),r=recipes.pasta;
+  ingredients(s,r,2);
+  const batches=launch(s,r,{quantity:2});
+  nextDay(s);
+  for(const b of batches) collectJob(s,{id:b.id,to:'store'});
+  const product=packId('pasta',5);
+  giveSupply(s,'sack',2,4);
+  const options={house:factory(s,'packer').id,recipe:'pack',format:product,quantity:2};
+  const plan=planLines(s,options);
+  assert.equal(plan.jobs.length,2);
+  startLines(s,{options,expected:JSON.stringify(plan),confirm:true});
+  for(const b of s.factory.batches.filter(b=>b.recipe==='pack')) collectJob(s,{id:b.id,to:'store'});
+  install(s,'bulkStock',1);install(s,'autoStock',1);
+  const f=s.fixtures[0],p=f.sections[0];
+  assert.ok(fits(f,p,product));
+  assert.equal(fits(f,p,'gorgonzola'),false);
+  assign(s,{id:p.id,product});
+  autoRefill(s,true);
+  assert.equal(p.lots.length,2);
+  assert.equal(s.stats.autoUnits,10);
+  assert.ok(p.lots.every(l=>l.product===product && l.pack.base==='pasta' && l.age===0));
+  validate(s);
+});

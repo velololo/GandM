@@ -80,7 +80,7 @@ export function bedView(b,i) {
   const c=crops[b.crop],ready=ripe(b);
   const label=`Грядка ${i+1} · ${c?c.name+' · ':''}${stage(b)}`+(b.assigned?' · далее '+crops[b.assigned].name:'');
   const phase=ready?'ripe':b.growth===0?'sown':b.growth<c.days/2?'new':'growing';
-  const sprout=['sugarBeet','wheat'].includes(c?.id)?icon(c.stages[ready?2:b.growth?1:0]):ready?icon(c.stages[2]):!b.growth?'<i class="grain"></i>':icon('sprout');
+  const sprout=['sugarBeet','wheat','sunflower'].includes(c?.id)?icon(c.stages[ready?2:b.growth?1:0]):ready?icon(c.stages[2]):!b.growth?'<i class="grain"></i>':icon('sprout');
   return btn('bed:'+i,`<span class="soil"></span><span class="sign">${i+1}</span>
     ${b.assigned?icon(b.assigned,'assignment'+(c?' future':'')):''}
     ${c?`<span class="plants ${phase}">${sprout.repeat(6)}</span>

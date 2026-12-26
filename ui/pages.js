@@ -153,7 +153,7 @@ export function summary(e) {
 export function breakdown(e) {
   const lost=Object.values(e.missed);
   return `<div class="sales"><small>Товар</small><small>Спрос</small><small>Продано</small><small>Упущено</small>
-    ${Object.values(products).filter(p=>!p.base).map(p=>`<span>${icon(p.icon)}${p.name}</span><b>${e.demand[p.id]||0}</b><b>${e.sold[p.id]||0}</b>
+    ${Object.values(products).filter(p=>!p.base && !p.technical).map(p=>`<span>${icon(p.icon)}${p.name}</span><b>${e.demand[p.id]||0}</b><b>${e.sold[p.id]||0}</b>
       <b>${sum(Object.values(e.missed[p.id]||{}),x=>x)}</b>`).join('')}</div>
     ${e.legacyDemand?'<small>Запросы v0.1 отдельно · '+Object.entries(e.legacyDemand).map(([id,n])=>products[id].name+' × '+n).join(', ')+'</small>':''}
     <h3>Причины отказов · шт.</h3>${Object.entries(reasons).map(([id,why])=>row(why,sum(lost,l=>l[id]||0))).join('')}`;
@@ -192,7 +192,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.6.4</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.7.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`

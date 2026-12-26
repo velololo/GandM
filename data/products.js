@@ -1,10 +1,10 @@
-import { preserves, formats, packSizes, packagePrice } from './factory.js';
+import { preserves, foodGoods, formats, packSizes, packagePrice } from './factory.js';
 import { crops } from './crops.js';
 import { trees } from './trees.js';
 
 // Every entry is a saleable product. Neither storage nor trade needs to know
 // how to plant, grow or otherwise produce it.
-const categories={sugarBeet:'root',wheat:'cereal',radish:'root',carrot:'root',potato:'root',lettuce:'greens',berry:'berry',tomato:'fruit',pumpkin:'fruit'};
+const categories={sunflower:'technical',sugarBeet:'root',wheat:'cereal',radish:'root',carrot:'root',potato:'root',lettuce:'greens',berry:'berry',tomato:'fruit',pumpkin:'fruit'};
 function product({id,name,life,price,demand,unlock},category,extra={}) {
   return [id,{id,name,icon:id,category,life,price,demand,unlock,...extra}];
 }
@@ -22,7 +22,8 @@ export const products=Object.fromEntries([
     [{id:'fat',name:'Сало',life:5,price:32,demand:.7,unlock:'butcher'},'meat'],
     [{id:'offal',name:'Субпродукты',life:2,price:29,demand:.58,unlock:'butcher'},'meat'],
   ].map(([p,category])=>product(p,category,{ingredient:p.ingredient,source:'factory',quoteOnUnlock:true})),
-  ...Object.values(crops).map(c=>product(c,categories[c.id]??'fruit',{icon:c.stages.at(-1),source:'garden',quoteOnUnlock:['wheat','sugarBeet'].includes(c.id)})),
+  ...foodGoods.map(([id,name,category,price,life,demand,unlock,prerequisites])=>product({id,name,price,life,demand,unlock},category,{source:'factory',quoteOnUnlock:true,prerequisites})),
+  ...Object.values(crops).map(c=>product(c,categories[c.id]??'fruit',{icon:c.stages.at(-1),source:'garden',technical:c.id==='sunflower',quoteOnUnlock:['wheat','sugarBeet','sunflower'].includes(c.id)})),
   ...Object.values(trees).map(t=>product(t,t.bush?'berry':'fruit',{name:t.fruit,unlock:t.requires,source:'orchard',quoteOnUnlock:true})),
 ]);
 export const packId=(base,n)=>base+'-pack-'+n;
@@ -41,6 +42,7 @@ for(const p of Object.values(products)) {
   }
 }
 export const productAvailable=(s,p)=>(!p.base || s.levels.packer>0) && (!p.unlock || s.levels[p.unlock]>0) &&
+  (!p.prerequisites || p.prerequisites.every(id=>s.levels[id]>0)) &&
   (!p.ingredient || s.levels.sugarBeet>0 && s.levels.sugarPlant>0 && productAvailable(s,products[p.ingredient])) &&
   (p.category!=='sugar' || s.levels.sugarBeet>0);
 export const quoted=(s,p)=>!p.quoteOnUnlock || productAvailable(s,p);

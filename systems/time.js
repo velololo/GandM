@@ -1,7 +1,7 @@
 import { serveTerminals } from './checkout.js';
 import { autoRefill } from './retail.js';
 import { refreshContracts } from './contracts.js';
-import { expireOutputs } from './factory.js';
+import { expireOutputs, advanceAging } from './factory.js';
 import { runRobot } from './cleaning.js';
 import { automateRanch, finishRanchDay, shortages } from './ranch.js';
 import { expirePromos } from './promotions.js';
@@ -81,6 +81,7 @@ export function nextDay(s) {
   expire(s);
   expirePromos(s);
   expireOutputs(s);
+  advanceAging(s);
   deliver(s);
   prepareFarm(s);
   autoRefill(s,true);

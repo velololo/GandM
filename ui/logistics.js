@@ -8,7 +8,7 @@ import { disposalPlan } from '../systems/removal.js';
 import { btn, icon, modal, money, rub, row, disabled } from './common.js';
 
 const categories={root:'Корнеплоды',greens:'Зелень',fruit:'Плоды',berry:'Ягоды',egg:'Яйца',
-  cereal:'Зерно',flour:'Мука',preserve:'Консервы',sugar:'Сахар',meat:'Мясо',dairy:'Молоко'};
+  cereal:'Зерно',flour:'Мука',preserve:'Консервы',sugar:'Сахар',meat:'Мясо и полуфабрикаты',dairy:'Молочная продукция',oil:'Растительное масло',drink:'Напитки',pasta:'Макароны и семечки'};
 const filters={all:'Все секции',empty:'Пустые',partial:'Частично заполнены',free:'Без назначения',
   need:'Требуют пополнения',auto:'Автовыкладка'};
 const options=(list,selected)=>Object.entries(list).map(([v,label])=>
@@ -16,7 +16,7 @@ const options=(list,selected)=>Object.entries(list).map(([v,label])=>
 const toggle=(key,label,value,lock=false)=>`<label class="pair">${label}
   <input type="checkbox" data-retail="${key}" ${value?'checked':''} ${disabled(lock)}></label>`;
 const sku=p=>p.name+(p.base?' · уп.':' · шт.');
-const goods=s=>Object.values(products).filter(p=>s.market.goods[p.id] && productAvailable(s,p));
+const goods=s=>Object.values(products).filter(p=>s.market.goods[p.id] && !p.technical && productAvailable(s,p));
 
 export function sectionPlan(s,id) {
   const p=section(s,id),f=owner(s,id),a=s.retail.plans[id]??{...defaultPlan(''),auto:!!s.gear.autoStock};

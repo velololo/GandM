@@ -15,7 +15,7 @@ export function registerGoods(s) {
 }
 export function updateMarket(s, first = false) {
   const special = !first && rand(s) < market.eventChance ? pick(s,market.events) : null;
-  const target = special?.demand ? pick(s,Object.keys(products).filter(id=>!products[id].base && quoted(s,products[id]))) : null;
+  const target = special?.demand ? pick(s,Object.keys(products).filter(id=>!products[id].base && !products[id].technical && quoted(s,products[id]))) : null;
   const label = special ? special.label + (target ? ' · ' + products[target].name : '') : '';
   if (label) log(s,label);
   const old = s.market;
@@ -42,7 +42,7 @@ export function updateMarket(s, first = false) {
     s.prices[p.id] ??= goods[p.id].price;
   }
   for (const [id,p] of Object.entries(catalogue)) {
-    if(p.fixed || (p.requires && !s.levels[p.requires]) || (id==='wheat' && !s.levels.wheat)) {
+    if(p.fixed || (p.requires && !s.levels[p.requires]) || (['wheat','sunflower'].includes(id) && !s.levels[id]) || (id==='bottle' && !s.levels.oilPress && !s.levels.ciderWorks) || (id==='tin' && !s.levels.butcher)) {
       supplies[id]=initialQuote(p.cost);
       supplies[id].history=[...(old?.supplies[id]?.history??[]),p.cost].slice(-market.history);
       continue;

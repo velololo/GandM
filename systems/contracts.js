@@ -29,7 +29,7 @@ export function sources(s,line) {
 const feasible=(s,p,lines)=>schedule(s,p,{lines,lots:[],due:s.day+cfg.leadDays});
 export function contractGoods(s,plan=commitments(s)) {
   if(!plan) return [];
-  return Object.values(products).filter(p=>!p.base && productAvailable(s,p) && p.id!=='wheat' &&
+  return Object.values(products).filter(p=>!p.base && !p.technical && productAvailable(s,p) && p.id!=='wheat' &&
     feasible(s,plan,[{product:p.id,quantity:1,minLife:Math.min(2,p.life)}]));
 }
 function offerLine(s,rng,p,scale,packed,plan,other=[]) {

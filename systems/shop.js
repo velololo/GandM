@@ -16,7 +16,7 @@ export function section(s,key) {
 }
 export function fits(f,part,product) {
   const rule=fixtures[f.type].sections[f.sections.indexOf(part)];
-  return !!products[product] && !!rule?.allowed.includes(products[product].category);
+  return !!products[product] && !products[product].technical && !!rule?.allowed.includes(products[product].category);
 }
 // The entrance stays in its original column along the southern boundary.
 export const doorColumn=Math.floor(start.columns/2);
@@ -185,7 +185,7 @@ export function validPlan(s,f,p,a) {
     (a.source!=='cold' || !!s.gear.coldRoom);
 }
 export function setPrice(s,{product,price}) {
-  check(Object.hasOwn(s.market.goods,product) && positive(price) && price<=market.priceLimit,`Цена от 1 до ${market.priceLimit} ₽`);
+  check(Object.hasOwn(s.market.goods,product) && !products[product].technical && positive(price) && price<=market.priceLimit,`Цена от 1 до ${market.priceLimit} ₽`);
   check(product!=='wheat' || price===1,'Закупщики пшеницы платят не более 1 ₽ за единицу');
   s.prices[product]=price;
 }

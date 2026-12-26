@@ -225,3 +225,12 @@ export function migrateV11(s) {
   s.version=12;
   return s;
 }
+
+// Food Industry adds only registry entries; old batches, tills and stock remain intact.
+export function migrateV12(s) {
+  for(const id of ['sunflower','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks']) s.levels[id]??=0;
+  for(const [id,item] of Object.entries(catalogue)) s.market.supplies[id]??=initialQuote(item.cost);
+  registerGoods(s);
+  s.version=13;
+  return s;
+}

@@ -19,7 +19,7 @@ export const suppliers = {
 };
 export const supplierFor = category => Object.values(suppliers).find(p=>p.categories.includes(category));
 export const catalogue = {
-  ...Object.fromEntries(Object.entries(materials).map(([id,f])=>[id,{...f,icon:id,category:'packaging',requires:f.requires??'packer',info:id==='jar'?'Одна банка на единицу варенья или джема.':'Одна единица на упаковку.'}])),
+  ...Object.fromEntries(Object.entries(materials).map(([id,f])=>[id,{...f,icon:id,category:'packaging',requires:f.requires??'packer',info:f.info??(id==='jar'?'Одна банка на единицу варенья или джема.':'Одна единица на упаковку.')}])),
   ...Object.fromEntries(Object.entries(feeds).map(([id,f])=>[id,{...f,icon:id,category:'fodder',requires:'ranch'}])),
   ...Object.fromEntries(Object.entries(species).map(([id,a])=>[id,{name:a.name,cost:a.cost,requires:a.requires,info:a.info,icon:id,category:'livestock',investment:id==='pig'?false:'ranch'}])),
   ...Object.fromEntries(Object.values(crops).map(c => [c.id,

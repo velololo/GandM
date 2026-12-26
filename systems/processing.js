@@ -1,8 +1,11 @@
 import { recipes } from '../data/factory.js';
 import { check, nextID, sum } from './utils.js';
 
-export const readyDay=batch=>batch.day+recipes[batch.recipe].days;
-export const daysLeft=(s,batch)=>Math.max(0,readyDay(batch)-s.day);
+export const readyDay=batch=>batch.agingStart!==undefined
+  ?batch.agingStart+recipes[batch.recipe].days-1:batch.day+recipes[batch.recipe].days;
+export const waitingForAging=(s,b)=>recipes[b.recipe].aging && b.agingStart===undefined && s.day>b.day;
+export const daysLeft=(s,batch)=>recipes[batch.recipe].aging && batch.agingStart===undefined
+  ?Math.max(1,readyDay(batch)-s.day):Math.max(0,readyDay(batch)-s.day);
 
 // One clock and one unique slot per machine, including composters.
 export function beginBatch(s,list,house,slot,recipe,details={}) {

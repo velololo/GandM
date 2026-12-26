@@ -31,7 +31,7 @@ function wish(s,items) {
 }
 export function arrive(s) {
   const stocked=assortment(s).filter(id=>productAvailable(s,products[id]));
-  const known=Object.keys(s.market.goods).filter(id=>!products[id].base && productAvailable(s,products[id]));
+  const known=Object.keys(s.market.goods).filter(id=>!products[id].base && !products[id].technical && productAvailable(s,products[id]));
   const flow=traffic(s);
   const local=stocked.length && rand(s)<Math.min(.94,cfg.preference+.12*(stocked.length-1)+.07*(flow-1));
   const favorite=wish(s,local?stocked:known);

@@ -6,7 +6,7 @@ import { recipes, machines, materials, formats } from '../data/factory.js';
 import { products, units, packId, formatsFor } from '../data/products.js';
 import { catalogue } from '../data/suppliers.js';
 import { machine, eligible, planJob, outputAge } from '../systems/factory.js';
-import { distribute, daysLeft } from '../systems/processing.js';
+import { distribute, daysLeft, waitingForAging } from '../systems/processing.js';
 import { supplyCount } from '../systems/inventory.js';
 import { mature } from '../systems/ranch.js';
 import { oldest } from '../systems/storage.js';
@@ -16,7 +16,10 @@ const label=id=>products[id]?.name??catalogue[id]?.name;
 const outputIcon=id=>icon(id==='hay'?'bran':id);
 function outputList(outputs,s,batch) {
   return outputs.map(l=>{
-    const name=l.item==='hay'?batch?.recipe==='refine'?'Жом · корм для травоядных':'Отруби · корм для травоядных':label(l.item);
+    const name=l.item==='hay'?batch?.recipe==='refine'?'Жом · корм для травоядных':
+      recipes[batch?.recipe]?.machine==='dairyWorks'?'Молочный остаток · корм для травоядных':'Отруби · корм для травоядных':
+      l.item==='grain' && batch?.recipe==='sunflowerOil'?'Жмых · зерновой корм для кур':
+      l.item==='pigFeed' && batch?.recipe==='cider'?'Яблочный жмых · корм для свиней':label(l.item);
     const fresh=batch && !daysLeft(s,batch) && products[l.item]?
       ' · ещё '+Math.ceil(products[l.item].life-outputAge(s,batch,l))+' дн.':'';
     const details=batch?'<small>'+money(l.cost)+fresh+'</small>':'';
@@ -26,10 +29,10 @@ function outputList(outputs,s,batch) {
 const raw=s=>storeKeys(s).flatMap(from=>s[from].map(l=>({...l,from}))).sort(oldest);
 const recipeFor=(m,id)=>machineRecipes(m).find(r=>!id || r.id===id);
 function recipeMenu(s,m,command) {
-  const available=machineRecipes(m).filter(r=>Object.keys(r.outputs).every(id=>s.market.goods[id]));
+  const available=machineRecipes(m).filter(r=>Object.keys(r.outputs).every(id=>!products[id] || s.market.goods[id]));
   return modal('Выберите рецепт','<div class="ingredient-grid">'+available.map(r=>
     btn(command+':'+r.id,icon(r.id)+r.name,'soft')).join('')+'</div>'+
-    (available.length?'':'Откройте свёклу, сахарный завод и хотя бы один вид плодов.'));
+    (available.length?'':'Откройте необходимое сырьё и оборудование в закупках.'));
 }
 export function workshops(s) {
   return '<div class="board">'+zoneItems(s,'factory',(id,i)=>{
@@ -55,30 +58,34 @@ export function equipmentMenu(s,plot) {
 
 export function productionFloor(s,ui) {
   const m=machine(s,ui.houseId),r=machineRecipes(m).find(r=>s.market.goods[r.id])??recipeFor(m);
-  const input={mix:'carrot',meat:'pig',pack:'crateBox'}[r.id]??Object.keys(r.inputs)[0];
+  const input=r?({mix:'carrot',meat:'pig',pack:'crateBox'}[r.id]??Object.keys(r.inputs)[0]):'gouda';
   return '<div class="board">'+Array.from({length:lineCount(m)},(_,i)=>{
     const b=s.factory.batches.find(j=>j.house===m.id && j.slot===i);
     const left=b?daysLeft(s,b):0;
-    const status=!b?'+':left?left+' дн.':'✓';
+    const waiting=b && waitingForAging(s,b);
+    const processing=b && recipes[b.recipe].aging && b.agingStart===undefined && !waiting;
+    const status=!b?m.type==='cheeseRoom'?'Свободно':'+':waiting?'Ожидает':processing?'1 дн.':left?left+' дн.':'✓';
     const out=b?b.outputs.map(l=>outputIcon(l.item)).join(''):icon('plus');
     const contents=b?.inputs.length?[...new Set(b.inputs.map(l=>l.product))].slice(0,2):[input];
-    return btn('station:'+i,`<span class="hopper">${contents.map(id=>icon(id)).join('')}<small>${b?'Сырьё':'Добавить'}</small></span>
+    return btn('station:'+i,`<span class="hopper">${contents.map(id=>icon(id)).join('')}<small>${b?'Сырьё':m.type==='cheeseRoom'?'Приём':'Добавить'}</small></span>
       <span class="device">${art(m.type)}<b>№${i+1} · ${status}</b></span>
-      <span class="outlet">${out}<small>${b?left?'В работе':'Готово':'Выход'}</small></span>`,
+      <span class="outlet">${out}<small>${b?waiting?'Нет места в камере':left?m.type==='cheeseRoom'?'Созревает':'В работе':'Готово':'Выход'}</small></span>`,
       'machine-bay '+(b?left?'running':'finished':'idle'));
   }).join('')+'</div>';
 }
 export function openStation(s,ui,slot,recipe) {
   const m=machine(s,ui.houseId);
   const b=s.factory.batches.find(j=>j.house===m.id && j.slot===slot);
+  if(!b && m.type==='cheeseRoom') return modal('Камера созревания','Свободное место. Сыр автоматически поступит из молочного цеха.');
   if(!b && !recipe && machineRecipes(m).length>1) return recipeMenu(s,m,'station:'+slot);
-  const spec=recipeFor(m,b?.recipe??recipe);
+  const spec=b?recipes[b.recipe]:recipeFor(m,recipe);
   if(b) {
     const left=daysLeft(s,b);
     return modal(icon(m.type)+spec.name+' · №'+(slot+1),outputList(b.outputs,s,b)+row('Себестоимость партии',money(b.cost))+
-      (left?row('До готовности',left+' дн.'):'<div class="actions">'+
+      (left?waitingForAging(s,b)?'<p>Партия ждёт свободное место в камере созревания.</p>':spec.aging && b.agingStart===undefined?row('Передача в камеру','Завтра')+row('До готовности при свободном месте',left+' дн.'):row('До готовности',left+' дн.'):'<div class="actions">'+
         btn('output:'+b.id+':bag','В рюкзак','primary')+btn('output:'+b.id+':store','На склад','soft')+(s.gear.coldRoom?btn('output:'+b.id+':cold','В холод','soft'):'')+'</div>'));
   }
+  if(!spec) return modal('Нет рецептов','Откройте необходимые технологии.');
   if(spec.id!=='meat') return bulkLoad(s,ui,spec.id,slot);
   ui.job={house:m.id,slot,recipe:spec.id};
   const pigs=s.ranch.animals.filter(mature);
@@ -110,16 +117,20 @@ export function machineBar(s,ui) {
   const m=machine(s,ui.houseId);
   return '<div class="yard-dock">'+
     btn('develop','Уровень '+(m.level+1),'soft')+
-    btn('bulkLoad','Загрузить','soft')+btn('bulkTake','Забрать','soft')+
+    (m.type==='cheeseRoom'?'':btn('bulkLoad','Загрузить','soft'))+btn('bulkTake','Забрать','soft')+
     btn('bag',icon('bag'),'soft','aria-label="Рюкзак"')+'</div>';
 }
 export function machineInfo(s,ui) {
   const m=machine(s,ui.houseId),next=nextLevel(m),now=machineLevel(m);
   const spec=recipeFor(m);
+  if(m.type==='cheeseRoom') return modal(machines[m.type].name,row('Вместимость',now.slots+' партий')+
+    row('Занято',s.factory.batches.filter(b=>b.house===m.id).length)+
+    (next?row('Следующий уровень',next.slots+' партий')+btn('upgradeMachine','Расширить · '+rub(next.price),'primary'):'<p>Максимальная вместимость.</p>')+
+    '<small>Сыр переходит автоматически. Следующая партия ждёт освобождения места.</small>');
   const capacity=v=>v.slots+' линий · '+(spec.id==='pack'?'1 упаковка':spec.id==='meat'?'1 животное':
     v.load*Object.values(spec.inputs).reduce((a,b)=>a+b,0)+' шт.')+' на линию';
   return modal(machines[m.type].name+' · №'+(s.factory.plots.indexOf(m.id)+1),
-    row('Уровень '+(m.level+1),capacity(now))+row('Обработка',spec.days?spec.days+' дн.':'Сразу')+
+    row('Уровень '+(m.level+1),capacity(now))+row('Обработка',machineRecipes(m).length>1?'По выбранному рецепту':spec.days?spec.days+' дн.':'Сразу')+
     (next?row('Уровень '+(m.level+2),capacity(next))+btn('upgradeMachine','Расширить · '+rub(next.price),'primary'):
       '<p>Все линии открыты.</p>')+
     '<small>Меняется только это здание. Текущие партии сохраняются.</small>');
@@ -132,6 +143,7 @@ function stepper(id,title,n,value) {
 }
 export function bulkLoad(s,ui,recipe,slot) {
   const m=machine(s,ui.houseId);
+  if(m.type==='cheeseRoom') return modal('Камера созревания','Партии перемещаются сюда автоматически.');
   if(!recipe && machineRecipes(m).length>1) return recipeMenu(s,m,'bulkLoad');
   const spec=recipeFor(m,recipe),load=machineLevel(m).load;
   const n=lineCount(m)-s.factory.batches.filter(b=>b.house===m.id).length;
@@ -234,7 +246,7 @@ export function previewLines(s,ui) {
       (plan.reason?'<small class="warn">'+plan.reason+'</small>':'')+
       (pigs.length?'<strong class="warn">Передача необратима. Свиньи №'+pigs.join(', №')+'</strong>':'')+
       '<strong>Потребуется</strong>'+items(plan.inputs)+row('Обработка',rub(plan.expense))+
-      '<strong>Результат · '+(r.days?r.days+' дн.':'сразу')+'</strong>'+items(plan.outputs);
+      '<strong>Результат · '+(r.days?r.days+' дн.':'сразу')+(r.aging?' (с учётом выдержки, если камера свободна)':'')+'</strong>'+items(plan.outputs);
     if(plan.jobs.length) {
       ui.linePlan={options,expected:JSON.stringify(plan)};
       submit.disabled=false;

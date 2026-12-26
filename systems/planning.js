@@ -52,11 +52,13 @@ export function forecastSupply(s) {
     plan.herd.push({type:a.type,food:a.food,days:[],clear:a.type==='hen'?lots:0});
   }
   const batches=new Map(s.factory.batches.map(b=>[b.house+':'+b.slot,b]));
+  const pending=[];
   for(const m of s.factory.machines) if(s.factory.plots.includes(m.id)) {
     const slots=plan.slots[m.type]??=[];
     for(let slot=0;slot<lineCount(m);slot++) {
       const b=batches.get(m.id+':'+slot),load=machineLevel(m).load;
       if(!b) {slots.push({ready:0,booked:[],load});continue;}
+      if(recipes[b.recipe].aging && b.agingStart===undefined) {pending.push({b,load});continue;}
       const day=Math.max(0,readyDay(b)-s.day);
       const goods=b.outputs.filter(l=>products[l.item]);
       if(!space(plan,sum(goods,l=>l.quantity*volume(l.item)))) continue;
@@ -64,6 +66,20 @@ export function forecastSupply(s) {
         age:(l.age??0)+Math.max(0,s.day-readyDay(b))});
       slots.push({ready:day,booked:[],load});
     }
+  }
+  // Pending cheeses have first claim on chamber space, even before a new
+  // wholesale order is considered. Forecast collection only with actual room.
+  for(const {b,load} of pending.sort((a,b)=>a.b.day-b.b.day||a.b.id-b.b.id)) {
+    const rooms=plan.slots.cheeseRoom??[];
+    const ready=rooms.reduce((best,c,i)=>best<0 || c.ready<rooms[best].ready?i:best,-1);
+    if(ready<0) continue;
+    const start=Math.max(0,b.day+1-s.day,rooms[ready].ready);
+    const finish=start+recipes[b.recipe].days-1;
+    const goods=b.outputs.filter(l=>products[l.item]);
+    if(!space(plan,sum(goods,l=>l.quantity*volume(l.item)))) continue;
+    rooms[ready]={...rooms[ready],ready:finish};
+    plan.slots.dairyWorks.push({ready:start,booked:[],load});
+    for(const l of goods) plan.stock.push({id:l.item,n:l.quantity,day:finish,age:0,speed:1});
   }
   return plan;
 }
@@ -169,6 +185,9 @@ function manufacture(s,p,id,n,day,minLife) {
     for(let i=0;i<slots.length && n;i++) {
       const slot=slots[i];
       if(slot.ready>start || slot.booked.some(t=>Math.abs(t-start)<spec.days) || p.cash<spec.expense) continue;
+      const roomSlot=spec.aging?p.slots.cheeseRoom?.findIndex(c=>c.ready<=start+1 &&
+        !c.booked.some(t=>Math.abs(t-(start+1))<7)):-1;
+      if(spec.aging && !(roomSlot>=0)) continue;
       let factor=1;
       if(spec!==recipes.meat) {
         factor=Math.min(slot.load,Math.ceil(n/(spec.outputs[id]??spec.byproducts[id])));
@@ -178,8 +197,13 @@ function manufacture(s,p,id,n,day,minLife) {
           if(!supply(s,p,item,q*factor,start)) return n;
         for(const [input,amount] of Object.entries(spec.inputs)) {
           const left=take(p,input,amount*factor,start,0,true);
-          if(left && (products[input].source==='factory'
-            ?manufacture(s,p,input,left,start,0):harvest(s,p,input,left,start,.25))) return n;
+          if(left) {
+            const source=products[input].source;
+            const missing=source==='factory'?manufacture(s,p,input,left,start,0):
+              source==='ranch'?livestock(s,p,input,harvest(s,p,input,left,start,.25),start,.25):
+                harvest(s,p,input,left,start,.25);
+            if(missing) return n;
+          }
         }
       } else {
         p.cash-=spec.expense;
@@ -196,6 +220,10 @@ function manufacture(s,p,id,n,day,minLife) {
         factor=start?pig.weight/pigGrowth.referenceWeight:pig.today;
       }
       slots[i]={...slot,booked:[...slot.booked,start]};
+      if(spec.aging) {
+        const c=p.slots.cheeseRoom[roomSlot];
+        p.slots.cheeseRoom[roomSlot]={...c,booked:[...c.booked,start+1]};
+      }
       const out=distribute(spec,0,factor).filter(l=>products[l.item]);
       if(!space(p,sum(out,l=>l.quantity))) return n;
       for(const l of out) p.stock.push({id:l.item,n:l.quantity,day:finish,age:0,speed:1});

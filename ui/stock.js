@@ -76,7 +76,7 @@ export function transfer(s,from,id,destination) {
 export function seeds(s) {
   const choices=Object.values(crops).filter(c=>unlocked(s,c)).map(c=>{
     const n=supplyCount(s,c.id);
-    return btn('seed:'+c.id,`${icon(c.id)}<div><b>${c.name} × ${n}</b><small>Рост · ${c.days} дн. · Урожай ${c.yieldCount} шт. · ${rub(s.market.goods[c.id].price)}/шт.</small></div>${icon('arrow')}`,
+    return btn('seed:'+c.id,`${icon(c.id)}<div><b>${c.name} × ${n}</b><small>Рост · ${c.days} дн. · Урожай ${c.yieldCount} шт. · ${products[c.id].technical?'Только переработка':rub(s.market.goods[c.id].price)+'/шт.'}</small></div>${icon('arrow')}`,
       'entry',disabled(!n));
   }).join('');
   return modal(icon('seeds')+'Выбор семян',choices+aidButton(s)+btn('go:truck','Закупить семена','soft'));
@@ -93,7 +93,7 @@ export function chart(s,q) {
 export function prices(s) {
   const present=new Set([...s.bag,...s.store,...s.cold,...sections(s).flatMap(part=>part.lots)].map(l=>l.product));
   return modal(icon('stats')+'Рынок и цены',`<p>${escape(s.market.label)||'Сегодня рынок спокоен'}</p>`+
-    Object.values(products).filter(p=>s.market.goods[p.id] && (!p.base || present.has(p.id))).map(p=>{
+    Object.values(products).filter(p=>s.market.goods[p.id] && !p.technical && (!p.base || present.has(p.id))).map(p=>{
       const q=s.market.goods[p.id];
       return `<div class="entry">${icon(p.icon)}<div><b>${p.name}</b>
         <small>Рынок · ${rub(q.price)} (${delta(q)})</small></div>
@@ -126,7 +126,7 @@ export function shelves(s,page=0) {
 export function fixtureView(s,ui) {
   const part=section(s,ui.part),f=owner(s,ui.part),spec=fixtures[f.type];
   const qty=sum(part.lots,available),key=ui.source;
-  const items=Object.values(products).map(p=>{
+  const items=Object.values(products).filter(p=>!p.technical).map(p=>{
     const lots=location(s,key).filter(l=>l.product===p.id);
     if(!lots.length) return '';
     return btn('load:'+p.id,`${icon(p.icon)}<span>${p.name}<b>×${objects(lots)}</b></span>`,

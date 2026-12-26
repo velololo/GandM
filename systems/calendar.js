@@ -9,5 +9,7 @@ export function eventAt(s,day=s.day) {
 }
 export function category(id) {
   const p=products[baseId(id)];
+  if(p.category==='pasta') return 'flour';
+  if(p.category==='oil' || p.category==='drink') return 'preserve';
   return p.source==='garden' && p.category!=='berry' && p.category!=='cereal'?'vegetable':p.category;
 }

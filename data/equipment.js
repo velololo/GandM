@@ -16,21 +16,21 @@ function perimeter(n) {
 const chilled=[...produce,'meat','dairy','egg','drink'];
 const island={size:[4,4],points:perimeter(4),layout:'island'};
 export const fixtures = {
-  deepBin:fixture('deepBin','Глубокая корзина',1550,8,[96],produce,{...doubleWidth,layout:'woven'}),
+  deepBin:fixture('deepBin','Глубокая корзина',1550,8,[96],[...produce,'pasta','flour'],{...doubleWidth,layout:'woven'}),
   industrialFridge:fixture('industrialFridge','Промышленный холодильник',4700,12,[40,40,40,40],chilled,{
     size:[2,2],points:perimeter(2),preservation:.25,layout:'quad'}),
   marketIsland:fixture('marketIsland','Торговый остров',7900,14,Array(5).fill(96),
-    [...produce,'egg','cereal','flour','sugar','preserve'],island),
+    [...produce,'egg','cereal','flour','sugar','preserve','oil','pasta','drink'],island),
   coldIsland:fixture('coldIsland','Холодильный остров',10600,16,Array(5).fill(80),chilled,{...island,preservation:.25}),
   bin:fixture('bin','Торговая корзина',145,1,[10],produce),
   counter:fixture('counter','Овощной прилавок',540,1,[12,12,12],['root','fruit'],{
     ...doubleWidth,layout:'bins'}),
-  shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],[...produce,'egg','cereal','flour','sugar','preserve']),
-  cooler:fixture('cooler','Холодильная витрина',950,3,[10,10,10],['greens','berry','fruit','egg','meat','dairy'],{
+  shelf:fixture('shelf','Торговый стеллаж',390,1,[8,8,8],[...produce,'egg','cereal','flour','sugar','preserve','oil','pasta','drink']),
+  cooler:fixture('cooler','Холодильная витрина',950,3,[10,10,10],['greens','berry','fruit','egg','meat','dairy','drink'],{
     size:[2,1],preservation:0.5,layout:'bins',points:[[0,1],[1,1]]}),
   large_bin:fixture('large_bin','Большая торговая корзина',750,1,[48],produce,{...doubleWidth,layout:'woven'}),
-  bulkRack:fixture('bulkRack','Оптовый стеллаж',950,5,[30,30,30],[...produce,'egg','flour','sugar','preserve'],{art:'shelf'}),
-  bulkCooler:fixture('bulkCooler','Вместительный холодильник',2450,7,[30,30,30,30],['meat','dairy','egg'],{art:'fridge',preservation:.25,points:[[0,1]]}),
+  bulkRack:fixture('bulkRack','Оптовый стеллаж',950,5,[30,30,30],[...produce,'egg','flour','sugar','preserve','oil','pasta','drink'],{art:'shelf'}),
+  bulkCooler:fixture('bulkCooler','Вместительный холодильник',2450,7,[30,30,30,30],['meat','dairy','egg','drink'],{art:'fridge',preservation:.25,points:[[0,1]]}),
   fridge:fixture('fridge','Закрытый холодильник',1750,5,[8,8,8,8],[...produce,'egg','meat','dairy','drink'],{
     preservation:0.25,points:[[0,1]]}),
 };

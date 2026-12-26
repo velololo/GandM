@@ -1,11 +1,11 @@
 import { recipes, machines, factoryLand, pigGrowth, nextLevel, machineLevel, lineCount } from '../data/factory.js';
-import { products, plant, volume } from '../data/products.js';
+import { products, plant, volume, productAvailable } from '../data/products.js';
 import { check, positive, sum, nextID, log } from './utils.js';
 import { mature, hygiene, fillFeeders } from './ranch.js';
 import { spend, writeOff } from './economy.js';
 import { withdraw, put, supplyCount, makeSupply, useSupply } from './inventory.js';
 import { objects, free, inventories, oldest, available } from './storage.js';
-import { beginBatch, takeBatch, distribute, readyDay, daysLeft } from './processing.js';
+import { beginBatch, takeBatch, distribute, readyDay, daysLeft, waitingForAging } from './processing.js';
 
 export const emptyFactory=()=>({camera:{x:0,y:0,zoom:1},plots:Array(factoryLand.plots).fill(null),machines:[],batches:[]});
 export const machine=(s,id)=>s.factory.machines.find(m=>m.id===id);
@@ -19,6 +19,7 @@ export function installMachine(s,{id,plot}) {
   const old=plots.indexOf(id);
   if(old>=0) plots[old]=null;
   plots[plot]=id;
+  if(machine(s,id).type==='cheeseRoom') advanceAging(s);
 }
 export function meatFactor(a) {
   const {referenceWeight,conditionFloor}=pigGrowth;
@@ -37,6 +38,8 @@ export function eligible(recipe,product,format) {
 export function planJob(s,{house,slot,recipe,inputs=[],format,animal}) {
   const spec=recipes[recipe],m=machine(s,house);
   check(m && s.factory.plots.includes(house) && spec?.machine===m.type && s.levels[spec.requires]);
+  for(const id of Object.keys(spec.outputs)) if(products[id]) check(productAvailable(s,products[id]),'Откройте сырьё и оборудование');
+  if(spec.aging) check(s.factory.machines.some(a=>a.type==='cheeseRoom' && s.factory.plots.includes(a.id)),'Установите камеру созревания');
   check(Number.isInteger(slot) && slot>=0 && slot<lineCount(m) &&
     !s.factory.batches.some(b=>b.house===house && b.slot===slot),'Нет свободного места');
   check(Array.isArray(inputs) && new Set(inputs.map(x=>x.id)).size===inputs.length);
@@ -69,7 +72,7 @@ export function planJob(s,{house,slot,recipe,inputs=[],format,animal}) {
     expense*=factor;
   }
   for(const [item,q] of Object.entries(spec.materials??{}))
-    check(supplyCount(s,item)>=q*factor,'Не хватает тары');
+    check(supplyCount(s,item)>=q*factor,'Не хватает расходников');
   check(s.cash>=expense,'Недостаточно денег на обработку');
   return {spec,lots,expense,pig,factor};
 }
@@ -130,7 +133,24 @@ export function collectJob(s,{id,to='bag',routes={}}) {
     else makeSupply(s,l.item,l.quantity,l.cost);
   }
   if(batch.outputs.some(l=>!products[l.item])) fillFeeders(s);
+  advanceAging(s);
   return 'Партия получена';
+}
+// Preserve each batch ID and cost when moving it. Maturation starts only
+// when a physical chamber slot is available; queued cheese never expires.
+export function advanceAging(s) {
+  const chambers=s.factory.machines.filter(m=>m.type==='cheeseRoom' && s.factory.plots.includes(m.id));
+  const pending=s.factory.batches.filter(b=>waitingForAging(s,b)).sort((a,b)=>a.day-b.day||a.id-b.id);
+  for(const b of pending) {
+    let target;
+    for(const m of chambers) {
+      const occupied=new Set(s.factory.batches.filter(a=>a.house===m.id).map(a=>a.slot));
+      const slot=Array.from({length:lineCount(m)},(_,i)=>i).find(i=>!occupied.has(i));
+      if(slot!==undefined) {target={house:m.id,slot};break;}
+    }
+    if(!target) break;
+    Object.assign(b,target,{agingStart:s.day,origin:b.house});
+  }
 }
 export function expireOutputs(s) {
   const batches=s.factory.batches;
@@ -167,6 +187,7 @@ export function expandMachine(s,{id}) {
   check(next,'Нет следующего уровня');
   spend(s,next.price,'factory');
   m.level++;
+  if(m.type==='cheeseRoom') advanceAging(s);
 }
 
 export const machineRecipes=m=>Object.values(recipes).filter(r=>r.machine===m.type);
@@ -184,6 +205,8 @@ export function lineInputs(spec,load,format) {
 export function planLines(s,{house,recipe,quantity,from='any',load=1,format,selection,firstSlot=0,maximize=false}) {
   const m=machine(s,house),spec=recipes[recipe];
   check(m && s.factory.plots.includes(house) && spec?.machine===m.type && s.levels[spec.requires]);
+  for(const id of Object.keys(spec.outputs)) if(products[id]) check(productAvailable(s,products[id]),'Откройте сырьё и оборудование');
+  if(spec.aging) check(s.factory.machines.some(a=>a.type==='cheeseRoom' && s.factory.plots.includes(a.id)),'Установите камеру созревания');
   check(positive(load) && load<=machineLevel(m).load && positive(quantity) && quantity<=lineCount(m));
   check(from==='any' || inventories.includes(from));
   check(Number.isInteger(firstSlot) && firstSlot>=0 && firstSlot<lineCount(m));
@@ -221,7 +244,7 @@ export function planLines(s,{house,recipe,quantity,from='any',load=1,format,sele
     const required=lineInputs(spec,factor,format);
     if(expense+spec.expense*factor>s.cash) {reason='Недостаточно денег';break;}
     if(Object.entries(supplies).some(([id,q])=>supplyCount(s,id)<(inputs[id]??0)+q*factor)) {
-      reason='Не хватает тары';break;
+      reason='Не хватает расходников';break;
     }
     const job={house,recipe,slot,inputs:[]};
     if(material) job.format=format;

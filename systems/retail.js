@@ -13,7 +13,7 @@ export const orders=['fefo','store','cold'];
 export function configureRetail(s,{key,value,product,ids}) {
   const r=s.retail;
   if(key==='minimum') {
-    check(Object.hasOwn(s.market.goods,product) && Number.isSafeInteger(value) && value>=0);
+    check(Object.hasOwn(s.market.goods,product) && !products[product].technical && Number.isSafeInteger(value) && value>=0);
     if(value) r.minimum[product]=value;
     else delete r.minimum[product];
     return;
