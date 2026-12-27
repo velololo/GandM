@@ -21,7 +21,7 @@ const reload=s=>decode(JSON.stringify(s));
 function farm() {
   const s=createGame(891);s.cash=1e6;s.turnover=1e6;
   while(s.day<15) nextDay(s);
-  for(const id of ['ranch','barn','coop','pigsty','potato','orchard','factory','wheat','tomato','sugarBeet','sunflower','sugarPlant','factoryLand','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','bakery','packer'])
+  for(const id of ['ranch','barn','coop','pigsty','potato','orchard','tree-plum','tree-orange','factory','wheat','tomato','sugarBeet','sunflower','sugarPlant','factoryLand','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','bakery','packer'])
     upgrade(s,{id});
   s.factory.machines.forEach((m,plot)=>installMachine(s,{id:m.id,plot}));
   install(s,'pallet',16);install(s,'coldRoom',2);
@@ -138,7 +138,7 @@ test('schema 12 saves receive only new technology/material keys',()=>{
   for(const id of keys) delete s.levels[id];
   for(const id of ['sunflower','starter','rennet','blueMold','whiteMold','bottle','tin']) delete s.market.supplies[id];
   const old=structuredClone(s),n=reload(s);
-  assert.equal(n.version,15);
+  assert.equal(n.version,16);
   assert.deepEqual(n.beds,old.beds);assert.deepEqual(n.supplies,old.supplies);
   for(const id of keys) assert.equal(n.levels[id],0);
   assert.deepEqual(reload(n),n);
@@ -190,7 +190,7 @@ test('schema 13 sauce migration preserves old market and progress',()=>{
     delete s.market.goods[id];delete s.prices[id];
   }
   const old=structuredClone(s),n=reload(s);
-  assert.equal(n.version,15);
+  assert.equal(n.version,16);
   assert.equal(n.market.goods.ketchup.price,125);
   assert.equal(n.market.goods.mayonnaise.price,120);
   for(const id of Object.keys(old.market.goods)) assert.deepEqual(n.market.goods[id],old.market.goods[id]);
@@ -210,7 +210,7 @@ test('v14 stock survives migration and a starter bakery uses 56 cold eggs withou
   s.version=14;
   const before=structuredClone(s);
   s=reload(s);
-  assert.deepEqual(s,{...before,version:15,levels:{...before.levels,bakery:0}});
+  assert.deepEqual(s,{...before,version:16,levels:{...before.levels,bakery:0}});
   assert.ok(!s.market.goods.meringue);
   upgrade(s,{id:'bakery'});
   const oven=factory(s,'bakery');
@@ -237,5 +237,38 @@ test('v14 stock survives migration and a starter bakery uses 56 cold eggs withou
   for(const action of ['accept','prepare','ship']) contract(s,{id:order.id,action,confirm:true});
   assert.equal(s.cash,cash+order.lines[0].payment);
   assert.equal(s.stats.sold.meringue,order.lines[0].quantity);
+  validate(s);
+});
+
+test('v15 juicer keeps its upgrades, stock and active apple batch, then unlocks orange drinks',()=>{
+  let s=createGame(891);
+  s.cash=1e6;s.turnover=1e6;
+  while(s.day<15) nextDay(s);
+  for(const id of ['potato','orchard','factory','ciderWorks']) upgrade(s,{id});
+  const press=factory(s,'ciderWorks');
+  installMachine(s,{id:press.id,plot:0});
+  expandMachine(s,{id:press.id});
+  put(s,'store','cider',s.day,3,200);
+  ingredients(s,recipes.cider);
+  const [batch]=launch(s,recipes.cider);
+  nextDay(s);
+  const before=structuredClone(s);
+  delete s.levels['tree-orange'];
+  delete s.market.supplies['sapling-orange'];
+  s.version=15;
+  s=reload(s);
+  assert.deepEqual(s.factory,before.factory);
+  assert.deepEqual(s.store,before.store);
+  assert.deepEqual(s.market.goods.cider,before.market.goods.cider);
+  assert.equal(products.cider.name,'Яблочный сок');
+  assert.equal(daysLeft(s,batch),2);
+  assert.ok(!s.market.goods.orangeJuice && !s.market.goods.appleSoda);
+  upgrade(s,{id:'tree-orange'});
+  assert.ok(s.market.goods.orange && s.market.goods.orangeJuice && !s.market.goods.orangeSoda);
+  for(const id of ['sugarBeet','sugarPlant']) upgrade(s,{id});
+  assert.ok(s.market.goods.appleSoda && s.market.goods.orangeSoda && !s.market.goods.plumSoda);
+  nextDay(s);nextDay(s);
+  collectJob(s,{id:batch.id,to:'store'});
+  assert.equal(s.store.filter(l=>l.product==='cider').reduce((n,l)=>n+l.quantity,0),9);
   validate(s);
 });

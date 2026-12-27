@@ -247,3 +247,11 @@ export function migrateV14(s) {
   s.version=15;
   return s;
 }
+
+export function migrateV15(s) {
+  s.levels['tree-orange']??=0;
+  s.market.supplies['sapling-orange']??=initialQuote(catalogue['sapling-orange'].cost);
+  registerGoods(s);
+  s.version=16;
+  return s;
+}

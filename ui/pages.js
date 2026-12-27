@@ -92,8 +92,8 @@ const shelfOrder={
   factory:'up-factory up-crusher up-mill up-mixer up-packer up-factoryLand up-sugarPlant up-pastaWorks up-bakery up-oilPress up-cannery up-dairyWorks up-cheeseRoom up-ciderWorks up-butcher up-mealsWorks',
   packaging:'sack crateBox carton milkBox tray jar jarBox bottle tin starter rennet whiteMold blueMold',
   seed:'fertilizer radish lettuce carrot potato tomato wheat sugarBeet sunflower berry pumpkin',
-  unlock:'up-potato up-tomato up-wheat up-sugarBeet up-sunflower up-berry up-pumpkin up-tree-pear up-tree-raspberry up-tree-currant up-tree-plum up-tree-blueberry up-tree-cherry up-tree-apricot up-tree-peach',
-  sapling:'sapling-apple sapling-pear sapling-raspberry sapling-currant sapling-plum sapling-blueberry sapling-cherry sapling-apricot sapling-peach',
+  unlock:'up-potato up-tomato up-wheat up-sugarBeet up-sunflower up-berry up-pumpkin up-tree-pear up-tree-raspberry up-tree-currant up-tree-plum up-tree-blueberry up-tree-cherry up-tree-apricot up-tree-peach up-tree-orange',
+  sapling:'sapling-apple sapling-pear sapling-raspberry sapling-currant sapling-plum sapling-blueberry sapling-cherry sapling-apricot sapling-peach sapling-orange',
   garden:'sprinkler irrigation cultivator seeder spreader harvester',
   fodder:'grain hay pigFeed',
 };
@@ -211,7 +211,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.11.1</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.12.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`

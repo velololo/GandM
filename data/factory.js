@@ -6,7 +6,7 @@ export const machines={
   dairyWorks:{name:'Молочный цех',cost:2400,day:9,turnover:3500,info:'Сыр из коровьего или козьего молока, йогурт и сливочное масло. Сыр передаётся в камеру созревания.'},
   cheeseRoom:{name:'Камера созревания',cost:1600,day:9,turnover:3500,info:'Автоматически принимает сыр из молочного цеха. 6 мест под партии с расширением до 48.'},
   oilPress:{name:'Маслобойня',cost:1900,day:8,turnover:2500,info:'Подсолнечное масло и семечки. Жмых поступает в зерновой корм кур.'},
-  ciderWorks:{name:'Сидрерия',cost:2300,day:10,turnover:3500,info:'Яблочный сидр с выдержкой. Яблочный жмых поступает в корм свиньям.'},
+  ciderWorks:{name:'Соковыжималка',cost:2300,day:10,turnover:3500,info:'Соки из яблок, слив и апельсинов. Добавьте сахар для газировки. Фруктовый жмых идёт на корм свиньям.'},
   bakery:{name:'Пекарня',cost:2400,day:8,turnover:2400,info:'Хлеб, безе, бисквиты, кексы и шарлотка. Для хлеба нужна мельница, для безе — курятник и производство сахара.'},
   pastaWorks:{name:'Макаронный цех',cost:1650,day:7,turnover:1800,info:'Макароны и яичная лапша. Расширяемые линии для массовой переработки муки.'},
   mealsWorks:{name:'Цех полуфабрикатов',cost:2500,day:11,turnover:4200,info:'Котлеты и пельмени из свинины, яиц и муки.'},
@@ -59,7 +59,7 @@ export const materials={
   rennet:{name:'Сычужный фермент',cost:12,requires:'dairyWorks',info:'Одна порция на сырную партию.'},
   blueMold:{name:'Культура голубой плесени',cost:24,requires:'dairyWorks',info:'Для горгонзолы.'},
   whiteMold:{name:'Культура белой плесени',cost:18,requires:'dairyWorks',info:'Для валансе.'},
-  bottle:{name:'Бутылка с крышкой',cost:6,info:'Для растительного масла, сидра и кетчупа.',requires:'factory'},
+  bottle:{name:'Бутылка с крышкой',cost:6,info:'Для растительного масла, напитков и кетчупа.',requires:'factory'},
   tin:{name:'Жестяная банка',cost:8,requires:'cannery',info:'Для тушёнки.'},
   jar:{name:'Банка с крышкой',cost:8,requires:'cannery'}, jarBox:{name:'Коробка для банок',cost:12},
   sack:{name:'Мешок',cost:4}, crateBox:{name:'Ящик',cost:7}, carton:{name:'Коробка для яиц',cost:5},
@@ -124,7 +124,13 @@ export const foodGoods=[
   ['stew','Тушёнка','preserve',108,60,1.1,'cannery',['butcher']],
   ['ketchup','Кетчуп','preserve',125,45,1.18,'cannery',['tomato','sugarBeet','sugarPlant']],
   ['mayonnaise','Майонез','preserve',120,20,1.2,'cannery',['coop','sunflower','oilPress']],
-  ['cider','Яблочный сидр','drink',70,40,.85,'ciderWorks',['orchard']],
+  // Keep the original machine and apple IDs for existing lines, stock and orders.
+  ['cider','Яблочный сок','drink',70,40,.85,'ciderWorks',['orchard']],
+  ['plumJuice','Сливовый сок','drink',94,40,1.05,'ciderWorks',['tree-plum']],
+  ['orangeJuice','Апельсиновый сок','drink',148,40,1.15,'ciderWorks',['tree-orange']],
+  ['appleSoda','Яблочная газировка','drink',82,60,1.2,'ciderWorks',['orchard','sugarBeet','sugarPlant']],
+  ['plumSoda','Сливовая газировка','drink',102,60,1.1,'ciderWorks',['tree-plum','sugarBeet','sugarPlant']],
+  ['orangeSoda','Апельсиновая газировка','drink',159,60,1.25,'ciderWorks',['tree-orange','sugarBeet','sugarPlant']],
   ['cutlets','Котлеты','meat',72,5,1.08,'mealsWorks',['butcher','mill','coop']],
   ['dumplings','Пельмени','meat',58,7,1.22,'mealsWorks',['butcher','mill','coop']],
   ['pasta','Макароны','pasta',32,60,1.65,'pastaWorks',['mill']],
@@ -153,6 +159,11 @@ food('stew','cannery',1,12,{pork:6},{stew:6},{tin:6});
 food('ketchup','cannery',1,15,{tomato:6,sugar:1},{ketchup:3},{bottle:3});
 food('mayonnaise','cannery',1,12,{eggs:2,sunflowerOil:3},{mayonnaise:3},{jar:3});
 food('cider','ciderWorks',3,10,{apple:10},{cider:6},{bottle:6},{pigFeed:2});
+for(const fruit of ['apple','plum','orange']) {
+  const juice=fruit+'Juice',soda=fruit+'Soda';
+  if(fruit!=='apple') food(juice,'ciderWorks',2,10,{[fruit]:12},{[juice]:6},{bottle:6},{pigFeed:2});
+  food(soda,'ciderWorks',3,18,{[fruit]:12,sugar:3},{[soda]:6},{bottle:6},{pigFeed:2});
+}
 food('cutlets','mealsWorks',1,12,{pork:6,eggs:2,flour:2},{cutlets:10});
 food('dumplings','mealsWorks',1,14,{pork:4,flour:6,eggs:2},{dumplings:12});
 food('pasta','pastaWorks',1,10,{flour:10},{pasta:10});

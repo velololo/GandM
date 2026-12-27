@@ -22,7 +22,7 @@ export function projectV5(s,old) {
   delete s.levels.sugarBeet;
   delete s.levels.sunflower;
   delete s.market.supplies.sunflower;
-  for(const id of ['raspberry','currant','blueberry','apricot']) {
+  for(const id of ['raspberry','currant','blueberry','apricot','orange']) {
     delete s.levels['tree-'+id];
     delete s.market.supplies['sapling-'+id];
   }

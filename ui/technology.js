@@ -12,7 +12,7 @@ function column(parent,x,y,ids) {
 column('start',1,7,'tomato potato');
 column('tomato',2,7,'berry');
 column('potato',2,8,'orchard pumpkin');
-column('orchard',3,0,'tree-pear tree-plum tree-cherry tree-apricot tree-peach tree-raspberry tree-currant tree-blueberry factory');
+column('orchard',3,0,'tree-pear tree-plum tree-cherry tree-apricot tree-peach tree-raspberry tree-currant tree-blueberry factory tree-orange');
 column('factory',4,5,'packer mixer ciderWorks wheat sugarBeet sunflower');
 column('wheat',5,7,'crusher mill');
 column('mill',6,7,'pastaWorks bakery');

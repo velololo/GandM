@@ -18,7 +18,7 @@ function outputList(outputs,s,batch) {
     const name=l.item==='hay'?batch?.recipe==='refine'?'Жом · корм для травоядных':
       recipes[batch?.recipe]?.machine==='dairyWorks'?'Молочный остаток · корм для травоядных':'Отруби · корм для травоядных':
       l.item==='grain' && batch?.recipe==='sunflowerOil'?'Жмых · зерновой корм для кур':
-      l.item==='pigFeed' && batch?.recipe==='cider'?'Яблочный жмых · корм для свиней':label(l.item);
+      l.item==='pigFeed' && recipes[batch?.recipe]?.machine==='ciderWorks'?'Фруктовый жмых · корм для свиней':label(l.item);
     const fresh=batch && !daysLeft(s,batch) && products[l.item]?
       ' · ещё '+Math.ceil(products[l.item].life-outputAge(s,batch,l))+' дн.':'';
     const details=batch?'<small>'+money(l.cost)+fresh+'</small>':'';

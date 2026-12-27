@@ -17,5 +17,6 @@ export const trees=Object.fromEntries([
   tree('currant','Чёрная смородина','Чёрная смородина',235,5,3,12,35,4,.9,2,{cost:580,day:6,turnover:1500}),
   tree('blueberry','Черника','Черника',290,6,3,10,49,3,.85,2,{cost:950,day:9,turnover:2900}),
   tree('apricot','Абрикос','Абрикос',310,8,3,12,42,5,.95,3,{cost:1150,day:10,turnover:3500}),
+  tree('orange','Апельсиновое дерево','Апельсин',390,10,4,12,52,7,.98,3,{cost:2100,day:15,turnover:7000}),
 ]);
 for(const id of ['raspberry','currant','blueberry']) trees[id].bush=true;

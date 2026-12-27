@@ -45,7 +45,7 @@ test('shopper walk follows actual position, speed, direction and animation setti
 
 test('new orchard assets retain all game stage IDs and distinct crop and jam art',()=>{
   const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-  for(const id of ['raspberry','currant','blueberry','apricot']){
+  for(const id of ['raspberry','currant','blueberry','apricot','orange']){
     const tree=read('assets/orchard/'+id+'.svg');
     for(const stage of ['young','growing','adult','bloom','forming','ripe','bough','fruit'])
       assert.match(tree,new RegExp('id="'+stage+'"'));
