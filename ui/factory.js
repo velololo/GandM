@@ -149,7 +149,8 @@ export function machineInfo(s,ui) {
     row('Занято',s.factory.batches.filter(b=>b.house===m.id).length)+
     (next?row('Следующий уровень',next.slots+' партий')+btn('upgradeMachine','Расширить · '+rub(next.price),'primary'):'<p>Максимальная вместимость.</p>')+
     '<small>Сыр переходит автоматически. Следующая партия ждёт освобождения места.</small>');
-  const capacity=v=>v.slots+' линий · '+(spec.id==='pack'?'1 упаковка':spec.id==='meat'?'1 животное':
+  const capacity=v=>m.type==='bakery'?v.slots+' × '+v.load+' порц.':
+    v.slots+' линий · '+(spec.id==='pack'?'1 упаковка':spec.id==='meat'?'1 животное':
     v.load*Object.values(spec.inputs).reduce((a,b)=>a+b,0)+' шт.')+' на линию';
   return modal(machines[m.type].name+' · №'+(s.factory.plots.indexOf(m.id)+1),
     row('Уровень '+(m.level+1),capacity(now))+row('Обработка',machineRecipes(m).length>1?'По выбранному рецепту':spec.days?spec.days+' дн.':'Сразу')+

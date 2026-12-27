@@ -88,7 +88,7 @@ const shelfOrder={
   trade:'bin shelf counter large_bin cooler bulkRack fridge bulkCooler deepBin industrialFridge marketIsland coldIsland till autoTill bulkStock autoStock kiosk',
   farm:'up-bag up-beds up-bedField up-bedEstate up-widen up-room up-orchard up-treeField up-treeEstate',
   livestock:'up-ranch up-coop hen up-barn goat cow up-pigsty pig up-composter up-ranchLand stableKit autoClean pipe autoDrink dispenser autoFeed eggCollector milker',
-  factory:'up-factory up-crusher up-mill up-mixer up-packer up-factoryLand up-sugarPlant up-pastaWorks up-oilPress up-cannery up-dairyWorks up-cheeseRoom up-ciderWorks up-butcher up-mealsWorks',
+  factory:'up-factory up-crusher up-mill up-mixer up-packer up-factoryLand up-sugarPlant up-pastaWorks up-bakery up-oilPress up-cannery up-dairyWorks up-cheeseRoom up-ciderWorks up-butcher up-mealsWorks',
   packaging:'sack crateBox carton milkBox tray jar jarBox bottle tin starter rennet whiteMold blueMold',
   seed:'fertilizer radish lettuce carrot potato tomato wheat sugarBeet sunflower berry pumpkin',
   unlock:'up-potato up-tomato up-wheat up-sugarBeet up-sunflower up-berry up-pumpkin up-tree-pear up-tree-raspberry up-tree-currant up-tree-plum up-tree-blueberry up-tree-cherry up-tree-apricot up-tree-peach',
@@ -208,7 +208,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.7.5</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.8.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`

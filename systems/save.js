@@ -30,12 +30,13 @@ import { positive } from './utils.js';
 import { intervals, orders } from './retail.js';
 import { laneCapacity, duration } from './terminals.js';
 import { validPlan } from './shop.js';
-import { migrateV13, migrateV12, migrateV11, migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8, migrateV9, migrateV10 } from './migrations.js';
+import { migrateV14, migrateV13, migrateV12, migrateV11, migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7, migrateV8, migrateV9, migrateV10 } from './migrations.js';
 import { reasons } from './demand.js';
 import { offers } from './suppliers.js';
 
 export const SAVE_KEY = 'raptor.gandm.save';
 const migrations = {
+  14: migrateV14,
   13: migrateV13,
   12: migrateV12,
   11: migrateV11,

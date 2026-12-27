@@ -241,3 +241,9 @@ export function migrateV13(s) {
   s.version=14;
   return s;
 }
+
+export function migrateV14(s) {
+  s.levels.bakery??=0;
+  s.version=15;
+  return s;
+}

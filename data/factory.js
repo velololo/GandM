@@ -7,6 +7,7 @@ export const machines={
   cheeseRoom:{name:'Камера созревания',cost:1600,day:9,turnover:3500,info:'Автоматически принимает сыр из молочного цеха. 6 мест под партии с расширением до 48.'},
   oilPress:{name:'Маслобойня',cost:1900,day:8,turnover:2500,info:'Подсолнечное масло и семечки. Жмых поступает в зерновой корм кур.'},
   ciderWorks:{name:'Сидрерия',cost:2300,day:10,turnover:3500,info:'Яблочный сидр с выдержкой. Яблочный жмых поступает в корм свиньям.'},
+  bakery:{name:'Пекарня',cost:2400,day:8,turnover:2400,info:'Хлеб, безе, бисквиты, кексы и шарлотка. Для хлеба нужна мельница, для безе — курятник и производство сахара.'},
   pastaWorks:{name:'Макаронный цех',cost:1650,day:7,turnover:1800,info:'Макароны и яичная лапша. Расширяемые линии для массовой переработки муки.'},
   mealsWorks:{name:'Цех полуфабрикатов',cost:2500,day:11,turnover:4200,info:'Котлеты и пельмени из свинины, яиц и муки.'},
   crusher:{name:'Зернодробилка',cost:680,info:'Зерновой корм и отруби из пшеницы.'},
@@ -29,6 +30,7 @@ machines.mixer.levels=levels(standardLines,[12,18,24,36,48],[0,830,1720,2480,364
 machines.butcher.levels=levels([2,3,4,6,8],[1,1,1,1,1],[0,1050,1240,2160,2480]);
 for(const id of ['dairyWorks','oilPress','ciderWorks','pastaWorks','mealsWorks'])
   machines[id].levels=levels(standardLines,grainLoads,[0,1600,2900,4300,6100]);
+machines.bakery.levels=levels([4,6,8,12,16],[1,1,2,2,3],[0,1600,2900,4300,6100]);
 machines.cheeseRoom.levels=levels([6,12,24,48],[1,1,1,1],[0,1850,3500,6800]);
 machines.packer.levels=levels([3,6,12,18,24],[1,1,1,1,1],[0,780,1420,1580,1740]);
 export const machineLevel=m=>machines[m.type].levels[m.level];
@@ -56,7 +58,7 @@ export const materials={
   milkBox:{name:'Тара для молока',cost:6}, tray:{name:'Лоток для мяса',cost:8},
 };
 export const formats={
-  oil:'jarBox',drink:'jarBox',pasta:'sack',sugar:'sack',preserve:'jarBox',root:'sack',greens:'crateBox',berry:'crateBox',fruit:'crateBox',egg:'carton',dairy:'milkBox',meat:'tray',flour:'sack',
+  bakery:'crateBox',oil:'jarBox',drink:'jarBox',pasta:'sack',sugar:'sack',preserve:'jarBox',root:'sack',greens:'crateBox',berry:'crateBox',fruit:'crateBox',egg:'carton',dairy:'milkBox',meat:'tray',flour:'sack',
 };
 export const packSizes={carton:[6,10,30],default:[5,10,20]};
 export const packagePrice=(price,n)=>Math.max(1,Math.round(price*n*.85));
@@ -100,6 +102,7 @@ for(const [id,name,fruit] of preserves) {
 
 // Food Industry — prices in roubles, days include the initial processing day.
 // Technical ingredients remain in the stock ledger but have no retail offers.
+const sweet=['coop','sugarBeet','sugarPlant'];
 export const foodGoods=[
   ['gouda','Гауда','dairy',115,18,.95,'dairyWorks',['barn','cheeseRoom']],
   ['parmesan','Пармезан','dairy',215,26,.76,'dairyWorks',['barn','cheeseRoom']],
@@ -118,6 +121,11 @@ export const foodGoods=[
   ['dumplings','Пельмени','meat',58,7,1.22,'mealsWorks',['butcher','mill','coop']],
   ['pasta','Макароны','pasta',32,60,1.65,'pastaWorks',['mill']],
   ['eggNoodles','Яичная лапша','pasta',45,45,1.35,'pastaWorks',['mill','coop']],
+  ['meringue','Безе','bakery',110,21,1.55,'bakery',sweet],
+  ['loaf','Пшеничный хлеб','bakery',36,4,1.85,'bakery',['mill','wheat']],
+  ['spongeCake','Бисквит','bakery',95,6,1.45,'bakery',[...sweet,'mill','wheat']],
+  ['milkMuffin','Молочный кекс','bakery',70,6,1.5,'bakery',[...sweet,'mill','wheat','barn']],
+  ['applePie','Шарлотка','bakery',125,5,1.35,'bakery',[...sweet,'mill','wheat','orchard']],
 ];
 const food=(id,machine,days,expense,inputs,outputs,materials={},byproducts={},weights={},extra={})=>{
   const [,name]=foodGoods.find(x=>x[0]===id);
@@ -141,3 +149,8 @@ food('cutlets','mealsWorks',1,12,{pork:6,eggs:2,flour:2},{cutlets:10});
 food('dumplings','mealsWorks',1,14,{pork:4,flour:6,eggs:2},{dumplings:12});
 food('pasta','pastaWorks',1,10,{flour:10},{pasta:10});
 food('eggNoodles','pastaWorks',1,10,{flour:8,eggs:2},{eggNoodles:8});
+food('meringue','bakery',1,14,{eggs:14,sugar:3},{meringue:5});
+food('loaf','bakery',1,10,{flour:10},{loaf:8});
+food('spongeCake','bakery',1,12,{eggs:10,flour:5,sugar:2},{spongeCake:5});
+food('milkMuffin','bakery',1,12,{eggs:6,flour:6,cowMilk:4,sugar:2},{milkMuffin:8});
+food('applePie','bakery',1,16,{eggs:8,flour:5,apple:6,sugar:2},{applePie:5});

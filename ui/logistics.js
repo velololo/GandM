@@ -8,7 +8,7 @@ import { disposalPlan } from '../systems/removal.js';
 import { btn, icon, modal, money, rub, row, disabled } from './common.js';
 
 const categories={root:'Корнеплоды',greens:'Зелень',fruit:'Плоды',berry:'Ягоды',egg:'Яйца',
-  cereal:'Зерно',flour:'Мука',preserve:'Консервы',sugar:'Сахар',meat:'Мясо и полуфабрикаты',dairy:'Молочная продукция',oil:'Растительное масло',drink:'Напитки',pasta:'Макароны и семечки'};
+  cereal:'Зерно',flour:'Мука',preserve:'Консервы',sugar:'Сахар',meat:'Мясо и полуфабрикаты',dairy:'Молочная продукция',oil:'Растительное масло',drink:'Напитки',bakery:'Выпечка и сладости',pasta:'Макароны и семечки'};
 const filters={all:'Все секции',empty:'Пустые',partial:'Частично заполнены',free:'Без назначения',
   need:'Требуют пополнения',auto:'Автовыкладка'};
 const options=(list,selected)=>Object.entries(list).map(([v,label])=>

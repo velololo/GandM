@@ -12,7 +12,7 @@ import { waitingForAging, daysLeft, readyDay } from '../systems/processing.js';
 import { giveSupply, put, supplyCount } from '../systems/inventory.js';
 import { setPrice, fits, assign } from '../systems/shop.js';
 import { autoRefill } from '../systems/retail.js';
-import { contractGoods } from '../systems/contracts.js';
+import { contract, contractGoods } from '../systems/contracts.js';
 import { forecastSupply, schedule } from '../systems/planning.js';
 import { machineBar, machineInfo, openStation, productionFloor } from '../ui/factory.js';
 import { icon } from '../ui/common.js';
@@ -21,7 +21,7 @@ const reload=s=>decode(JSON.stringify(s));
 function farm() {
   const s=createGame(891);s.cash=1e6;s.turnover=1e6;
   while(s.day<15) nextDay(s);
-  for(const id of ['ranch','barn','coop','pigsty','orchard','factory','wheat','tomato','sugarBeet','sunflower','sugarPlant','factoryLand','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','packer'])
+  for(const id of ['ranch','barn','coop','pigsty','orchard','factory','wheat','tomato','sugarBeet','sunflower','sugarPlant','factoryLand','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','bakery','packer'])
     upgrade(s,{id});
   s.factory.machines.forEach((m,plot)=>installMachine(s,{id:m.id,plot}));
   install(s,'pallet',16);install(s,'coldRoom',2);
@@ -109,7 +109,7 @@ test('technical sunflower cannot be shelved or featured in wholesale, and food a
   const svg=readFileSync(new URL('../assets/food.svg',import.meta.url),'utf8');
   const spriteIds=[...svg.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
   assert.equal(new Set(spriteIds).size,spriteIds.length,'SVG IDs must be unique');
-  for(const id of ['sunflower','sunflowerShoot','sunflowerLeaves',...foodGoods.map(x=>x[0]),'dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','starter','rennet','blueMold','whiteMold','bottle','tin']){
+  for(const id of ['sunflower','sunflowerShoot','sunflowerLeaves',...foodGoods.map(x=>x[0]),'dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','bakery','starter','rennet','blueMold','whiteMold','bottle','tin']){
     assert.match(svg,new RegExp('id="'+id+'"'));
     assert.match(icon(id),new RegExp('food.svg#'+id));
   }
@@ -138,7 +138,7 @@ test('schema 12 saves receive only new technology/material keys',()=>{
   for(const id of keys) delete s.levels[id];
   for(const id of ['sunflower','starter','rennet','blueMold','whiteMold','bottle','tin']) delete s.market.supplies[id];
   const old=structuredClone(s),n=reload(s);
-  assert.equal(n.version,14);
+  assert.equal(n.version,15);
   assert.deepEqual(n.beds,old.beds);assert.deepEqual(n.supplies,old.supplies);
   for(const id of keys) assert.equal(n.levels[id],0);
   assert.deepEqual(reload(n),n);
@@ -190,10 +190,52 @@ test('schema 13 sauce migration preserves old market and progress',()=>{
     delete s.market.goods[id];delete s.prices[id];
   }
   const old=structuredClone(s),n=reload(s);
-  assert.equal(n.version,14);
+  assert.equal(n.version,15);
   assert.equal(n.market.goods.ketchup.price,125);
   assert.equal(n.market.goods.mayonnaise.price,120);
   for(const id of Object.keys(old.market.goods)) assert.deepEqual(n.market.goods[id],old.market.goods[id]);
   for(const key of ['cash','day','factory','fixtures','store','bag','rng']) assert.deepEqual(n[key],old[key]);
   assert.deepEqual(reload(n),n);
+});
+
+test('v14 stock survives migration and a starter bakery uses 56 cold eggs without orchard or mill',()=>{
+  let s=createGame(811);
+  s.cash=100000;s.turnover=50000;
+  while(s.day<15) nextDay(s);
+  for(const id of ['factory','ranch','coop','sugarBeet','sugarPlant']) upgrade(s,{id});
+  install(s,'coldRoom',5);
+  put(s,'cold','eggs',s.day,149,14900);
+  put(s,'store','sugar',s.day,12,1200);
+  delete s.levels.bakery;
+  s.version=14;
+  const before=structuredClone(s);
+  s=reload(s);
+  assert.deepEqual(s,{...before,version:15,levels:{...before.levels,bakery:0}});
+  assert.ok(!s.market.goods.meringue);
+  upgrade(s,{id:'bakery'});
+  const oven=factory(s,'bakery');
+  installMachine(s,{id:oven.id,plot:0});
+  assert.ok(!s.market.goods.applePie && !s.market.goods.loaf);
+  const menu=openStation(s,{houseId:oven.id},0);
+  assert.match(menu,/149\/14/);
+  assert.match(menu,/12\/3/);
+  const jobs=launch(s,recipes.meringue,{quantity:4});
+  assert.equal(s.cold.filter(l=>l.product==='eggs').reduce((n,l)=>n+l.quantity,0),93);
+  assert.ok(!s.store.some(l=>l.product==='sugar'));
+  s=reload(s);nextDay(s);
+  for(const {id} of jobs) collectJob(s,{id,to:'store'});
+  assert.equal(s.store.filter(l=>l.product==='meringue').reduce((n,l)=>n+l.quantity,0),20);
+  assert.ok(fits(s.fixtures[0],s.fixtures[0].sections[0],'meringue'));
+  assert.ok(contractGoods(s).some(p=>p.id==='meringue'));
+  let order;
+  for(let i=0;i<15 && !order;i++) {
+    order=s.contracts.find(o=>o.status==='offer' && o.lines.length===1 && o.lines[0].product==='meringue');
+    if(!order) nextDay(s);
+  }
+  assert.ok(order);
+  const cash=s.cash;
+  for(const action of ['accept','prepare','ship']) contract(s,{id:order.id,action,confirm:true});
+  assert.equal(s.cash,cash+order.lines[0].payment);
+  assert.equal(s.stats.sold.meringue,order.lines[0].quantity);
+  validate(s);
 });
