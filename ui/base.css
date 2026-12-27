@@ -84,8 +84,8 @@ button:disabled {opacity:.55;cursor:default}
   .soft:hover, .control:hover {background-color:var(--shade)}
 }
 .pixel,.symbol {width:1.5em;height:1.5em;display:inline-block;vertical-align:middle;flex-shrink:0;pointer-events:none}
-.pixel {background:url(../assets/tools.png) var(--x) var(--y)/400% 400% no-repeat}
-.pixel.items {background-image:url(../assets/items.png)}
+.pixel {background:url(../assets/tools.webp) var(--x) var(--y)/400% 400% no-repeat}
+.pixel.items {background-image:url(../assets/items.webp)}
 .symbol {width:1.25em;height:1.25em}
 .primary,.soft,.night,.danger {
   min-height:2.65rem;
@@ -172,7 +172,7 @@ nav button .symbol {margin-left:auto;width:1em;stroke-width:3}
 .badge {margin-left:auto;background:#bb4b2b;color:white;border-radius:20px;padding:1px 7px;font-size:.81em}
 .side-base {margin-top:auto;padding-top:1.4rem;display:grid;gap:1.1rem}
 .side-base .night {width:88%;margin:auto;font-size:clamp(14px,1rem,calc(var(--sidebar)*.078));height:3.05em}
-.farmer {width:100%;aspect-ratio:2.04;background:url(../assets/farmer.png) center bottom -4px/100% auto no-repeat}
+.farmer {width:100%;aspect-ratio:2.04;background:url(../assets/farmer.webp) center bottom -4px/100% auto no-repeat}
 #hud {
   grid-area:hud;
   display:flex;

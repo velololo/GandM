@@ -37,7 +37,7 @@
 .self-station.off {filter:grayscale(1)}
 .at-lane i {height:69%;bottom:22%}
 .stock-cart {position:absolute;pointer-events:none;z-index:11;opacity:0}
-.stock-cart i {position:absolute;inset:0 auto 0 -35%;aspect-ratio:1;background:url(../assets/shop/people.png) right top/200% 200%}
+.stock-cart i {position:absolute;inset:0 auto 0 -35%;aspect-ratio:1;background:url(../assets/shop/people.webp) right top/200% 200%}
 .stock-cart img {position:absolute;width:85%;bottom:0;right:-15%}
 .order-line .inspect {min-width:0;overflow-wrap:anywhere}
 @container (max-width:360px) {

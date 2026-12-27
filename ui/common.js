@@ -72,7 +72,8 @@ export function btn(action, label, cls='', extra='') {
   return `<button type="button" class="${cls}" data-action="${action}" ${extra}>${label}</button>`;
 }
 export const control = (action, symbol, label, cls='') => btn(action,icon(symbol),'control '+cls,`aria-label="${label}" title="${label}"`);
-export const rub = amount => amount.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';
+const numberFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+export const rub = amount => numberFormat.format(amount)+' ₽';
 export const money = cost => rub(cost/100);
 export const disabled = test => test ? 'disabled' : '';
 export const num = (id,max,value=1) => `<input type="number" id="${id}" min="1" max="${max}" step="1" value="${value}" inputmode="numeric" aria-label="${id==='price'?'Цена':'Количество'}">`;
@@ -82,4 +83,4 @@ export const row = (title, value) => `<div class="pair"><span>${title}</span><b>
 export const modal = (title, body) => `<div class="dialog-title"><h2>${title}</h2>${control('back','close','Закрыть')}</div><div class="dialog-body">${body}</div>`;
 export const empty = (iconName,text) => `<div class="empty">${icon(iconName)}<span>${text}</span></div>`;
 
-export const daysText=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2})+' дн.';
+export const daysText=n=>numberFormat.format(n)+' дн.';

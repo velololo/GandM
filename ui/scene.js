@@ -135,33 +135,43 @@ function hamper(product,n,capacity,open) {
     return `<span style="left:${left}%;bottom:${bottom}%;z-index:${3-row}">${icon(products[product].icon)}</span>`;
   }).join('');
 }
+// During a shift the same section mutates in place. Compare visible values,
+// including reservations, and let discarded save states be garbage-collected.
+const shelfCache=new WeakMap();
 export function display(f,s,open=false,selected=null) {
   const spec=fixtures[f.type];
   const parts=f.sections.map((p,i)=>{
     const qty=used(p.lots), n=p.lots.reduce((a,l)=>a+available(l)*units(l.product),0);
+    const a=s.retail.plans[p.id],planned=products[a?.product];
+    const pack=products[p.product]?.units;
+    const {price,percent}=p.product?offer(s,p):{};
+    const auto=a?.auto?(s.retail.enabled?'live':'off'):'';
+    const key=open?null:[spec.layout,p.product,p.capacity,qty,n,price,planned?.id,auto,s.retail.labels,!!a].join('|');
+    const cached=shelfCache.get(p);
+    if(!open && cached?.key===key) return cached.html;
     const markers=spec.layout==='bins'?6:open?8:4;
     const pile=!p.product?'':spec.layout==='woven'?hamper(p.product,n,p.capacity,open):
       products[p.product].base?icon(p.product).repeat(Math.ceil(n/units(p.product)/Math.floor(p.capacity/volume(p.product))*markers)):
       icon(products[p.product].icon).repeat(Math.ceil(n/p.capacity*markers));
-    const a=s.retail.plans[p.id],planned=products[a?.product];
-    const pack=products[p.product]?.units;
-    const {price,percent}=p.product?offer(s,p):{};
-    const reserved=p.lots.reduce((a,l)=>a+l.reserved,0);
     const item=p.product?products[p.product]?.name:'Пусто';
     if(!open) {
-      const auto=a?.auto?(s.retail.enabled?'live':'off'):'';
+      const remember=html=>{
+        shelfCache.set(p,{key,html});
+        return html;
+      };
       const ghost=!qty && planned?icon(planned.icon,'vacant'):'';
       if(spec.layout!=='woven') {
         const hint=escape((p.product?item:planned?.name??item)+' · '+qty+'/'+p.capacity+(p.product?' · '+rub(price):''));
         const gauge=s.retail.labels && (a || p.product)
           ? `<i class="stock-level" style="--level:${100*qty/p.capacity}%"></i>`:'';
-        return `<span class="mini-pile shelf-stock" title="${hint}">${pile||(s.retail.labels?ghost:'')}${gauge}</span>`;
+        return remember(`<span class="mini-pile shelf-stock" title="${hint}">${pile||(s.retail.labels?ghost:'')}${gauge}</span>`);
       }
       const tag=s.retail.labels
         ?`<b class="bin-count ${auto}${qty?'':' vacant'}" title="${escape(planned?.name??item)}">
           ${ghost}${qty}/${p.capacity}${p.product?'<span>'+rub(price)+'</span>':''}${auto?'<i class="auto-mark" aria-label="Автопополнение">↻</i>':''}</b>`:'';
-      return '<span class="mini-pile">'+pile+tag+'</span>';
+      return remember('<span class="mini-pile">'+pile+tag+'</span>');
     }
+    const reserved=p.lots.reduce((a,l)=>a+l.reserved,0);
     return `<div class="slot ${p.id===selected?'chosen':''}" data-slot="${p.id}">
       ${btn('part:'+p.id,`<span class="fruit-pile">${pile||(!qty && planned?icon(planned.icon,'vacant'):icon(qty?'lock':'plus'))}</span>
         <span class="qty">${pack?n/pack+' уп. · ':''}${qty}/${p.capacity}${reserved?' · '+icon('lock')+reserved:''}</span>`,

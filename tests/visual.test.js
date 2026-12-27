@@ -57,5 +57,35 @@ test('new orchard assets retain all game stage IDs and distinct crop and jam art
     assert.match(sweet,new RegExp('href="#jamFruit-'+id+'"'));
   }
   assert.match(sweet,/id="sugarBeet"/);
-  assert.match(read('ui/scene.css'),/people-walk\.png/);
+  assert.match(read('ui/scene.css'),/people-walk\.webp/);
+});
+
+test('floor display cache follows stock, reservations, labels and pricing',async()=>{
+  const {display}=await import('../ui/scene.js');
+  const {fixture}=await import('../systems/shop.js');
+  const s=createGame(22);
+  for(const type of ['deepBin','shelf']) {
+    const f=fixture(s,type,0),p=f.sections[0];
+    const verify=()=>assert.equal(display(f,s),display(structuredClone(f),s));
+    verify();
+    s.retail.labels=true;
+    s.retail.plans[p.id]={product:'radish',auto:true};
+    verify();
+    p.product='radish';
+    p.lots.push({quantity:10,reserved:0,product:'radish'});
+    verify();
+    p.lots[0].reserved=9;
+    verify();
+    p.lots[0].quantity=9;
+    verify();
+    s.prices.radish=100;
+    verify();
+    p.promo={product:'radish',percent:20,until:s.day};
+    verify();
+    s.retail.enabled=true;
+    verify();
+    s.retail.labels=false;
+    verify();
+    assert.match(display(f,s,true,p.id),/slot chosen/);
+  }
 });
