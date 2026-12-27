@@ -21,7 +21,7 @@ import { adjustLines } from './factory.js';
 import { equipmentMenu, openStation, readJob, jobSummary, previewJob } from './factory.js';
 import { houseById, careWarning, readyCount, resale, shortages } from '../systems/ranch.js';
 import { houseSettings, construction, milking, animalInfo, stall } from './ranch.js';
-import { Game, createGame } from '../systems/engine.js';
+import { Game, createGame, prestige } from '../systems/engine.js';
 import { decode, SaveManager } from '../systems/save.js';
 import { createAreas, visibleTools, currentArea, rememberCamera, layout, magnify } from './areas.js';
 import { scrub, cleanliness } from '../systems/cleaning.js';
@@ -44,7 +44,8 @@ import { modal, btn, icon, escape, rub, row, toolNames } from './common.js';
 import { setBackground, loadBackground } from './background.js';
 import { hud, sidebar, scene, patch, bedView, tools, hints, updatePeople, updateFurniture, display, updateDirt } from './scene.js';
 import { warehouse, bag, fixtureView, shelves, transfer, seeds, prices, priceInfo, priceView } from './stock.js';
-import { purchase, procurement, reviewCart, summary, statistics, settings, help, breakdown } from './pages.js';
+import { won } from '../systems/economy.js';
+import { prestigePanel, purchase, procurement, reviewCart, summary, statistics, settings, help, breakdown } from './pages.js';
 
 const $=selector=>document.querySelector(selector);
 const dialog=$('#modal'), screen=$('#screen');
@@ -665,9 +666,25 @@ async function action(key) {
       if (embedded) window.parent.postMessage('gandm:close',location.origin);
       return;
     case 'background': return $('#background').click();
+    case 'milestone': return show(prestigePanel(s));
+    case 'prestige': {
+      check(won(s),'Сначала достигните миллиона оборота');
+      if(a!=='yes') return confirmBox('Завершить прохождение?',
+        '<p>Ферма, деньги, запасы и улучшения будут удалены. Сохранятся настройки и престиж.</p>'+
+        row('Престиж',(s.prestige??0)+' → '+((s.prestige??0)+1))+
+        '<p>Откатить перезапуск можно только с копией сохранения.</p>'+btn('export','Скачать копию','soft'),
+        'prestige:yes','Сбросить ферму и начать','danger');
+      check(save && !broken,'Автосохранение недоступно. Ферма не сброшена.');
+      const next=prestige(s,true);
+      // Do not discard the current game if storage is full or another tab saved.
+      save.save(next);
+      replace(next);
+      return toast('Новая ферма · Престиж '+next.prestige);
+    }
     case 'menu': return show(modal('Ещё',[
       broken?'<p class="warn">Автосохранение отключено. Скачайте копию через настройки.</p>':'',
       `<div class="pair"><span>${icon('star')}Репутация ${s.rating.toFixed(1)}</span><b>${s.phase==='open'?'Открыт':s.phase==='prep'?'Подготовка':'Закрытие'}</b></div>`,
+      btn('milestone',(won(s)?'🏆 ':'')+'Престиж · '+(s.prestige??0)+(won(s)?' · Игра пройдена':''),won(s)?'primary':'soft'),
       btn('distribution',icon('shelf')+'Выкладка','soft'),btn('lanes',icon('register')+'Кассы','soft'),
       btn('go:stats',icon('stats')+'Статистика','soft'),btn('go:settings',icon('settings')+'Настройки','soft'),
       btn('news',icon('bell')+'Уведомления','soft'),btn('help',icon('help')+'Как играть','soft'),
@@ -958,7 +975,7 @@ async function action(key) {
 
     case 'reset':
       if (a) return replace(createGame());
-      return confirmBox('Начать заново?','<p>Текущий прогресс будет удалён. Сохраните копию через экспорт, если хотите вернуться к этой игре.</p>','reset:yes','Удалить и начать','danger');
+      return confirmBox('Начать заново?','<p>Весь прогресс и счётчик престижа будут удалены. Этот сброс не засчитывает прохождение. Сохраните копию через экспорт, если хотите вернуться к этой игре.</p>','reset:yes','Удалить и начать','danger');
     case 'export': return exportGame();
     case 'import':
       if (a && importState) return replace(importState);

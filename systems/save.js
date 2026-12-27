@@ -120,7 +120,7 @@ export function validate(s) {
     bounded(options.volume,0,1) && bool(options.animations) && ['light','dark'].includes(options.theme) &&
     ['farm','plain','dusk','custom'].includes(options.background));
   verify(nat(s.rng) && s.rng<2**32 && nat(s.sequence) && positive(s.day) && nat(s.aidDay) &&
-    validCost(s.cash) && validCost(s.turnover) && bounded(s.rating,1,5) && bool(s.paused) &&
+    (s.prestige===undefined || nat(s.prestige)) && validCost(s.cash) && validCost(s.turnover) && bounded(s.rating,1,5) && bool(s.paused) &&
     ['prep','open','closing'].includes(s.phase) && nat(s.elapsed) && time.lengths.includes(s.shiftSeconds) && s.elapsed<=s.shiftSeconds && bounded(s.nextArrival,1,1e6));
   verify(list(s.news,30) && bool(s.unread) && s.news.every(n=>positive(n.day) && typeof n.text==='string'));
   verify(list(s.history) && s.history.length===s.day-start.day);

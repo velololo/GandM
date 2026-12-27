@@ -1,5 +1,5 @@
 import { products, baseId, units } from '../data/products.js';
-import {check, positive} from './utils.js';
+import {check, positive, log} from './utils.js';
 
 // Cash is paid in whole roubles. Batch and P&L values are integer kopecks.
 export const directions=()=>({gardenSales:0,animalSales:0,factorySales:0,fruitSales:0,wholesale:0,wholesaleCost:0,
@@ -23,13 +23,20 @@ export function writeOff(s, cost, count = 0) {
   s.stats.waste += cost;
   s.stats.discarded += count;
 }
+export const goal=1_000_000;
+export const won=s=>s.turnover>=goal;
+export function addTurnover(s,amount) {
+  const reached=won(s);
+  s.turnover+=amount;
+  if(!reached && won(s)) log(s,'🏆 Первый миллион! Игра пройдена. В меню «Ещё → Престиж» можно начать заново.');
+}
 export function revenue(s, amount, cost, difference) {
   s.cash += amount;
   s.stats.revenue += amount * 100;
   s.stats.changeError += difference * 100;
   s.stats.cogs += cost;
   s.stats.served++;
-  s.turnover += amount;
+  addTurnover(s,amount);
 }
 export function profit(entry) {
   // Seed/compost purchases enter expenses exactly once, when sold or discarded.

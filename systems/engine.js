@@ -16,7 +16,7 @@ import { emptyBed, farm } from './farming.js';
 import { giveSupply, move, stock } from './inventory.js';
 import { fixture, place, assign, setPrice } from './shop.js';
 import { updateMarket } from './market.js';
-import { ledger } from './economy.js';
+import { ledger, won } from './economy.js';
 import { upgrade } from './progression.js';
 import { order, aid, editCart, purchaseCart } from './suppliers.js';
 import { setShift, open, close, tick, nextDay } from './time.js';
@@ -53,6 +53,16 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
   giveSupply(s,'fertilizer',start.fertilizer,market.fertilizer);
   updateMarket(s,true);
   return s;
+}
+
+// The first run (including saves from before prestige) has no counter yet.
+export function prestige(s,confirmed) {
+  check(confirmed===true && won(s),'Сначала достигните миллиона оборота и подтвердите перезапуск');
+  const next=createGame();
+  next.prestige=(s.prestige??0)+1;
+  check(Number.isSafeInteger(next.prestige),'Достигнут предел счётчика');
+  next.settings={...s.settings};
+  return next;
 }
 
 export const commands = {distributeStock, includeRecipe, configureLine, setReserve, factoryMode, runFactory, refill, configureRetail, toggleTerminal, dispose, setShift, advertise, promote, selectZone, assignZone, showAssignments, route, cultivate, collectBulk, storeBuilding, movePlot, planStock, payPlan, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,

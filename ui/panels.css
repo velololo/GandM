@@ -130,3 +130,12 @@ dialog[open] {animation:open .18s ease-out}
 .show-bought input {width:19px;height:19px}
 
 .subgroups:has(> :nth-child(4)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.milestone {
+  display:grid;justify-items:center;gap:.55rem;text-align:center;
+  padding:1.2rem .7rem;border-radius:1rem;background:#79974420;
+}
+.milestone.won {background:linear-gradient(145deg,#ffc14a38,#ffb83110);box-shadow:inset 0 0 0 2px #e6a63788}
+.milestone span {font-size:3rem;line-height:1.15}
+.milestone h3 {margin:0;font-size:1.4rem}
+.milestone progress {width:90%;height:1.15rem;accent-color:#7bad36}

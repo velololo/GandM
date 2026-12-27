@@ -7,7 +7,7 @@ import { products, productAvailable, packId, formatsFor } from '../data/products
 import { check, sum, nextID, pick, roll, log } from './utils.js';
 import { expireLots, objects, available, free, used } from './storage.js';
 import { withdraw, put } from './inventory.js';
-import { recordSale } from './economy.js';
+import { recordSale, addTurnover } from './economy.js';
 
 export const missing=(order,line)=>line.quantity-objects(order.lots.filter(l=>l.product===line.product));
 export const fresh=(lot,line)=>freshness(lot)>=line.minLife;
@@ -167,7 +167,7 @@ export function contract(s,{id,action,from,lot,quantity,to,confirm}) {
   const payment=amount(order),cost=sum(order.lots,l=>l.cost);
   for(const line of order.lines) recordSale(s,line.product,line.quantity,line.payment*100);
   s.cash+=payment;
-  s.turnover+=payment;
+  addTurnover(s,payment);
   s.stats.revenue+=payment*100;
   s.stats.wholesale+=payment*100;
   s.stats.cogs+=cost;

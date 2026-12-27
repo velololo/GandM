@@ -12,7 +12,7 @@ import { categories, catalogue, supplierFor } from '../data/suppliers.js';
 import { baseId, units, products } from '../data/products.js';
 import { purchased, cartTotal, offers, quote, pending, needsAid } from '../systems/suppliers.js';
 import { chart, delta } from './stock.js';
-import { profit, gross, cashFlow } from '../systems/economy.js';
+import { profit, gross, cashFlow, goal, won } from '../systems/economy.js';
 import { reasons } from '../systems/demand.js';
 import { sum } from '../systems/utils.js';
 import { panel, card, modal, btn, row, icon, rub, money, disabled, escape } from './common.js';
@@ -177,6 +177,23 @@ export function breakdown(e) {
     ${e.legacyDemand?'<small>Запросы v0.1 отдельно · '+Object.entries(e.legacyDemand).map(([id,n])=>products[id].name+' × '+n).join(', ')+'</small>':''}
     <h3>Причины отказов · шт.</h3>${Object.entries(reasons).map(([id,why])=>row(why,sum(lost,l=>l[id]||0))).join('')}`;
 }
+export function prestigePanel(s) {
+  const done=won(s);
+  return modal('Престиж',`
+    <div class="milestone ${done?'won':''}">
+      <span aria-hidden="true">${done?'🏆':'🌱'}</span>
+      <h3>Первый миллион</h3>
+      <strong>${done?'Достижение получено · Игра пройдена':'Оборот за одну игру'}</strong>
+      <progress aria-label="Общий оборот" value="${Math.min(s.turnover,goal)}" max="${goal}"></progress>
+      <b>${rub(s.turnover)} / ${rub(goal)}</b>
+    </div>
+    ${row('Престиж',s.prestige??0)}
+    <p>${done?'Можешь продолжать играть на этой ферме сколько угодно.':'Учитываются продажи в магазине и оптовые поставки. До цели осталось '+rub(goal-s.turnover)+'.'}</p>
+    <p>При перезапуске ферма начнётся с первого дня. Престиж увеличится на 1. Бонусов нет.</p>
+    ${btn('back',done?'Продолжить игру':'Вернуться','primary')}
+    ${done?btn('prestige','Начать заново · +1 к престижу','soft'):''}`);
+}
+
 export function statistics(s) {
   const stock={};
   for(const l of [...s.bag,...s.store,...s.cold,...s.fixtures.flatMap(f=>f.sections.flatMap(p=>p.lots))]) {
@@ -186,6 +203,7 @@ export function statistics(s) {
   const history=s.history.slice().reverse().map(e=>
     `<details><summary>День ${e.day} · прибыль ${money(profit(e))}</summary>${summary(e)}${breakdown(e)}</details>`).join('');
   return panel('stats',`<div class="columns">
+    ${card('Престиж · '+(s.prestige??0),btn('milestone',won(s)?'🏆 Первый миллион · Игра пройдена':'Первый миллион · '+rub(s.turnover)+' / '+rub(goal),'soft'))}
     ${card('День '+s.day,summary(s.stats)+'<small>Операционные покупки входят в себестоимость при продаже или списании.</small>')}
     ${s.levels.orchard?card(icon('orchard')+' Сад за всё время',
       row('Деревья',s.orchard.filter(p=>p.tree).length+' / '+s.orchard.length)+
@@ -211,7 +229,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.12.0</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.13.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`
