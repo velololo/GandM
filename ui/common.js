@@ -81,3 +81,5 @@ export const card = (title, body, cls='') => `<section class="card ${cls}"><h2>$
 export const row = (title, value) => `<div class="pair"><span>${title}</span><b>${value}</b></div>`;
 export const modal = (title, body) => `<div class="dialog-title"><h2>${title}</h2>${control('back','close','Закрыть')}</div><div class="dialog-body">${body}</div>`;
 export const empty = (iconName,text) => `<div class="empty">${icon(iconName)}<span>${text}</span></div>`;
+
+export const daysText=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2})+' дн.';

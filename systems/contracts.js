@@ -1,6 +1,6 @@
 import { species } from '../data/ranch.js';
 import { recipes } from '../data/factory.js';
-import { inventories } from './storage.js';
+import { inventories, freshness } from './storage.js';
 import { commitments, schedule, forecastSupply } from './planning.js';
 import { wholesale as cfg } from '../data/balance.js';
 import { products, productAvailable, packId, formatsFor } from '../data/products.js';
@@ -10,21 +10,26 @@ import { withdraw, put } from './inventory.js';
 import { recordSale } from './economy.js';
 
 export const missing=(order,line)=>line.quantity-objects(order.lots.filter(l=>l.product===line.product));
-export const fresh=(lot,line)=>products[lot.product].life-lot.age>=line.minLife;
+export const fresh=(lot,line)=>freshness(lot)>=line.minLife;
 export const complete=o=>o.status==='active' && o.lines.every(line=>missing(o,line)===0 &&
   o.lots.filter(l=>l.product===line.product).every(l=>fresh(l,line)));
 export const findContract=(s,id)=>s.contracts.find(o=>o.id===id);
 export const amount=o=>sum(o.lines,line=>line.payment);
 
-export function sources(s,line) {
+export const sources=(s,line)=>sourceSummary(s,line).list;
+export function sourceSummary(s,line) {
+  let rejected=0;
   const stock=[];
   const add=(from,lots)=>{
-    for(const l of lots) if(l.product===line.product && available(l) && fresh(l,line))
-      stock.push({from,lot:l.id,quantity:available(l),age:l.age});
+    for(const l of lots) {
+      if(l.product!==line.product || !available(l)) continue;
+      if(fresh(l,line)) stock.push({from,lot:l.id,quantity:available(l),age:l.age});
+      else rejected+=available(l);
+    }
   };
   for(const key of inventories) add(key,s[key]);
   for(const f of s.fixtures) if(f.cell!==null) for(const p of f.sections) add(p.id,p.lots);
-  return stock.sort((a,b)=>b.age-a.age);
+  return {list:stock.sort((a,b)=>b.age-a.age),rejected};
 }
 const feasible=(s,p,lines)=>schedule(s,p,{lines,lots:[],due:s.day+cfg.leadDays});
 export function contractGoods(s,plan=commitments(s)) {

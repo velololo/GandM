@@ -9,11 +9,11 @@ import { products, volume } from '../data/products.js';
 import { crops } from '../data/crops.js';
 import { catalogue } from '../data/suppliers.js';
 import { market } from '../data/balance.js';
-import { location, capacity, used, roomFor, objects, available, remaining, free } from '../systems/storage.js';
+import { location, capacity, used, roomFor, objects, available, remaining, freshness, free } from '../systems/storage.js';
 import { supplyCount } from '../systems/inventory.js';
 import { unlocked } from '../systems/farming.js';
 import { needsAid } from '../systems/suppliers.js';
-import { panel, card, modal, btn, icon, rub, money, row, num, disabled, escape } from './common.js';
+import { panel, card, modal, btn, icon, rub, money, row, num, disabled, escape, daysText } from './common.js';
 
 const places=s=>[...storeKeys(s),...s.fixtures.filter(f=>f.cell!==null).flatMap(f=>f.sections.map(p=>p.id))];
 function nameOf(s,key) {
@@ -27,9 +27,10 @@ const aidButton = s => needsAid(s)?btn('aid',icon('seeds')+'Получить б�
 function lots(s,key,batches=location(s,key)) {
   return batches.map(b=>{
     const item=products[b.product];
-    const left=remaining(s,key,b);
+    const left=freshness(b),stored=remaining(s,key,b);
+    const life=key==='cold'?'В камере '+daysText(stored)+' · Без охлаждения '+daysText(left):'Осталось '+daysText(left);
     return `<div class="entry">${icon(item.icon)}<div><b>${item.name} × ${b.quantity}</b>
-      <small class="${left<=1?'warn':''}">Сбор · день ${b.day} · Осталось ${left} дн.${b.reserved?' · В резерве '+b.reserved:''}</small>
+      <small class="${left<=1?'warn':''}">Сбор · день ${b.day} · ${life}${b.reserved?' · В резерве '+b.reserved:''}</small>
       ${b.pack?'<small>'+volume(b.product)+' мест · содержимое '+money(b.pack.content)+' · тара '+money(b.pack.material)+'</small>'+
       btn('unpack:'+key+':'+b.id,'Распаковать','soft'):''}</div>${btn('move:'+key+':'+b.id,'Перенести','soft',disabled(!available(b)))}</div>`;
   }).join('') || '<p class="muted">Здесь пока пусто</p>';

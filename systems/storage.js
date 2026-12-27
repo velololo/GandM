@@ -24,7 +24,8 @@ export const available=lot=>lot.quantity-lot.reserved;
 export const free=(s,key)=>capacity(s,key)-used(location(s,key));
 export const roomFor=(s,key,product)=>Math.floor(free(s,key)/volume(product));
 export const rate=(s,key)=>key==='cold'?equipment.coldRoom.preservation:typeof key==='number'?fixtures[owner(s,key)?.type].preservation:1;
-export const remaining=(s,key,l)=>Math.ceil((products[l.product].life-l.age)/rate(s,key));
+export const freshness=l=>products[l.product].life-l.age;
+export const remaining=(s,key,l)=>Math.ceil(freshness(l)/rate(s,key));
 export const oldest=(a,b)=>a.day-b.day || b.age-a.age || a.id-b.id;
 
 export function expireLots(s,lots,key) {

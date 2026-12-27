@@ -1,9 +1,9 @@
 import { storeKeys, storeNames } from '../systems/storage.js';
 import { products, baseId } from '../data/products.js';
-import { missing, fresh, complete, amount, sources } from '../systems/contracts.js';
-import { free, used } from '../systems/storage.js';
+import { missing, fresh, complete, amount, sources, sourceSummary } from '../systems/contracts.js';
+import { free, used, freshness } from '../systems/storage.js';
 import { sum } from '../systems/utils.js';
-import { modal, icon, row, rub, btn, disabled } from './common.js';
+import { modal, icon, row, rub, btn, disabled, daysText } from './common.js';
 
 const labels={offer:'Новый',active:'Принят',preparing:'Подготовка',ready:'К отправке',
   completed:'Выполнен',expired:'Просрочен',cancelled:'Отменён'};
@@ -39,7 +39,7 @@ export function board(s,archivePage=null) {
     (closed.length?'<details '+(archivePage!==null?'open':'')+'><summary>Архив · '+closed.length+'</summary>'+grid(closed.slice(offset,offset+size))+pages+'</details>':''));
 }
 function requirement(s,o,line) {
-  const list=sources(s,line);
+  const {list,rejected}=sourceSummary(s,line);
   const stock=sum(list,l=>l.quantity),need=missing(o,line);
   const stale=sum(o.lots,l=>l.product===line.product && !fresh(l,line)?l.quantity:0);
   const prepared=line.quantity-need-stale;
@@ -48,9 +48,10 @@ function requirement(s,o,line) {
   const from=source?.from;
   return `<section class="requirement">
     <h3>${icon(line.product)}<span>${goods(line)}<small>${quantity(line)}</small></span></h3>
-    ${row('Свежесть при отправке','от '+line.minLife+' дн.')}
+    ${row('Без охлаждения при отгрузке','от '+daysText(line.minLife))}
     ${o.status==='completed'?row('Отправлено',line.quantity+unit):
-      row('В наличии',stock+unit)+row('Подготовлено',prepared+unit)+
+      row('Подходит для заказа',stock+unit)+
+      (rejected?row('Не проходит по свежести',rejected+unit):'')+row('Подготовлено',prepared+unit)+
       row('Не хватает',Math.max(0,need+stale-stock)+unit)}
     ${stale?'<small class="warn">Верните партии, которые потеряли свежесть.</small>':''}
     ${o.status==='active' && need && stock?btn('reserve:'+o.id+':'+source.lot+':'+from,
@@ -64,7 +65,7 @@ export function dispatchArea(s,o) {
   const active=o.status==='active',reserved=o.lots.map(l=>{
     const line=o.lines.find(x=>x.product===l.product);
     return `<div class="shipment ${fresh(l,line)?'':'warn'}">${icon(l.product)}
-      <span>${goods(l)} · ${quantity(l)}<small>Осталось ${products[l.product].life-l.age} дн.</small></span>
+      <span>${goods(l)} · ${quantity(l)}<small>Осталось ${daysText(freshness(l))}</small></span>
       ${btn('restore:'+o.id+':'+l.id+':bag',icon('bag'),'soft','title="Вернуть в рюкзак"')}
       ${btn('restore:'+o.id+':'+l.id+':store',icon('crate'),'soft','title="Вернуть на склад"')}
       ${s.gear.coldRoom?btn('restore:'+o.id+':'+l.id+':cold',icon('fridge'),'soft','title="Вернуть в холодильную камеру"'):''}</div>`;
