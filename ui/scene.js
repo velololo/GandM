@@ -5,7 +5,7 @@ import { machine } from '../systems/factory.js';
 import { machines } from '../data/factory.js';
 import { dateOf } from '../systems/calendar.js';
 import { offer } from '../systems/promotions.js';
-import { laneOf, laneCapacity } from '../systems/terminals.js';
+import { laneCapacity } from '../systems/terminals.js';
 import { units, volume } from '../data/products.js';
 import { houseById } from '../systems/ranch.js';
 import { paddock, interior } from './ranch.js';
@@ -47,21 +47,20 @@ export const hints={
   broom:'Сметите пыль движением веника',mop:'Проведите по следам и пятнам',
   pan:'Листайте зал вертикально. Влево и вправо — ползунком под залом. Отключите камеру для работы инструментом',gardenPan:'Двигайте поле. Коснитесь грядки для подробностей',
 };
-export function sidebar(s,ui) {
-  const size=queue(s).length;
+export function sidebar(s,ui,size=queue(s).length) {
   return `<div class="brand">${icon('raptor')}<div>Raptor’s<small>Garden &amp; Market</small></div></div>
     <nav>${mainPages.map(id=>btn('go:'+id,icon(id)+`<span>${id==='garden'?'Хозяйство':screens[id]}</span>`+
       (id==='register' && size?`<b class="badge">${size}</b>`:'')+(id===ui.page?icon('arrow'):''),
       ui.page===id?'active':'')).join('')}</nav>
     <div class="side-base">${btn('menu',icon('more')+'Ещё','soft')}<div class="farmer"></div></div>`;
 }
-export function hud(s,ui) {
-  const open=s.phase==='open',closing=s.phase==='closing',n=queue(s).length;
+export function hud(s,ui,n=queue(s).length) {
+  const open=s.phase==='open',closing=s.phase==='closing';
   const day=btn('end',icon('moon')+(closing?'Следующий день':'Завершить день'),'night',disabled(open||s.customers.length));
   return `<div class="numbers">
     <strong class="balance" title="Баланс">${icon('coin')}${rub(s.cash)}</strong>
     <span>${icon('sun')}День ${s.day}</span>
-    <span>${icon('clock')}${clock(s)}</span>
+    <span class="game-clock">${icon('clock')}${clock(s)}</span>
     <span class="rep">${icon('star')}${s.rating.toFixed(1).replace('.',',')}</span>
     ${btn('go:register',icon('people')+n,'people '+(n?'waiting':''),'title="В очереди"')}
     ${control('fold','fold',ui.fold?'Показать смену':'Свернуть смену','fold')}
@@ -227,8 +226,16 @@ export function updatePeople(s) {
       if(s.settings.animations && cart.animate) cart.animate([{opacity:0,translate:'-80% 0'},{opacity:1,offset:.3},{opacity:1,offset:.8},{opacity:0,translate:'40% 0'}],1800);
     }
   }
+  const crowded=s.customers.length>=20;
+  layer.classList.toggle('crowded',crowded);
   const manual=queue(s);
-  for(const old of [...layer.children]) if(!s.customers.some(c=>old.id==='guest'+c.id)) old.remove();
+  const live=new Set(s.customers.map(c=>'guest'+c.id));
+  for(const old of [...layer.children]) if(!live.has(old.id)) old.remove();
+  const lanes=new Map();
+  for(const [index,t] of s.terminals.entries())
+    for(const [place,id] of t.line.entries()) lanes.set(id,{index,place});
+  const duration=.8/s.settings.speed+'s';
+  const animate=s.settings.animations && !s.paused && !document.hidden;
   for(const c of s.customers) {
     let sprite=document.getElementById('guest'+c.id);
     if(!sprite) {
@@ -241,28 +248,34 @@ export function updatePeople(s) {
       layer.append(sprite);
     }
     let [x,y]=xy(s,c.cell);
-    const lane=laneOf(s,c);
+    const lane=lanes.get(c.id);
     const atLane=lane && c.cell===threshold(s) && c.stage==='queue';
     if(atLane) {
-      [x,y]=kioskPoint(s,s.terminals.indexOf(lane));
-      x+=.47+.13*lane.line.indexOf(c.id);
+      [x,y]=kioskPoint(s,lane.index);
+      x+=.47+.13*lane.place;
     }
     sprite.classList.toggle('at-lane',!!atLane);
     const position=[x,y===s.rows?y-.25:y];
     const previous=sprite.guestPosition;
-    const duration=.8/s.settings.speed+'s';
-    sprite.style.setProperty('--travel',duration);
-    if(previous && (position[0]!==previous[0] || position[1]!==previous[1])) {
-      if(position[0]!==previous[0]) sprite.classList.toggle('face-left',position[0]<previous[0]);
-      // Alternate finite animations to restart on every real movement, including
-      // queue advances. A stationary shopper returns to the idle pose.
-      sprite.dataset.walk=sprite.dataset.walk==='a'?'b':'a';
+    if(sprite.style.transitionDuration!==duration) {
+      sprite.style.setProperty('--travel',duration);
+      sprite.style.transitionDuration=duration;
     }
-    if(!s.settings.animations || s.paused || document.hidden) delete sprite.dataset.walk;
-    sprite.guestPosition=position;
-    sprite.style.transform=`translate(${position[0]*100}%,${position[1]*100}%)`;
-    sprite.style.transitionDuration=duration;
-    sprite.style.zIndex=String(2+Math.floor(y));
+    const moved=!previous || position[0]!==previous[0] || position[1]!==previous[1];
+    if(previous && moved) {
+      if(position[0]!==previous[0]) sprite.classList.toggle('face-left',position[0]<previous[0]);
+      // A crowd keeps a walking cycle across consecutive steps instead of
+      // restarting dozens of CSS animations every simulation tick.
+      if(crowded) {
+        if(sprite.dataset.walk!=='loop') sprite.dataset.walk='loop';
+      } else sprite.dataset.walk=sprite.dataset.walk==='a'?'b':'a';
+    }
+    if(sprite.dataset.walk && (!animate || (sprite.dataset.walk==='loop' && !moved))) delete sprite.dataset.walk;
+    if(moved) {
+      sprite.guestPosition=position;
+      sprite.style.transform=`translate(${position[0]*100}%,${position[1]*100}%)`;
+      sprite.style.zIndex=String(2+Math.floor(y));
+    }
     const badge=lane?'':c.stage==='queue'?String(manual.indexOf(c)+1):c.request?icon(c.request.product):'';
     patch(sprite.lastChild,badge);
   }

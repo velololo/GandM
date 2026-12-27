@@ -7,7 +7,7 @@ import { products, productAvailable, baseId, units } from '../data/products.js';
 import { soil, cleanliness } from './cleaning.js';
 import { available } from './storage.js';
 import { settleUnit } from './inventory.js';
-import { access, navigation, owner, entrance, threshold, serviceCell } from './shop.js';
+import { navigation, entrance, threshold, serviceCell } from './shop.js';
 import { offerings, assortment, acceptance, budgets, traffic, buyerProfiles, popularity, missed } from './demand.js';
 import { nextID, rand, roll, between, pick, sum, clamp, log } from './utils.js';
 
@@ -152,21 +152,20 @@ function search(s,c,nav,displays) {
     request(s,c,c.wants[c.cursor++]);
   }
   const r=c.request;
-  const choices=(displays.get(r.product)??[]).filter(p=>p.lots.some(available));
+  const sections=displays.get(r.product)??[];
+  const current=c.target==null?null:sections.find(p=>p.id===c.target && p.lots.some(available));
   const score=p=>{
     const {price,percent}=offer(s,p);
     const enough=Math.min(1,sum(p.lots,available)/r.remaining);
     return price*(1-.05*enough-percent*.001*c.sensitivity);
   };
-  const p=choices.find(p=>p.id===c.target)??choices.sort((a,b)=>score(a)-score(b))[0];
+  const p=current??sections.filter(p=>p.lots.some(available)).sort((a,b)=>score(a)-score(b))[0];
   if(!p) return refuse(s,c,r.remaining===r.original?'missing':'short');
   if(c.target!==p.id) {
     c.target=p.id;
     c.browse=time.browse;
   }
-  const f=owner(s,p.id);
-  const floor=nav.floor;
-  const target=access(s,f,p).find(cell=>floor.has(cell));
+  const target=nav.target(s,p);
   if(step(s,c,target,nav) && --c.browse<=0) choose(s,c,p);
 }
 export function visit(s) {

@@ -9,7 +9,7 @@ test('shopper walk follows actual position, speed, direction and animation setti
   const s=createGame(22);
   arrive(s);
   const c=s.customers[0];
-  const layer={children:[],append(el){this.children.push(el)}};
+  const layer={classList:{toggle(){}},children:[],append(el){this.children.push(el)}};
   const document={
     hidden:false,
     querySelector(selector){return selector==='.people-layer'?layer:null},
@@ -39,6 +39,11 @@ test('shopper walk follows actual position, speed, direction and animation setti
     assert.equal(el.dataset.walk,undefined);
     s.settings.animations=true;s.paused=true;c.cell=1;updatePeople(s);
     assert.equal(el.dataset.walk,undefined);
+    s.paused=false;
+    for(let i=1;i<20;i++) arrive(s);
+    c.cell=2;updatePeople(s);assert.equal(el.dataset.walk,'loop');
+    c.cell=3;updatePeople(s);assert.equal(el.dataset.walk,'loop');
+    updatePeople(s);assert.equal(el.dataset.walk,undefined);
     s.customers=[];updatePeople(s);assert.equal(layer.children.length,0);
   } finally {globalThis.document=old}
 });

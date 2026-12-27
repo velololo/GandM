@@ -262,6 +262,8 @@ button.bed:active:not(:disabled) {transform:none}
 .guest.face-left > i {scale:-1 1}
 .guest[data-walk="a"] > i {animation:guest-step-a var(--travel,.8s) steps(1,end) 1}
 .guest[data-walk="b"] > i {animation:guest-step-b var(--travel,.8s) steps(1,end) 1}
+.guest[data-walk="loop"] > i {animation:guest-step-a calc(var(--travel,.8s)*1.25) steps(1,end) infinite}
+.crowded .guest > i {filter:none}
 @keyframes guest-step-a {0%{background-position-x:33.3333%}25%{background-position-x:66.6667%}50%{background-position-x:100%}75%{background-position-x:66.6667%}}
 @keyframes guest-step-b {0%{background-position-x:33.3333%}25%{background-position-x:66.6667%}50%{background-position-x:100%}75%{background-position-x:66.6667%}}
 @media (prefers-reduced-motion:reduce) {.guest > i {animation:none!important}.guest {transition:none!important}}

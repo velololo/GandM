@@ -1,5 +1,5 @@
 import { threshold } from './shop.js';
-import { guests, duration, rebalance } from './terminals.js';
+import { duration, rebalance } from './terminals.js';
 import { products, units } from '../data/products.js';
 import { visitors } from '../data/balance.js';
 import { check, sum } from './utils.js';
@@ -81,7 +81,8 @@ function complete(s,c,difference,terminal) {
 
 export function serveTerminals(s) {
   for(const t of s.terminals) {
-    const c=guests(s,t)[0];
+    if(!t.line.length) continue;
+    const c=s.customers.find(customer=>customer.id===t.line[0]);
     if(!c || c.stage!=='queue' || c.cell!==threshold(s)) continue;
     if(++t.elapsed<duration(c)) continue;
     complete(s,c,0,t);

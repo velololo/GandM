@@ -199,7 +199,16 @@ export function navigation(s) {
   if(cached?.key===key) return cached;
   const walls=blocked(s),floor=reachable(s,walls),trees=new Map();
   const size={rows:s.rows,columns:s.columns};
+  const targets=new WeakMap();
   cached={key,floor,queue:[serviceCell(s),threshold(s),...floor.keys()],
+    // A section has the same approach cell until the floor plan changes.
+    target(state,section) {
+      if(!targets.has(section)) {
+        const f=owner(state,section.id);
+        targets.set(section,access(size,f,section).find(cell=>floor.has(cell)));
+      }
+      return targets.get(section);
+    },
     towards(from,to) {
       if(!trees.has(to)) {
         if(trees.size>=32) trees.delete(trees.keys().next().value);

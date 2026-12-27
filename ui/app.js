@@ -35,10 +35,10 @@ import { trees } from '../data/trees.js';
 import { fruitReady, needsWater, fruitCount } from '../systems/orchard.js';
 import { siteView, siteInfo, saplings } from './orchard.js';
 import { crops } from '../data/crops.js';
-import { queueHead, total } from '../systems/customers.js';
+import { queue, queueHead, total } from '../systems/customers.js';
 import { changeGiven, due } from '../systems/checkout.js';
 import { clamp, check } from '../systems/utils.js';
-import { ticking, prepareFarm } from '../systems/time.js';
+import { clock, ticking, prepareFarm } from '../systems/time.js';
 import { stage, thirsty, harvestSize } from '../systems/farming.js';
 import { modal, btn, icon, escape, rub, row, toolNames } from './common.js';
 import { setBackground, loadBackground } from './background.js';
@@ -111,7 +111,9 @@ function beep(hz=480) {
     osc.stop(sound.currentTime+0.14);
   } catch { /* The game also works when audio is unavailable. */ }
 }
+let passiveTicks=0;
 function persist() {
+  passiveTicks=0;
   if (broken || !save || stopped) return;
   if(ui.page==='garden' && !ui.house && $('.viewport')) {
     rememberCamera(ui);
@@ -143,8 +145,22 @@ function confirmBox(title,body,action,label='Подтвердить',cls='primar
 function header() {
   const s=game.state;
   document.body.classList.toggle('folded',ui.fold);
-  patch($('#hud'),hud(s,ui));
-  patch($('#sidebar'),sidebar(s,ui));
+  const n=queue(s).length,bar=$('#hud');
+  // Normal clock ticks must not detach the controls under the player's finger.
+  const layout=[s.phase,!!s.customers.length,s.day,s.paused,s.unread,ui.fold,n].join('|');
+  if(bar.layout!==layout) {
+    bar.innerHTML=hud(s,ui,n);
+    bar.layout=layout;
+  } else {
+    const update=(selector,value)=>{
+      const text=bar.querySelector(selector).lastChild;
+      if(text.data!==value) text.data=value;
+    };
+    update('.game-clock',clock(s));
+    update('.balance',rub(s.cash));
+    update('.rep',s.rating.toFixed(1).replace('.',','));
+  }
+  patch($('#sidebar'),sidebar(s,ui,n));
 }
 function redrawShop() {
   const s=game.state;
@@ -1118,25 +1134,30 @@ function advance() {
   if (fraction<1) return;
   const oldHead=queueHead(s)?.id;
   const oldPhase=s.phase,oldStock=s.stats.autoUnits;
-  const before=s.customers.map(c=>c.id+c.stage+c.basket.length).join();
-  while (fraction>=1) {game.tick(); fraction--;}
-  const changed=before!==s.customers.map(c=>c.id+c.stage+c.basket.length).join();
-  persist();
+  const watch=ui.part || ui.page==='stats' || ui.page==='crate';
+  const status=()=>s.customers.map(c=>c.id+c.stage+c.basket.length).join();
+  const before=watch && status();
+  while (fraction>=1) {game.tick(); passiveTicks++; fraction--;}
+  const changed=watch && before!==status();
+  const head=queueHead(s);
+  // Batch passive ticks at high speed. Commands, hiding the page and the last
+  // tick still flush immediately, even when the shop closes with a queue.
+  if(passiveTicks>=s.settings.speed || s.phase!==oldPhase || !ticking(s)) persist();
   header();
   if (oldPhase!==s.phase) toast(s.news[0].text);
-  if(queueHead(s)?.id!==oldHead) {
-    if(queueHead(s) && ui.page!=='register') {toast('Покупатель ждёт на кассе');beep(740);}
+  if(head?.id!==oldHead) {
+    if(head && ui.page!=='register') {toast('Покупатель ждёт на кассе');beep(740);}
     if (dialog.querySelector('[data-action^="pay:"]')) back();
   }
   if(ui.page==='shop' && !ui.part) redrawShop();
   if($('#lanes')) patch($('#lanes'),laneList(s));
   if($('#distList')) patch($('#distList'),distributionList(s,ui));
-  if((changed || oldStock!==s.stats.autoUnits) && (ui.part || ['stats','crate'].includes(ui.page))) render();
-  if(ui.page==='register' && oldHead!==queueHead(s)?.id) {
-    if(queueHead(s)) ui.sale=null;
+  if(watch && (changed || oldStock!==s.stats.autoUnits)) render();
+  if(ui.page==='register' && oldHead!==head?.id) {
+    if(head) ui.sale=null;
     render();
   }
-  if ($('#patience') && queueHead(s)) $('#patience').value=queueHead(s).left;
+  if (head && $('#patience')) $('#patience').value=head.left;
 }
 document.addEventListener('visibilitychange',()=>{persist();freeze(document.hidden);});
 window.addEventListener('pagehide',()=>{persist();freeze(true);});
