@@ -142,7 +142,7 @@ export function fixtureView(s,ui) {
     <div class="display-head">${btn('leaveFixture',icon('arrow'),'soft reverse','title="Назад"')}
       <h2>${spec.name}</h2>${btn('sectionPlan:'+part.id,icon('settings'),'soft','title="Назначение секции" aria-label="Назначение секции"')}${part.lots.length?btn('promo',part.promo?'−'+part.promo.percent+'%':'Акция','soft'):''}</div>
     <div class="showcase">${display(f,s,true,ui.part)}</div>
-    <div class="part-actions">${s.retail.plans[part.id]?btn('sectionPlan:'+part.id,icon(products[s.retail.plans[part.id].product].icon)+
+    <div class="part-actions">${s.gear.bulkStock?btn('refill:'+f.id,'Пополнить','soft','title="Пополнить витрину"'):''}${s.retail.plans[part.id]?btn('sectionPlan:'+part.id,icon(products[s.retail.plans[part.id].product].icon)+
       products[s.retail.plans[part.id].product].name+' · '+s.retail.plans[part.id].target+'%'+(s.retail.plans[part.id].auto?' ↻':''),'soft plan-chip'):''}${transfer}</div>
     <div class="stock-tray"><div class="tray-head">
       ${storeKeys(s).map(k=>btn('source:'+k,icon(k==='store'?'crate':k==='cold'?'fridge':k)+storeNames[k],key===k?'primary':'soft')).join('')}

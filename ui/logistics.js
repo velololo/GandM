@@ -26,18 +26,17 @@ export function sectionPlan(s,id) {
   const choices=goods(s).filter(q=>fits(f,p,q.id) && volume(q.id)<=p.capacity);
   return modal('Секция '+(f.sections.indexOf(p)+1)+' · '+fixtures[f.type].name,
     row('На витрине',p.product?sku(products[p.product])+' × '+objects(p.lots):'Пусто')+
-    `<label class="pair">Назначение <select id="sku">${options({'':'Без назначения',
+    `<label class="pair">Товар <select id="sku">${options({'':'Без назначения',
       ...Object.fromEntries(choices.map(q=>[q.id,sku(q)]))},a.product)}</select></label>
+    ${s.gear.autoStock?`<label class="pair">Автовыкладка
+      <input id="automatic" type="checkbox" ${a.auto?'checked':''}></label>`:''}
+    <details class="retail-options"><summary>Дополнительно</summary>
     <label class="pair">Заполнить до, % <input type="number" id="goal" value="${a.target}" min="1" max="100"></label>
     <label class="pair">Источник <select id="origin">${options(sources,a.source)}</select></label>
     <label class="pair">Приоритет <select id="priority">${options(['Низкий','Обычный','Высокий'],a.priority)}</select></label>
-    <label class="pair">Автовыкладка ${s.gear.autoStock?'':'· нужен III уровень'}
-      <input id="automatic" type="checkbox" ${a.auto?'checked':''} ${disabled(!s.gear.autoStock)}></label>
-    <small>При смене товара снимите остаток вручную или назначьте замену после продажи. До опустошения секция не пополняется.</small>
-    <div class="actions">${btn('savePlan:'+id,'Сохранить','primary')}
-    ${f.sections.length>1?btn('savePlan:'+id+':all','На все совместимые','soft'):''}</div>
-    <div class="actions">${btn('distribution','Все секции','soft')}
-    ${s.gear.bulkStock?btn('refill:'+f.id,'Пополнить витрину','soft'):''}</div>`);
+    ${f.sections.length>1?'<label class="pair">Для всех подходящих секций этой витрины <input type="checkbox" id="allSections"></label>':''}
+    </details>
+    ${btn('savePlan:'+id,'Сохранить','primary')}`);
 }
 
 export function selectionRows(s,ui) {
@@ -71,18 +70,22 @@ export function distribution(s,ui) {
       '<div class="actions">По фильтру '+btn('bulkAuto:1','Вкл.','soft')+btn('bulkAuto:0','Выкл.','soft')+'</div>':''}
     <div id="distList">${distributionList(s,ui)}</div>`);
 }
-export function rules(s) {
-  const r=s.retail;
-  return modal('Правила выкладки',toggle('labels','Ценники в зале',r.labels)+
-    toggle('bag','Разрешить брать из рюкзака',r.bag)+toggle('enabled','Автовыкладка III',r.enabled,!s.gear.autoStock)+
-    toggle('afterClose','При закрытии до выхода покупателей',r.afterClose)+
-    `<label class="pair">Источники <select data-retail="order">${options({fefo:'По сроку годности',store:'Сначала склад',cold:'Сначала холод'},r.order)}</select></label>
+export function rules(s,reserveId) {
+  const r=s.retail,items=goods(s),selected=reserveId??items[0]?.id;
+  return modal('Правила выкладки',(s.gear.autoStock?toggle('enabled','Автовыкладка',r.enabled):'')+
+    toggle('bag','Брать из рюкзака',r.bag)+toggle('labels','Ценники и остатки в зале',r.labels)+
+    `<details class="retail-options"><summary>Порядок пополнения</summary>
+    <label class="pair">Брать товары <select data-retail="order">${options({fefo:'По сроку годности',store:'Сначала со склада',cold:'Сначала из камеры'},r.order)}</select></label>
+    ${s.gear.autoStock?toggle('afterClose','Пополнять до ухода последнего покупателя',r.afterClose)+`
     <label class="pair">Интервал <select data-retail="interval">${options(Object.fromEntries(intervals.map(n=>[n,n+' с'])),r.interval)}</select></label>
-    <h3>Оставлять на складах</h3><small>Суммарный запас двух складов. Для фасованных товаров укажите число упаковок.</small>
-    <label class="pair">Товар <select id="reserveSku">${options(Object.fromEntries(goods(s).map(q=>[q.id,sku(q)])))}</select></label>
-    <div class="actions"><input id="minimum" type="number" min="0" value="${r.minimum[goods(s)[0].id]??0}">
-    ${btn('minimum','Запомнить','primary')}</div>
+    `:''}</details>
+    <details class="retail-options" ${reserveId?'open':''}><summary>Резерв на складах · ${Object.keys(r.minimum).length}</summary>
+    <small>Сколько оставить на обоих складах. Для фасованных товаров укажите число упаковок.</small>
+    <label class="pair">Товар <select id="reserveSku">${options(Object.fromEntries(items.map(q=>[q.id,sku(q)])),selected)}</select></label>
+    <div class="actions"><input id="minimum" type="number" min="0" value="${r.minimum[selected]??0}">
+    ${btn('minimum','Сохранить резерв','primary')}</div>
     ${Object.entries(r.minimum).map(([id,n])=>row(sku(products[id]),n)).join('')}
+    </details>
     ${btn('distribution','К выкладке','soft')}`);
 }
 
@@ -104,19 +107,18 @@ export function laneList(s) {
 export function unused(s) {
   const list=s.fixtures.filter(f=>f.cell===null);
   return modal('Не установлено',`<div class="actions">${btn('selectUnused','Выбрать все','soft')}
-    ${btn('disposal:sell','Продать','primary')+btn('disposal:discard','Утилизировать','danger')}</div>`+
+    ${btn('disposal:sell','Продать','primary')}</div>`+
     list.map(f=>`<label class="pair">${fixtures[f.type].name} №${s.fixtures.indexOf(f)+1}
       <input type="checkbox" data-unused="${f.id}"></label>`).join(''));
 }
-export function disposal(s,ids,mode) {
-  const {items,count,refund}=disposalPlan(s,ids,mode);
+export function disposal(s,ids) {
+  const {items,count,refund}=disposalPlan(s,ids,'sell');
   const names={};
   for(const f of items) names[f.type]=(names[f.type]??0)+1;
-  const label=mode==='sell'?'Продать':'Утилизировать';
   const choices=storeKeys(s).map(key=>btn('dispose:'+key,storeNames[key]+' · '+free(s,key)+' мест','danger',disabled(free(s,key)<count))).join('');
-  return modal(label+' навсегда?',Object.entries(names).map(([type,n])=>row(fixtures[type].name,'× '+n)).join('')+
+  return modal('Продать оборудование?',Object.entries(names).map(([type,n])=>row(fixtures[type].name,'× '+n)).join('')+
     row('Всего объектов',items.length)+row('Компенсация',rub(refund))+row('Товары внутри',count+' мест')+
-    (count?'<p>Перенести товары целыми партиями и подтвердить удаление. Охлаждение сохранится только в холодильной камере.</p><div class="actions">'+choices+'</div>'+
+    (count?'<p>Выберите, куда перенести товары, чтобы подтвердить продажу. Охлаждение сохранится только в холодильной камере.</p><div class="actions">'+choices+'</div>'+
       (storeKeys(s).some(k=>free(s,k)>=count)?'':'<small class="warn">Недостаточно места. Снимите часть товара вручную.</small>'):
-      btn('dispose',label,'danger'))+btn('back','Отмена','soft'));
+      btn('dispose','Продать за '+rub(refund),'danger'))+btn('back','Отмена','soft'));
 }

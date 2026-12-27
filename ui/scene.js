@@ -151,8 +151,14 @@ export function display(f,s,open=false,selected=null) {
     if(!open) {
       const auto=a?.auto?(s.retail.enabled?'live':'off'):'';
       const ghost=!qty && planned?icon(planned.icon,'vacant'):'';
-      const tag=s.retail.labels && (a || spec.layout==='woven' || p.product)
-        ?`<b class="${spec.layout==='woven'?'bin-count':'shelf-mark'} ${auto}${qty?'':' vacant'}" title="${escape(planned?.name??item)}">
+      if(spec.layout!=='woven') {
+        const hint=escape((p.product?item:planned?.name??item)+' · '+qty+'/'+p.capacity+(p.product?' · '+rub(price):''));
+        const gauge=s.retail.labels && (a || p.product)
+          ? `<i class="stock-level" style="--level:${100*qty/p.capacity}%"></i>`:'';
+        return `<span class="mini-pile shelf-stock" title="${hint}">${pile||(s.retail.labels?ghost:'')}${gauge}</span>`;
+      }
+      const tag=s.retail.labels
+        ?`<b class="bin-count ${auto}${qty?'':' vacant'}" title="${escape(planned?.name??item)}">
           ${ghost}${qty}/${p.capacity}${p.product?'<span>'+rub(price)+'</span>':''}${auto?'<i class="auto-mark" aria-label="Автопополнение">↻</i>':''}</b>`:'';
       return '<span class="mini-pile">'+pile+tag+'</span>';
     }

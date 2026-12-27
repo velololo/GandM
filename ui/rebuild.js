@@ -1,7 +1,7 @@
 import { fixtures } from '../data/equipment.js';
 import { dimensions, entrance, footprint, occupant, placement, xy } from '../systems/shop.js';
-import { removalPlan } from '../systems/removal.js';
-import { btn, disabled, icon, modal } from './common.js';
+import { removalPlan, disposalPlan } from '../systems/removal.js';
+import { btn, disabled, icon, modal, rub } from './common.js';
 
 export const register='<img alt="Касса" draggable="false" src="assets/shop/register.svg">';
 export function coords(s,cell,[w,h]=[1,1]) {
@@ -30,7 +30,7 @@ export function rebuildBar(s,m) {
   const actions=m?
     btn('cancelPlace','Отмена','soft')+
     (f && fixtures[f.type].turns.length>1?btn('turn',icon('rotate')+'<span>Поворот</span>','soft rotate','aria-label="Повернуть" title="Повернуть"'):'')+
-    (f && f.cell!==null?btn('removeFixture','Убрать ▾','soft remove-fixture','title="Убрать, продать или утилизировать"'):'')+
+    (f && f.cell!==null?btn('removeFixture','Убрать ▾','soft remove-fixture','title="Убрать или продать"'):'')+
     btn('confirmPlace','Поставить','primary','disabled'):
     btn('tool:shelf',icon('shelf')+'Витрины','soft');
   return `<div class="move-bar">
@@ -113,9 +113,10 @@ export function removalDialog(s,id) {
     return `<div class="removal-choice">${btn('dismantle:'+id+':'+to,label,'primary',disabled(short>0))}
       <span>Свободно ${space[to]}${short>0?' · не хватает '+short:''}</span></div>`;
   }).join('');
-  const permanent='<div class="actions">'+btn('disposal:sell:'+id,'Продать','soft')+btn('disposal:discard:'+id,'Утилизировать','soft')+'</div>';
-  return modal(title,`<p><b>${fixtures[f.type].name} · ${count} мест</b></p>
-    <p>Оборудование останется в «Витринах». Повторная установка бесплатна.</p>`+
+  const {refund}=disposalPlan(s,[id],'sell');
+  const permanent=btn('disposal:sell:'+id,'Продать за '+rub(refund),'soft');
+  return modal(title,`<p><b>${fixtures[f.type].name}${count?' · занято мест '+count:''}</b></p>
+    <p>Если убрать в «Витрины», установить снова можно бесплатно.</p>`+
     (count?'<p>Куда перенести все товары?</p>'+options+
       (Math.max(...Object.values(space))<count?'<p class="warn">Недостаточно места. Освободите склад или рюкзак либо снимите часть товара вручную.</p>':''):
       btn('dismantle:'+id,'Убрать','primary'))+permanent+btn('back','Отмена','soft'));

@@ -353,3 +353,33 @@ test('timed out terminal wait releases the original reservation and frees a slot
   assert.equal(s.stats.revenue,0);
   validate(s);
 });
+
+test('hall markers, shelf controls and resale stay compact across fixture types',async()=>{
+  const {display}=await import('../ui/scene.js');
+  const {rules,sectionPlan,unused}=await import('../ui/logistics.js');
+  const {removalDialog}=await import('../ui/rebuild.js');
+  const {fixtureView}=await import('../ui/stock.js');
+  const s=store();
+  refill(s,{});
+  for(const f of s.fixtures) {
+    const hall=display(f,s);
+    if(f.type==='deepBin') {
+      assert.match(hall,/bin-count/);
+      assert.doesNotMatch(hall,/stock-level/);
+    } else {
+      assert.doesNotMatch(hall,/bin-count|shelf-mark|<b /);
+      assert.match(hall,/stock-level/);
+    }
+    const plan=sectionPlan(s,f.sections[0].id);
+    assert.equal((plan.match(/data-action="savePlan:/g)||[]).length,1);
+    assert.match(plan,/<details[^>]*>[^]*id="goal"[^]*<\/details>/);
+    assert.doesNotMatch(plan,/data-action="refill/);
+    assert.match(fixtureView(s,{part:f.sections[0].id,source:'store',units:1}),new RegExp('data-action="refill:'+f.id+'"'));
+  }
+  s.retail.labels=false;
+  for(const f of s.fixtures) assert.doesNotMatch(display(f,s),/bin-count|stock-level/);
+  assert.match(rules(s,'carrot'),/open><summary>Резерв[^]*value="carrot" selected/);
+  const sale=removalDialog(s,s.fixtures[0].id)+unused(s);
+  assert.match(sale,/Продать за/);
+  assert.doesNotMatch(sale,/discard|Утилизировать/);
+});

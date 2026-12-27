@@ -67,6 +67,7 @@ def exercise(browser, url, w, h):
     assert all(not a['auto'] for a in state(p)['retail']['plans'].values())
     p.select_option('#distFilter', 'all')
     press('bulkAuto:1', 'rules')
+    p.locator('details:has(#reserveSku) summary').click()
     p.select_option('#reserveSku', 'carrot')
     p.fill('#minimum', '40')
     press('minimum', 'distribution', 'refill')
@@ -82,6 +83,7 @@ def exercise(browser, url, w, h):
         part = f['sections'][0]['id']
         press('sectionPlan:'+str(part))
         fit()
+        p.locator('details:has(#goal) summary').click()
         p.fill('#goal', '90')
         press('savePlan:'+str(part), 'leaveFixture')
         assert state(p)['retail']['plans'][str(part)]['target'] == 90
@@ -120,7 +122,7 @@ def exercise(browser, url, w, h):
         assert state(p)['fixtures'][0]['cell'] == 17
         press('back', 'removeFixture', 'dismantle:1:store', 'endRebuild')
         assert state(p)['fixtures'][0]['cell'] is None
-        press('tool:shelf', 'unused', 'selectUnused', 'disposal:discard', 'dispose')
+        press('tool:shelf', 'unused', 'selectUnused', 'disposal:sell', 'dispose')
         assert len(state(p)['fixtures']) == 40
     assert not errors, errors
     print('PASS', w, h, '41 fixtures, 6 terminals, 90 ticks incl. layout (ms)', metrics, flush=True)

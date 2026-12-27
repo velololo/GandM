@@ -734,10 +734,10 @@ async function action(key) {
     case 'rules': return show(rules(s));
     case 'minimum':
       apply('configureRetail',{key:'minimum',product:$('#reserveSku').value,value:$('#minimum').valueAsNumber});
-      return show(rules(game.state));
+      return show(rules(game.state,$('#reserveSku').value));
     case 'sectionPlan': return show(sectionPlan(s,id));
     case 'savePlan': {
-      const plan={id,product:$('#sku').value||null,all:b==='all',auto:$('#automatic').checked,
+      const plan={id,product:$('#sku').value||null,all:!!$('#allSections')?.checked,auto:!!$('#automatic')?.checked,
         priority:+$('#priority').value,target:$('#goal').valueAsNumber,source:$('#origin').value};
       const targets=plan.all?owner(s,id).sections:[section(s,id)];
       if(plan.product && targets.some(p=>p.lots.length && p.product!==plan.product)) {
@@ -769,8 +769,8 @@ async function action(key) {
     case 'disposal': {
       const ids=b?[Number(b)]:[...dialog.querySelectorAll('[data-unused]:checked')].map(el=>+el.dataset.unused);
       check(ids.length,'Выберите оборудование');
-      ui.disposal={ids,mode:a};
-      return show(disposal(s,ids,a));
+      ui.disposal={ids,mode:'sell'};
+      return show(disposal(s,ids));
     }
     case 'dispose':
       apply('dispose',{...ui.disposal,to:a,confirm:true});
