@@ -33,6 +33,7 @@ function ready() {
   const g=new Game(createGame(497));
   while(g.state.day<15) day(g);
   Object.assign(g.state,{cash:120000,turnover:12000});
+  buy(g,{'up-potato':1});
   buy(g,{'up-orchard':1});
   return g;
 }
@@ -88,7 +89,9 @@ test('land requirements, instant capacity, individual places, mixed orders, inve
   day(g);day(g);
   assert.throws(()=>g.dispatch('upgrade',{id:'orchard'}));
   g.state.turnover=orchard.land.turnover;
+  g.state.cash+=350;
   const quotes=structuredClone(g.state.market.goods);
+  buy(g,{'up-potato':1});
   buy(g,{'up-orchard':1});
   assert.equal(g.state.orchard.length,4);
   for(const key of Object.keys(quotes)) assert.deepEqual(g.state.market.goods[key],quotes[key]);

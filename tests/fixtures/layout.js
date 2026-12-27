@@ -34,6 +34,7 @@ function tillFixture(n,animations,keys=Object.keys(crops).filter(key=>!['sugarBe
     state.turnover=500;
     testNext(state);
     testNext(state);
+    testUpgrade(state,{id:'potato'});
     testUpgrade(state,{id:'orchard'});
     state.phase='closing';
   }
@@ -70,6 +71,7 @@ window.layoutTest={
     s.cash=200000;
     s.turnover=12000;
     while(s.day<18) testNext(s);
+    testUpgrade(s,{id:'potato'});
     if(full) {
       for(const id of ['orchard','tree-pear','tree-plum','tree-cherry','tree-peach','tree-raspberry','tree-currant','tree-blueberry','tree-apricot',
         ...Array(4).fill('orchardLand'),...Array(14).fill('orchardSlot')]) testUpgrade(s,{id});

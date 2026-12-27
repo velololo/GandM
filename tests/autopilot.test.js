@@ -17,7 +17,7 @@ function farm(...ids) {
   const s=createGame(129);
   s.cash=s.turnover=100000;
   while(s.day<12) nextDay(s);
-  for(const id of ['factory',...ids]) upgrade(s,{id});
+  for(const id of ['potato','orchard','factory',...ids]) upgrade(s,{id});
   s.factory.machines.forEach((m,plot)=>installMachine(s,{id:m.id,plot}));
   return s;
 }

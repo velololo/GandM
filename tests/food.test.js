@@ -21,7 +21,7 @@ const reload=s=>decode(JSON.stringify(s));
 function farm() {
   const s=createGame(891);s.cash=1e6;s.turnover=1e6;
   while(s.day<15) nextDay(s);
-  for(const id of ['ranch','barn','coop','pigsty','orchard','factory','wheat','tomato','sugarBeet','sunflower','sugarPlant','factoryLand','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','bakery','packer'])
+  for(const id of ['ranch','barn','coop','pigsty','potato','orchard','factory','wheat','tomato','sugarBeet','sunflower','sugarPlant','factoryLand','factoryLand','factoryLand','factoryLand','mill','butcher','cannery','dairyWorks','cheeseRoom','oilPress','ciderWorks','pastaWorks','mealsWorks','bakery','packer'])
     upgrade(s,{id});
   s.factory.machines.forEach((m,plot)=>installMachine(s,{id:m.id,plot}));
   install(s,'pallet',16);install(s,'coldRoom',2);
@@ -198,11 +198,11 @@ test('schema 13 sauce migration preserves old market and progress',()=>{
   assert.deepEqual(reload(n),n);
 });
 
-test('v14 stock survives migration and a starter bakery uses 56 cold eggs without orchard or mill',()=>{
+test('v14 stock survives migration and a starter bakery uses 56 cold eggs without a mill',()=>{
   let s=createGame(811);
   s.cash=100000;s.turnover=50000;
   while(s.day<15) nextDay(s);
-  for(const id of ['factory','ranch','coop','sugarBeet','sugarPlant']) upgrade(s,{id});
+  for(const id of ['potato','orchard','factory','ranch','coop','sugarBeet','sugarPlant']) upgrade(s,{id});
   install(s,'coldRoom',5);
   put(s,'cold','eggs',s.day,149,14900);
   put(s,'store','sugar',s.day,12,1200);

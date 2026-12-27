@@ -30,7 +30,7 @@ function start(...machines) {
   g.state.cash=200000;
   g.state.turnover=20000;
   while(g.state.day<12) day(g);
-  for(const id of ['ranch','factory','wheat']) upgrade(g,id);
+  for(const id of ['ranch','potato','orchard','factory','wheat']) upgrade(g,id);
   if(machines.includes('butcher')) upgrade(g,'pigsty');
   if(machines.length>4) upgrade(g,'factoryLand');
   for(const [plot,type] of machines.entries()) {
@@ -434,9 +434,8 @@ test('offers require an actual producer, stock or a maturing animal within the d
   const g=start('butcher');
   build(g,'barn',0);
   build(g,'pigsty',1);
-  upgrade(g,'orchard');
   const offered=()=>contractGoods(g.state).map(p=>p.id);
-  assert.deepEqual(offered().sort(),['carrot','lettuce','radish']);
+  assert.deepEqual(offered().sort(),['carrot','lettuce','potato','radish']);
   for(const item of ['pig','goat']) g.dispatch('order',{item,quantity:1});
   day(g);
   assert.ok(offered().includes('goatMilk'));
@@ -465,6 +464,8 @@ test('industrial crops require production for new unlocks, not for legacy seed o
     assert.throws(()=>upgrade(g,id),/Производство/);
     assert.equal(orderLimit(g.state,id),0);
   }
+  upgrade(g,'potato');
+  upgrade(g,'orchard');
   upgrade(g,'factory');
   for(const id of ids) upgrade(g,id);
   g.state.levels.factory=0;

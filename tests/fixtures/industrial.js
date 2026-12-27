@@ -23,7 +23,7 @@ export function industrial(seed=52,goats=0) {
   s.turnover=50000;
   const buy=(id,q=1)=>{for(let i=0;i<q;i++)upgrade(s,{id});};
   buy('beds',2);buy('bedEstate',12);
-  buy('orchard');buy('treeEstate',6);buy('orchardSlot',2);
+  buy('potato');buy('orchard');buy('treeEstate',6);buy('orchardSlot',2);
   buy('ranch');buy('ranchLand',7);
   buy('factory');buy('factoryLand',13);buy('wheat');buy('bag',8);
   buy('room',10);buy('widen',11);

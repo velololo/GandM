@@ -120,7 +120,7 @@ def farm(p):
       while(g.state.day<16) g.dispatch('nextDay');
       Object.assign(g.state,{cash:100000,turnover:50000});
       Object.assign(g.state.settings,{volume:0,animations:false});
-      for(const id of ['ranch','orchard','tree-raspberry']) g.dispatch('upgrade',{id});
+      for(const id of ['ranch','potato','orchard','tree-raspberry']) g.dispatch('upgrade',{id});
       for(const [plot,id] of ['coop','barn','pigsty'].entries()){
         g.dispatch('upgrade',{id});
         g.dispatch('build',{plot,house:id});

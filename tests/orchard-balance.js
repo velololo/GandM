@@ -74,7 +74,7 @@ function simulate(seed,plan) {
   place(s,{id:s.fixtures.at(-1).id,cell:0});
   const veg=plan.filter(id=>!trees[id]), orchard=plan.filter(id=>trees[id]);
   if(orchard.length) {
-    for(const id of ['orchard','tree-pear']) upgrade(s,{id});
+    for(const id of ['potato','orchard','tree-pear']) upgrade(s,{id});
     while(s.orchard.length<orchard.length) upgrade(s,{id:'orchardSlot'});
     for(const id of orchard) order(s,{item:trees[id].stock,quantity:1});
   }

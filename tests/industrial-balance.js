@@ -136,7 +136,7 @@ function boundaries() {
   s.turnover=50000;
   function buy(id,n=1) {for(let i=0;i<n;i++) upgrade(s,{id});}
   buy('beds',2);buy('bedEstate',63);buy('bedField');
-  buy('orchard');buy('treeEstate',6);buy('orchardLand',210);buy('orchardSlot',632);
+  buy('potato');buy('orchard');buy('treeEstate',6);buy('orchardLand',210);buy('orchardSlot',632);
   buy('room',28);buy('widen',27);
   buy('factory');buy('factoryLand',94);buy('packer',limits.machines);
   buy('ranch');buy('ranchLand',30);buy('coop',64);

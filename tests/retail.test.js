@@ -308,7 +308,7 @@ test('paid upgrades start at delivery and remember opt-outs across days, shortfa
 
 test('one packed object, locked unit price, one payment and timed replenishment after a new delivery',()=>{
   const s=setup();
-  upgrade(s,{id:'factory'});
+  for(const id of ['potato','orchard','factory']) upgrade(s,{id});
   upgrade(s,{id:'packer'});
   install(s,'kiosk',1);
   const p=sections(s)[0],product='carrot-pack-5';

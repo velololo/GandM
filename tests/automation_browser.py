@@ -17,7 +17,7 @@ SETUP = """async()=>{
  Object.assign(g.state,{cash:180000,turnover:40000});
  g.state.settings.volume=0;
  while(g.state.day<17)g.dispatch('nextDay');
- for(const id of ['ranch','orchard','factory','packer','potato'])g.dispatch('upgrade',{id});
+ for(const id of ['ranch','potato','orchard','factory','packer'])g.dispatch('upgrade',{id});
  const house=g.state.factory.machines[0].id;
  g.dispatch('installMachine',{id:house,plot:0});
  for(const [plot,type] of ['coop','coop','barn','barn'].entries()){
@@ -153,7 +153,9 @@ def exercise(browser, url):
     press('go:truck')
     press('category:farm')
     for name in ['room','widen']:
+        press('buy:up-'+name)
         press('cart:up-'+name+':1')
+        press('back')
     press('review')
     p.locator('[data-action^="payCart:"]').tap()
     press('go:shop')

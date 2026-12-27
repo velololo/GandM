@@ -22,7 +22,7 @@ function setup(stage) {
   if(stage<2) while(s.day<(stage?12:3)) nextDay(s);
   if(stage===1) {
     Object.assign(s,{cash:40000,turnover:9500});
-    for(const id of ['beds','beds','widen','room','orchard','factory','packer','potato','tomato']) upgrade(s,{id});
+    for(const id of ['beds','beds','widen','room','potato','orchard','factory','packer','tomato']) upgrade(s,{id});
     installMachine(s,{id:s.factory.machines[0].id,plot:0});
     install(s,'bulkRack',3);
     install(s,'rack',1);
@@ -30,7 +30,7 @@ function setup(stage) {
     install(s,'till',1);
   }
   if(stage===2) {
-    for(const id of ['potato','tomato','berry','sugarBeet','factoryLand','sugarPlant','cannery']) upgrade(s,{id});
+    for(const id of ['tomato','berry','sugarBeet','factoryLand','sugarPlant','cannery']) upgrade(s,{id});
     for(const [i,m] of s.factory.machines.slice(-2).entries()) installMachine(s,{id:m.id,plot:30+i});
     for(const id of ['till','autoTill']) install(s,id,1);
   }

@@ -79,18 +79,7 @@
 .recipe-ingredient b {white-space:nowrap}
 .recipe-stock {font-size:12px;color:var(--muted)}
 
-.tech {display:grid;gap:12px}
-.tech ul {list-style:none;padding:0;margin:0}
-.tech h3 {font-size:1em;margin:8px 0}
-.tech section ul,.tech li ul {padding-left:clamp(10px,3vw,20px);border-left:2px solid #ac895c;margin-left:5px}
-.tech li {position:relative;margin:7px 0}
-.tech section li:before {content:"";position:absolute;right:100%;top:23px;width:clamp(10px,3vw,20px);border-top:2px solid #ac895c}
-.tech-node {width:100%;display:flex;align-items:center;text-align:left;gap:9px;padding:9px;border:1px solid #ba9561;border-radius:12px;color:#51341e;background:#ffedc5}
-.tech-node.owned {background:#e2edca;border-color:#78965d}
-.tech-node.locked {background:#ede5d8;border-color:#c8bba6;color:#695a48}
-.tech-node small,.auto-plan small {display:block;margin-top:3px;line-height:1.35}
-.tech-node span {min-width:0;overflow-wrap:anywhere}
-.tech .levels-link {margin-top:4px;padding:5px 10px;font-size:.85em}
+.auto-plan small {display:block;margin-top:3px;line-height:1.35}
 .tech-levels {padding:10px 0;border-bottom:1px solid var(--line)}
 .auto-plan {display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .auto-plan label,.auto-plan .soft,.auto-static {display:flex;align-items:center;gap:10px;text-align:left;overflow-wrap:anywhere}
@@ -100,11 +89,6 @@
 .auto-plan summary {cursor:pointer;font-weight:bold;padding:10px 0}
 .auto-plan .soft b {min-width:2ch}
 .auto-static {padding:8px}
-.tech,.tech section,.tech ul,.tech li,.auto-plan span {min-width:0}
-.tech,.page:has(.tech) {grid-template-columns:minmax(0,1fr)}
-.tech button,.auto-plan button,.tech-levels button {white-space:normal;line-height:1.3}
-.tech .tech-node,.auto-plan .soft {justify-content:flex-start}
-@media(min-width:850px) {
-  .tech {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px 26px}
-  .tech>small {align-self:center}
-}
+.auto-plan span {min-width:0}
+.auto-plan button,.tech-levels button {white-space:normal;line-height:1.3}
+.auto-plan .soft {justify-content:flex-start}

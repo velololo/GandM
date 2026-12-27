@@ -47,7 +47,7 @@ export const paths={
   butcher:[['pigsty']],mealsWorks:[['butcher','mill','coop']]
 };
 export const factoryUpgrades={
-  factory:{...development,name:'Производство',icon:'factory',day:5,turnover:900,cost:820,
+  factory:{...development,paths:[['orchard']],name:'Производство',icon:'factory',day:5,turnover:900,cost:820,
     info:'Участок на четыре станка. Купите оборудование и установите его на площадке.'},
   factoryLand:{...development,name:'Расширение производства',icon:'factory',requires:'factory',cost:560,
     step:18,max:factoryLand.extensions,info:'Ещё две площадки для станков.'},

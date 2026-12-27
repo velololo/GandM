@@ -1,5 +1,5 @@
 import { dashboard, lineList, editLine } from './autopilot.js';
-import { machineLevels } from './technology.js';
+import { machineLevels, focusNode, mountMap } from './technology.js';
 import { distribution, distributionList, sectionPlan, rules, lanes, laneList, unused, disposal, selectionRows } from './logistics.js';
 import { retailRows } from '../systems/retail.js';
 import { assignments, routes, workPreview, collectionReport } from './management.js';
@@ -154,6 +154,8 @@ function render(reset=false) {
   saveWarning();
   header();
   const top=screen.scrollTop;
+  const win=!reset && $('.map-window');
+  const mapView=win && {x:win.scrollLeft,y:win.scrollTop,full:win.parentElement.classList.contains('map-full')};
   if(!ui.part && ['garden','shop'].includes(ui.page)) {
     const area=currentArea(ui),visible=visibleTools(s,ui);
     if(!visible.includes(area.tool)) area.tool=visible[0];
@@ -186,6 +188,7 @@ function render(reset=false) {
         patch($(name),t.content.querySelector(name).innerHTML);
     } else screen.innerHTML=html;
   }
+  if(ui.page==='truck') mountMap(ui,mapView);
   screen.scrollTop=reset?0:top;
 }
 function exitRebuild() {
@@ -380,6 +383,7 @@ async function action(key) {
       if(!area?.spec.label) return;
       if(ui.farmArea===a) return show(zones(s,ui));
       if(area.spec.requires && !s.levels[area.spec.requires]) {
+        ui.mapFocus='up-'+area.spec.requires;
         ui.category=a==='ranch'?'livestock':a==='factory'?'factory':'farm';
         go('truck');
         return action('buy:up-'+area.spec.requires);
@@ -878,7 +882,28 @@ async function action(key) {
       ui.sale={amount:first.method==='cash'?first.tender-changeGiven(first):total(first)};
       return commit('pay',{id},1050);
     }
+    case 'mapFind':
+      back();
+      if(!$('.map-window')) {ui.category='farm';go('truck');}
+      focusNode(a);
+      return;
+    case 'mapFull': {
+      const win=$('.map-window'),x=win.scrollLeft+win.clientWidth/2,y=win.scrollTop+win.clientHeight/2;
+      win.parentElement.classList.toggle('map-full');
+      win.scrollTo(x-win.clientWidth/2,y-win.clientHeight/2);
+      return;
+    }
+    case 'mapZoom': {
+      const win=$('.map-window'),scale=ui.mapScale??1;
+      ui.mapScale=clamp(scale+(a==='in' ? 0.15 : -0.15),.55,1.6);
+      const ratio=ui.mapScale/scale;
+      win.firstElementChild.style.zoom=ui.mapScale;
+      win.scrollTo((win.scrollLeft+win.clientWidth/2)*ratio-win.clientWidth/2,
+        (win.scrollTop+win.clientHeight/2)*ratio-win.clientHeight/2);
+      return;
+    }
     case 'category':
+      ui.mapFocus=null;
       ui.category=a;
       return go('truck');
     case 'plan':
@@ -896,6 +921,7 @@ async function action(key) {
       return;
     case 'payPlan': return commit('payPlan',ui.draft);
     case 'buy': ui.detail=a;return show(purchase(s,a));
+    case 'mapReview':
     case 'review': ui.detail=null;return show(reviewCart(s));
     case 'quantity':
       ui.quantityKey=a;
@@ -934,6 +960,7 @@ document.addEventListener('click',e=>{
   run(button.dataset.action);
 });
 document.addEventListener('keydown',e=>{
+  if(!dialog.open && e.key==='Escape' && $('.map-full')) return run('mapFull');
   if(!dialog.open && e.key==='Escape' && ui.mode) return run(ui.origin==null?'finishMode':'deselect');
   if(!dialog.open && e.key==='Escape' && ui.areas.shop.tool==='rebuild') return run(ui.moving?'cancelPlace':'endRebuild');
   if (dialog.open || ui.part || e.target.matches('input,select,button') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -967,6 +994,7 @@ document.addEventListener('change',async e=>{
       ui.distPage=0;
       return show(distribution(game.state,ui));
     }
+    if(el.id==='mapJump' && el.value) {focusNode(el.value);el.value='';return;}
     if(el.id==='autoStock') {$('#autoMinimum').value=game.state.factory.reserves?.[el.value]??0;return;}
     if(el.id==='reserveSku') {$('#minimum').value=game.state.retail.minimum[el.value]??0;return;}
     if(el.dataset.retail) {

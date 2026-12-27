@@ -219,7 +219,7 @@ test('automatic care accounts for bought and manufactured feed once, shortages, 
 test('irrigation restores water after growth on later beds and trees, skips ripe and empty plots',()=>{
   const s=farm();
   automate(s);
-  for(const id of ['beds','orchard','orchardLand']) upgrade(s,{id});
+  for(const id of ['beds','potato','orchard','orchardLand']) upgrade(s,{id});
   const b=s.beds.at(-1),t=s.orchard.at(-1);
   Object.assign(b,{crop:'carrot',tilled:true});
   Object.assign(t,{tree:'apple',tilled:true});
@@ -295,7 +295,7 @@ test('generated milk and packs never require more than two cows can supply at fu
   const s=farm();
   house(s,'barn');
   for(let i=0;i<2;i++) admit(s,'cow',720);
-  for(const id of ['beds','beds','beds','factory','packer']) upgrade(s,{id});
+  for(const id of ['beds','beds','beds','potato','orchard','factory','packer']) upgrade(s,{id});
   s.factory.plots[0]=s.factory.machines[0].id;
   let samples=0,packed=0;
   for(let i=1;i<=200;i++) {
@@ -321,7 +321,7 @@ test('one plot, one pig, cold stock and machine time cannot be promised twice',(
   assert.ok(!possible(s,[line('radish',6),line('lettuce',4)],1));
   assert.ok(possible(s,[line('radish',6)],1));
   house(s,'pigsty');
-  for(const id of ['factory','butcher']) upgrade(s,{id});
+  for(const id of ['potato','orchard','factory','butcher']) upgrade(s,{id});
   admit(s,'pig',190);
   Object.assign(s.ranch.animals[0],{growth:800,weight:98});
   assert.ok(!possible(s,[line('pork',1)]));
@@ -361,7 +361,7 @@ test('two full-freshness packs can actually ship from two cows in one day withou
   const s=farm();
   house(s,'barn');
   for(let i=0;i<2;i++) admit(s,'cow',720);
-  for(const id of ['factory','packer']) upgrade(s,{id});
+  for(const id of ['potato','orchard','factory','packer']) upgrade(s,{id});
   const machine=s.factory.machines[0].id;
   s.factory.plots[0]=machine;
   giveSupply(s,'hay',4,14);
@@ -390,6 +390,7 @@ test('two full-freshness packs can actually ship from two cows in one day withou
 
 test('trees, current growth, zero funds and free space bound harvest projections',()=>{
   const s=farm();
+  upgrade(s,{id:'potato'});
   upgrade(s,{id:'orchard'});
   const t=s.orchard[0];
   Object.assign(t,{tree:'apple',tilled:true,progress:3,age:3});
@@ -410,7 +411,7 @@ test('trees, current growth, zero funds and free space bound harvest projections
 
 test('one mill can use two slots per day, with running jobs and their output counted once',()=>{
   const s=farm();
-  for(const id of ['factory','wheat','mill']) upgrade(s,{id});
+  for(const id of ['potato','orchard','factory','wheat','mill']) upgrade(s,{id});
   const machine=s.factory.machines[0].id;
   s.factory.plots[0]=machine;
   put(s,'store','wheat',s.day,40,1200);
@@ -518,7 +519,7 @@ test('a live 0.5.0 shop, mill, compost, pending goat and wholesale reserve migra
 test('fresh offal due with a later harvest needs a full ration before tomorrowâ€™s processing',()=>{
   const s=farm();
   house(s,'pigsty');
-  for(const id of ['factory','butcher']) upgrade(s,{id});
+  for(const id of ['potato','orchard','factory','butcher']) upgrade(s,{id});
   s.factory.plots[0]=s.factory.machines[0].id;
   admit(s,'pig',190);
   Object.assign(s.ranch.animals[0],{growth:800,weight:98});
@@ -533,7 +534,7 @@ test('fresh offal due with a later harvest needs a full ration before tomorrowâ€
 test('auto-water covers planting, repeat harvest and fallen fruit without advancing growth',()=>{
   let s=farm();
   automate(s);
-  for(const id of ['orchard','tree-raspberry','potato','tomato']) upgrade(s,{id});
+  for(const id of ['potato','orchard','tree-raspberry','tomato']) upgrade(s,{id});
   giveSupply(s,'tomato',1,64);
   for(const tool of ['hoe','seeds']) cultivate(s,{index:0,tool,seed:'tomato'});
   for(const [index,species] of ['apple','raspberry'].entries()) {
@@ -643,7 +644,7 @@ test('mill feed fills empty troughs and preserves each share of the batch cost',
   admit(s,'cow',720);
   admit(s,'goat',480);
   automate(s);
-  for(const id of ['factory','wheat','mill']) upgrade(s,{id});
+  for(const id of ['potato','orchard','factory','wheat','mill']) upgrade(s,{id});
   const g=new Game(s),houseId=s.factory.machines[0].id;
   g.dispatch('installMachine',{id:houseId,plot:0});
   put(g.state,'store','wheat',s.day,10,507);

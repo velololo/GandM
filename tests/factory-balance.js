@@ -139,7 +139,8 @@ function simulate(seed,{start,seeds=[],production=[],trees=0,pig,herd,wholesale}
     if(pig) buy('pig',2);
     buy('cooler');
   }
-  if(trees) {unlock('orchard');buy('sapling-apple',trees);}
+  if(trees||production.length) {unlock('potato');unlock('orchard');}
+  if(trees) {buy('sapling-apple',trees);}
   if(production.length) unlock('factory');
   if(seeds.includes('wheat')) unlock('wheat');
   production.forEach((type,plot)=>{

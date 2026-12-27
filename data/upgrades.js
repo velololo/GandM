@@ -26,7 +26,7 @@ export const upgrades = {
   tomato: {name:'Томаты', icon:'tomato', cost:1200, day:5, turnover:1400, max:1, info:'Плодоносят трижды с одной посадки.'},
   berry: {name:'Клубника', icon:'berry', cost:2600, day:9, turnover:4200, requires:'tomato', max:1, info:'Дорогие ягоды с повторным плодоношением.'},
   pumpkin: {name:'Тыква', icon:'pumpkin', cost:6200, day:16, turnover:12500, requires:'potato', max:1, info:'Сочные плоды с долгим сроком хранения.'},
-  orchard:{...land,name:'Фруктовый сад',icon:'orchard',max:1,investment:'orchard',
+  orchard:{...land,paths:[['potato']],name:'Фруктовый сад',icon:'orchard',max:1,investment:'orchard',
     info:`Участок на ${land.amount} дерева, доступна яблоня. Саженцы покупаются отдельно.`},
   orchardLand:{...expansion,group:'orchard',name:'Расширение сада',icon:'orchard',requires:'orchard',investment:'orchard',
     info:`Ещё ${expansion.amount} места для посадки. Предел участка вырастет на ${expansion.capacity} мест.`},

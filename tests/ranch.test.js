@@ -201,6 +201,7 @@ test('confirmed buyback separates capital, lost feed, resale and turnover',()=>{
 
 test('three bounded two-night batches, existing bed and tree fertilizer logic',()=>{
   const g=herd();
+  g.dispatch('upgrade',{id:'potato'});
   g.dispatch('upgrade',{id:'orchard'});
   giveSupply(g.state,'sapling-apple',1,130);
   g.state.supplies=g.state.supplies.filter(b=>b.item!=='fertilizer');

@@ -30,7 +30,7 @@ function setup(...items) {
   return s;
 }
 function workshop(type) {
-  const s=setup('factory','wheat',...(type==='butcher'?['ranch','pigsty']:[]),type);
+  const s=setup('potato','orchard','factory','wheat',...(type==='butcher'?['ranch','pigsty']:[]),type);
   const house=s.factory.machines[0].id;
   installMachine(s,{id:house,plot:0});
   return {s,house};
@@ -65,7 +65,7 @@ test('v8 archive keeps 108 / 264 places, automation, reservation and running + f
 });
 
 test('mixed land packages, last three beds, cart debit and shared boundaries',()=>{
-  const s=setup('orchard');
+  const s=setup('potato','orchard');
   for(const [key,quantity] of Object.entries({'up-bedEstate':63,'up-bedField':1,'up-beds':2,
     'up-treeField':4,'up-treeEstate':6,'up-orchardLand':3,'up-room':6,'up-widen':8}))
     editCart(s,{key,quantity});

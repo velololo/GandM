@@ -1,4 +1,4 @@
-import { technology } from './technology.js';
+import { technology, linksFor } from './technology.js';
 import { ripe } from '../systems/farming.js';
 import { fruitReady } from '../systems/orchard.js';
 import { lineCount } from '../data/factory.js';
@@ -69,7 +69,7 @@ export function quantityCosts(s,key) {
 export function purchase(s,key) {
   const {spec,instant,cost,count,limit,reason}=quote(s,key);
   const q=s.market.supplies[key];
-  return modal(picture(spec)+title(spec,s),`<p>${spec.info}</p>${spec.path?row('Сейчас',owned(s,spec,count)):row('В наличии',count)}
+  return modal(picture(spec)+title(spec,s),`<p>${spec.info??''}</p>${linksFor(s,key)}${spec.path?row('Сейчас',owned(s,spec,count)):row('В наличии',count)}
     ${spec.size?row('Размер',spec.size.join(' × '))+row('Подходит',Object.values(products).filter(p=>!p.base && spec.allowed.includes(p.category)).map(p=>p.name).join(', ')):''}
     ${row(instant?'Получение':'Доставка',instant?'Сразу':'День '+(s.day+1))}
     ${row('Цена',rub(cost)+(q?' · '+delta(q):''))}${q?chart(s,q):''}
@@ -107,19 +107,20 @@ export function procurement(s,ui) {
   const nonempty=id=>id===ui.category || visible.some(key=>categoryOf(key)===id);
   const groupsBar=groups.filter(g=>g.keys.some(nonempty)).map(group=>btn('category:'+(group===active?ui.category:group.keys.find(nonempty)),
     icon(group.icon)+group.name,group===active?'primary':'soft',`aria-pressed="${group===active}"`)).join('');
+  const map=active.keys.includes('farm');
   const tabs=active.keys.filter(nonempty).map(id=>btn('category:'+id,categories[id],id===ui.category?'primary':'soft',
     `aria-pressed="${id===ui.category}"`)).join('');
   const ids=visible.filter(id=>categoryOf(id)===ui.category);
   ids.sort((a,b)=>(rank[a]??Infinity)-(rank[b]??Infinity));
-  const goods=ui.category==='factory'?technology(s):ids.map(id=>itemRow(s,id)).join('')||'<small>Всё приобретено</small>';
+  const goods=map?technology(s):ids.map(id=>itemRow(s,id)).join('')||'<small>Всё приобретено</small>';
   const orders=s.orders.map(o=>row(picture(catalogue[o.item])+catalogue[o.item].name+' × '+o.quantity,rub(o.quantity*o.unit))).join('');
   const aid=needsAid(s)?btn('aid',icon('seeds')+'Получить бесплатные семена','primary'):'';
   return panel('truck',`<div class="catalog-nav">
       <div class="groups" role="group" aria-label="Категории">${groupsBar}</div>
-      <div class="subgroups" role="group" aria-label="${active.name}">${tabs}</div>
-      <label class="show-bought" ${ui.category==='factory'?'style="display:none"':''}><input type="checkbox" id="showBought" ${ui.showBought?'checked':''}> Показать приобретённое</label>
+      ${map?'':`<div class="subgroups" role="group" aria-label="${active.name}">${tabs}</div>
+      <label class="show-bought"><input type="checkbox" id="showBought" ${ui.showBought?'checked':''}> Показать приобретённое</label>`}
     </div>${aid}
-    <div class="card goods"><h2>${ui.category==='factory'?'Дерево производства':supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge && !s.gear.bulkCooler && !s.gear.industrialFridge && !s.gear.coldIsland?
+    <div class="card goods${map?' map-card':''}"><h2>${map?'Развитие хозяйства':supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge && !s.gear.bulkCooler && !s.gear.industrialFridge && !s.gear.coldIsland?
       '<p class="warn">До покупки хлева учтите, что для продажи молока понадобится холодильная витрина или закрытый холодильник.</p>':''}${goods}</div>
     ${orders?card('В пути · день '+(s.day+1),orders):''}
     <div class="cart-bar">${btn('review',icon('basket')+'Корзина · '+rub(cartTotal(s)),'primary',disabled(!cartTotal(s)))}</div>`,
@@ -209,7 +210,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.9.0</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.10.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`

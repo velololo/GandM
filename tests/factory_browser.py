@@ -20,13 +20,14 @@ SEED = """async()=>{
  g.state.turnover=20000;
  g.state.settings.volume=0;
  while(g.state.day<12)g.dispatch('nextDay');
- for(const id of ['ranch','factory','wheat','factoryLand','ranchLand','ranchLand','room','widen','widen'])act(id);
+ for(const id of ['ranch','potato','orchard','factory','wheat','factoryLand','ranchLand','ranchLand','room','widen','widen'])act(id);
+ act('pigsty');
  for(const [plot,type] of ['crusher','mill','packer','mixer','butcher'].entries()){
    act(type);
    if(plot)g.dispatch('installMachine',{id:g.state.factory.machines.at(-1).id,plot});
  }
  for(const [plot,type] of ['pigsty','composter','composter','coop','barn','pigsty','composter'].entries()){
-   act(type);g.dispatch('build',{house:type,plot});
+   if(plot)act(type);g.dispatch('build',{house:type,plot});
  }
  g.dispatch('order',{item:'pig',quantity:6});
  g.dispatch('nextDay');
@@ -49,7 +50,7 @@ RETAIL = """async()=>{
  g.state.turnover=20000;
  g.state.settings.volume=0;
  while(g.state.day<12)g.dispatch('nextDay');
- for(const id of ['ranch','factory','wheat','packer'])g.dispatch('upgrade',{id});
+ for(const id of ['ranch','potato','orchard','factory','wheat','packer'])g.dispatch('upgrade',{id});
  const house=g.state.factory.machines[0].id;
  g.dispatch('installMachine',{id:house,plot:0});
  put(g.state,'bag','radish',g.state.day,6,1200);
@@ -127,11 +128,9 @@ def exercise(browser, url):
         press('go:truck')
         press('cart:radish:1')
         press('category:farm')
-        press('category:factory')
-        assert not button(p,'buy:up-factory').count()
-        p.locator('#showBought').check()
+        p.select_option('#mapJump','up-factory')
         assert button(p,'buy:up-factory').is_visible()
-        p.locator('#showBought').uncheck()
+        assert 'owned' in button(p,'buy:up-factory').get_attribute('class')
         assert state(p)['cart']['items']=={'radish':1}
         press('go:garden')
         press('area:factory')

@@ -20,7 +20,7 @@ SETUP = """async()=>{
  Object.assign(s,{cash:250000,turnover:40000});
  s.settings.speed=.5;
  s.settings.volume=0;
- for(const id of ['factory','sugarBeet','sugarPlant','cannery','orchard','packer','mixer']) upgrade(s,{id});
+ for(const id of ['potato','orchard','factory','sugarBeet','sugarPlant','cannery','packer','mixer']) upgrade(s,{id});
  for(let i=0;i<10;i++) for(const id of ['widen','room']) upgrade(s,{id});
  s.factory.machines.forEach((m,plot)=>installMachine(s,{id:m.id,plot}));
  s.fixtures[0].cell=67;

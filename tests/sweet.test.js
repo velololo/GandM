@@ -23,10 +23,10 @@ import { entrance } from '../systems/shop.js';
 
 const reload=s=>decode(JSON.stringify(s));
 function farmstead(...ids) {
-  const s=createGame(37);
+  const s=createGame(38);
   while(s.day<17) nextDay(s);
   Object.assign(s,{cash:250000,turnover:40000});
-  for(const id of ids) upgrade(s,{id});
+  for(const id of ['potato','orchard',...ids]) upgrade(s,{id});
   s.factory.machines.forEach((m,plot)=>installMachine(s,{id:m.id,plot}));
   return s;
 }
@@ -141,7 +141,7 @@ test('display-wide sale expires by day or close and never follows a replacement 
   assert.ok(s.fixtures[0].sections.every(a=>!a.promo));
 });
 test('sugar beet and compost, sugar plus pulp have one basis, jars create fresh stock',()=>{
-  let s=farmstead('factory','sugarBeet','sugarPlant','cannery','orchard','packer');
+  let s=farmstead('factory','sugarBeet','sugarPlant','cannery','packer');
   order(s,{item:'sugarBeet',quantity:1});
   order(s,{item:'jar',quantity:6});
   nextDay(s);
@@ -183,10 +183,10 @@ test('sugar beet and compost, sugar plus pulp have one basis, jars create fresh 
   validate(s);
 });
 test('all eleven flavours, ingredient locks, capacity growth, shelf lives and packaging formats',()=>{
-  const s=farmstead('factory','sugarBeet','sugarPlant','cannery','packer','orchard');
+  const s=farmstead('factory','sugarBeet','sugarPlant','cannery','packer');
   assert.ok(!s.market.goods.raspberryJam);
   assert.equal(preserves.length,11);
-  for(const id of ['potato','tomato','berry','pumpkin','tree-pear','tree-plum','tree-cherry','tree-peach',
+  for(const id of ['tomato','berry','pumpkin','tree-pear','tree-plum','tree-cherry','tree-peach',
     'tree-raspberry','tree-currant','tree-blueberry','tree-apricot']) upgrade(s,{id});
   const m=s.factory.machines[1];
   for(const count of [2,4,8,12,16]) {
@@ -221,7 +221,7 @@ test('multi-line mixer uses selected types and leaves an incomplete triple intac
   validate(s);
 });
 test('wholesale reserves installed capacity, sugar chain, glass, fruit and time once',()=>{
-  const s=farmstead('factory','sugarBeet','sugarPlant','cannery','orchard');
+  const s=farmstead('factory','sugarBeet','sugarPlant','cannery');
   put(s,'store','apple',s.day,6,400);
   put(s,'store','sugarBeet',s.day,10,500);
   s.cash=29;
@@ -261,7 +261,7 @@ test('one packed promotional scan accounts for all five units and the actual sav
 });
 
 test('generated jam order is feasible and pays exactly once after dispatch',()=>{
-  const s=farmstead('factory','sugarBeet','sugarPlant','cannery','orchard');
+  const s=farmstead('factory','sugarBeet','sugarPlant','cannery');
   put(s,'store','appleJam',s.day,45,45001);
   let order;
   for(let i=0;i<15 && !order;i++) {
@@ -278,7 +278,7 @@ test('generated jam order is feasible and pays exactly once after dispatch',()=>
 });
 
 test('unstocked expansion and idle machines do not increase traffic, events boost available categories',()=>{
-  const s=farmstead('orchard','tree-raspberry','factory');
+  const s=farmstead('tree-raspberry','factory');
   const p=s.fixtures[0].sections[0];
   put(s,p.id,'raspberry',s.day,8,700);
   const base=traffic(s);
