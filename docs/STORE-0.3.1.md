@@ -1,6 +1,6 @@
 # GandM v0.3.1 · Проверка управления магазином
 
-Исходная версия — [v0.3.0, d5cedbe](https://github.com/velololo/GandM/commit/d5cedbea3c5ea6cd5e38a8a9a71452fbfb6d33ae). [Управление](../README.md#перестройка-магазина) · [Схема 5](SAVES.md) · [Тестовый зал версии 4](../tests/fixtures/v4-hall.json)
+Исходная версия — [v0.3.0, d5cedbe](https://github.com/velololo/GandM/commit/d5cedbea3c5ea6cd5e38a8a9a71452fbfb6d33ae). [Управление](GUIDE.md#перестройка-магазина) · [Схема 5](SAVES.md) · [Тестовый зал версии 4](../tests/fixtures/v4-hall.json)
 
 ## Почему стеллаж нельзя было поставить
 
@@ -41,7 +41,7 @@
 
 ## Проверки
 
-Команды запуска приведены в [README](../README.md#запуск-проверок). Использовались Node.js 24, Playwright и Chromium с мышью и эмуляцией сенсорного ввода.
+Команды запуска приведены в [руководстве](GUIDE.md#запуск-проверок). Использовались Node.js 24, Playwright и Chromium с мышью и эмуляцией сенсорного ввода.
 
 | Набор | Результат |
 | --- | --- |
