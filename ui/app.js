@@ -1,3 +1,5 @@
+import { dashboard, lineList, editLine } from './autopilot.js';
+import { machineLevels } from './technology.js';
 import { distribution, distributionList, sectionPlan, rules, lanes, laneList, unused, disposal, selectionRows } from './logistics.js';
 import { retailRows } from '../systems/retail.js';
 import { assignments, routes, workPreview, collectionReport } from './management.js';
@@ -446,6 +448,34 @@ async function action(key) {
       ui.houseId=m.id;
       ui.house='workroom';
       return render(true);
+    }
+    case 'autoBoard': return show(dashboard(s));
+    case 'autoMachine': return show(lineList(s,id));
+    case 'editAuto': return show(editLine(s,id,Number(b)));
+    case 'runAuto':
+      apply('runFactory');
+      render(true);
+      return show(dashboard(game.state));
+    case 'saveMinimum':
+      apply('setReserve',{item:$('#autoStock').value,count:$('#autoMinimum').valueAsNumber});
+      return show(dashboard(game.state));
+    case 'clearAuto':
+    case 'pauseAuto':
+    case 'saveAuto': {
+      const slot=Number(b),old=machine(s,id).rules?.[slot];
+      const rule=name==='clearAuto'?null:name==='pauseAuto'?{...old,paused:!old.paused}:{
+        recipe:$('#autoRecipe').value,item:$('#autoItem')?.value??'',paused:false,
+        target:$('#autoTarget').valueAsNumber,load:$('#autoLoad').valueAsNumber,to:$('#autoTo').value
+      };
+      apply('configureLine',{house:id,slot,rule,all:name!=='pauseAuto' && $('#autoAll').checked});
+      return show(lineList(game.state,id));
+    }
+    case 'machineLevels': return show(machineLevels(s,a));
+    case 'raiseLevel': {
+      const type=machine(s,id).type;
+      apply('expandMachine',{id});
+      render(true);
+      return show(machineLevels(game.state,type));
     }
     case 'develop': return show(machineInfo(s,ui));
     case 'bulkLoad':
@@ -937,6 +967,7 @@ document.addEventListener('change',async e=>{
       ui.distPage=0;
       return show(distribution(game.state,ui));
     }
+    if(el.id==='autoStock') {$('#autoMinimum').value=game.state.factory.reserves?.[el.value]??0;return;}
     if(el.id==='reserveSku') {$('#minimum').value=game.state.retail.minimum[el.value]??0;return;}
     if(el.dataset.retail) {
       const key=el.dataset.retail;

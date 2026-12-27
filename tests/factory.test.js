@@ -31,6 +31,7 @@ function start(...machines) {
   g.state.turnover=20000;
   while(g.state.day<12) day(g);
   for(const id of ['ranch','factory','wheat']) upgrade(g,id);
+  if(machines.includes('butcher')) upgrade(g,'pigsty');
   if(machines.length>4) upgrade(g,'factoryLand');
   for(const [plot,type] of machines.entries()) {
     upgrade(g,type);
@@ -39,8 +40,8 @@ function start(...machines) {
   return g;
 }
 function build(g,type,plot) {
-  upgrade(g,type);
-  const house=g.state.ranch.buildings.at(-1).id;
+  if(!g.state.ranch.buildings.some(b=>b.type===type && !g.state.ranch.plots.includes(b.id))) upgrade(g,type);
+  const house=g.state.ranch.buildings.find(b=>b.type===type && !g.state.ranch.plots.includes(b.id)).id;
   g.dispatch('build',{house,plot});
   return house;
 }

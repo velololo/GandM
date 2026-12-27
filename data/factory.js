@@ -38,13 +38,21 @@ export const lineCount=m=>machineLevel(m).slots;
 export const nextLevel=m=>machines[m.type].levels[m.level+1];
 
 const development={category:'factory',investment:'factory',max:1};
+// Each path is sufficient on its own. All nodes within a path are required.
+export const paths={
+  mill:[['wheat']],crusher:[['wheat']],sugarPlant:[['sugarBeet']],oilPress:[['sunflower']],
+  pastaWorks:[['mill']],bakery:[['mill','wheat'],['sugarPlant','sugarBeet','coop']],
+  cannery:[['sugarPlant'],['butcher'],['oilPress','coop']],
+  dairyWorks:[['barn']],cheeseRoom:[['dairyWorks']],ciderWorks:[['orchard']],
+  butcher:[['pigsty']],mealsWorks:[['butcher','mill','coop']]
+};
 export const factoryUpgrades={
   factory:{...development,name:'Производство',icon:'factory',day:5,turnover:900,cost:820,
     info:'Участок на четыре станка. Купите оборудование и установите его на площадке.'},
   factoryLand:{...development,name:'Расширение производства',icon:'factory',requires:'factory',cost:560,
     step:18,max:factoryLand.extensions,info:'Ещё две площадки для станков.'},
   ...Object.fromEntries(Object.entries(machines).map(([id,m])=>[id,
-    {...development,...m,requires:'factory',icon:id,max:limits.machines}])),
+    {...development,...m,paths:paths[id],requires:'factory',icon:id,max:limits.machines}])),
 };
 export const materials={
   starter:{name:'Молочная закваска',cost:12,requires:'dairyWorks',info:'Одна порция на рецепт сыра или йогурта.'},

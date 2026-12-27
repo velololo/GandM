@@ -282,7 +282,7 @@ test('unstocked expansion and idle machines do not increase traffic, events boos
   const p=s.fixtures[0].sections[0];
   put(s,p.id,'raspberry',s.day,8,700);
   const base=traffic(s);
-  for(const id of ['room','widen','packer','sugarPlant','cannery']) upgrade(s,{id});
+  for(const id of ['room','widen','packer','ranch','pigsty','butcher','cannery']) upgrade(s,{id});
   assert.equal(traffic(s),base);
   assert.ok(!s.market.goods.sugar && !s.market.goods.raspberryJam);
   assert.equal(traffic(s,10)>traffic(s,9),true);

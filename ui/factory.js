@@ -139,6 +139,7 @@ export function machineBar(s,ui) {
   const m=machine(s,ui.houseId);
   return '<div class="yard-dock">'+
     btn('develop','Уровень '+(m.level+1),'soft')+
+    (['butcher','cheeseRoom'].includes(m.type)?'':btn('autoMachine:'+m.id,'Авто','soft'))+
     (m.type==='cheeseRoom'?'':btn('bulkLoad','Загрузить','soft'))+btn('bulkTake','Забрать','soft')+
     btn('bag',icon('bag'),'soft','aria-label="Рюкзак"')+'</div>';
 }

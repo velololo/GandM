@@ -32,6 +32,10 @@ export function priceOf(s,id) {
 export function condition(s, spec) {
   if(spec.previous && !s.gear[spec.previous]) return 'Сначала получите «'+equipment[spec.previous].name+'»';
   if (spec.requires && !s.levels[spec.requires]) return 'Сначала откройте «' + upgrades[spec.requires].name + '»';
+  if(spec.paths && !s.levels[spec.icon]) {
+    const missing=spec.paths.map(path=>path.filter(k=>!s.levels[k]));
+    if(missing.every(path=>path.length)) return 'Нужно: '+missing.map(path=>path.map(k=>upgrades[k].name).join(' + ')).join(' или ');
+  }
   if (s.day < spec.day) return 'С ' + spec.day + '-го дня';
   if (s.turnover < spec.turnover) return 'Оборот от ' + spec.turnover + ' ₽';
   return '';

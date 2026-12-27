@@ -1,3 +1,4 @@
+import { configureLine, setReserve, runFactory } from './autopilot.js';
 import { management, assignZone, showAssignments, route, cultivate, collectBulk, storeBuilding, movePlot } from './management.js';
 import { planStock, payPlan } from './restock.js';
 import { selectZone } from './zones.js';
@@ -53,7 +54,7 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
   return s;
 }
 
-export const commands = {refill, configureRetail, toggleTerminal, dispose, setShift, advertise, promote, selectZone, assignZone, showAssignments, route, cultivate, collectBulk, storeBuilding, movePlot, planStock, payPlan, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
+export const commands = {configureLine, setReserve, runFactory, refill, configureRetail, toggleTerminal, dispose, setShift, advertise, promote, selectZone, assignZone, showAssignments, route, cultivate, collectBulk, storeBuilding, movePlot, planStock, payPlan, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
   open, close, nextDay, scan, change, pay, scrub,
   pause(s) { s.paused = !s.paused; },
   configure(s,options) { Object.assign(s.settings, options); },

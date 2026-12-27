@@ -30,7 +30,7 @@ function setup(...items) {
   return s;
 }
 function workshop(type) {
-  const s=setup('factory','wheat',type);
+  const s=setup('factory','wheat',...(type==='butcher'?['ranch','pigsty']:[]),type);
   const house=s.factory.machines[0].id;
   installMachine(s,{id:house,plot:0});
   return {s,house};

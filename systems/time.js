@@ -1,3 +1,4 @@
+import { runFactory } from './autopilot.js';
 import { serveTerminals } from './checkout.js';
 import { autoRefill } from './retail.js';
 import { refreshContracts } from './contracts.js';
@@ -84,6 +85,7 @@ export function nextDay(s) {
   advanceAging(s);
   deliver(s);
   prepareFarm(s);
+  runFactory(s);
   autoRefill(s,true);
   updateMarket(s);
   refreshContracts(s);

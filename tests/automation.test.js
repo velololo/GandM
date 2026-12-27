@@ -320,8 +320,9 @@ test('one plot, one pig, cold stock and machine time cannot be promised twice',(
   for(const b of s.beds.slice(1)) Object.assign(b,{tilled:true,crop:'carrot'});
   assert.ok(!possible(s,[line('radish',6),line('lettuce',4)],1));
   assert.ok(possible(s,[line('radish',6)],1));
+  house(s,'pigsty');
   for(const id of ['factory','butcher']) upgrade(s,{id});
-  house(s,'pigsty');admit(s,'pig',190);
+  admit(s,'pig',190);
   Object.assign(s.ranch.animals[0],{growth:800,weight:98});
   assert.ok(!possible(s,[line('pork',1)]));
   s.factory.plots[0]=s.factory.machines[0].id;
@@ -516,9 +517,9 @@ test('a live 0.5.0 shop, mill, compost, pending goat and wholesale reserve migra
 
 test('fresh offal due with a later harvest needs a full ration before tomorrow’s processing',()=>{
   const s=farm();
+  house(s,'pigsty');
   for(const id of ['factory','butcher']) upgrade(s,{id});
   s.factory.plots[0]=s.factory.machines[0].id;
-  house(s,'pigsty');
   admit(s,'pig',190);
   Object.assign(s.ranch.animals[0],{growth:800,weight:98});
   const combined=[line('offal',3),line('carrot',8)];

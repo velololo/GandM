@@ -1,3 +1,4 @@
+import { validRule } from './autopilot.js';
 import { areas, routeProducts } from './management.js';
 import { resources, groups, validTarget } from './restock.js';
 import { unlocked } from './farming.js';
@@ -384,6 +385,10 @@ function checkPack(id,l) {
 }
 function checkFactory(s,unique) {
   const f=s.factory;
+  if(f.reserves!==undefined) {
+    verify(map(f.reserves));
+    for(const [item,q] of Object.entries(f.reserves)) verify(known(products,item) && positive(q) && q<=999999);
+  }
   verify(bounded(f.camera.zoom,1,2.6) && bounded(f.camera.x,0,1e7) && bounded(f.camera.y,0,1e7));
   verify(list(f.plots) && f.plots.length===factoryLand.plots+factoryLand.extra*s.levels.factoryLand &&
     list(f.machines,limits.machines) && list(f.batches));
@@ -392,6 +397,10 @@ function checkFactory(s,unique) {
   for(const m of f.machines) {
     unique(m.id);
     verify(known(machines,m.type) && nat(m.level) && !!machineLevel(m));
+    if(m.rules!==undefined) {
+      verify(map(m.rules));
+      for(const [key,r] of Object.entries(m.rules)) verify(String(Number(key))===key && validRule(s,m,Number(key),r));
+    }
   }
   for(const id of Object.keys(machines)) verify(f.machines.filter(m=>m.type===id).length===s.levels[id]);
   const ids=f.plots.filter(id=>id!==null);
@@ -399,6 +408,7 @@ function checkFactory(s,unique) {
   const slots=new Set();
   for(const b of f.batches) {
     unique(b.id);
+    verify(b.autoTo===undefined || b.autoTo==="store" || (b.autoTo==="cold" && s.gear.coldRoom));
     const m=machine(s,b.house),key=b.house+':'+b.slot;
     const r=recipes[b.recipe], aging=b.agingStart!==undefined;
     const origin=aging?machine(s,b.origin):null;

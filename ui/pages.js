@@ -1,3 +1,4 @@
+import { technology } from './technology.js';
 import { ripe } from '../systems/farming.js';
 import { fruitReady } from '../systems/orchard.js';
 import { lineCount } from '../data/factory.js';
@@ -110,15 +111,15 @@ export function procurement(s,ui) {
     `aria-pressed="${id===ui.category}"`)).join('');
   const ids=visible.filter(id=>categoryOf(id)===ui.category);
   ids.sort((a,b)=>(rank[a]??Infinity)-(rank[b]??Infinity));
-  const goods=ids.map(id=>itemRow(s,id)).join('')||'<small>Всё приобретено</small>';
+  const goods=ui.category==='factory'?technology(s):ids.map(id=>itemRow(s,id)).join('')||'<small>Всё приобретено</small>';
   const orders=s.orders.map(o=>row(picture(catalogue[o.item])+catalogue[o.item].name+' × '+o.quantity,rub(o.quantity*o.unit))).join('');
   const aid=needsAid(s)?btn('aid',icon('seeds')+'Получить бесплатные семена','primary'):'';
   return panel('truck',`<div class="catalog-nav">
       <div class="groups" role="group" aria-label="Категории">${groupsBar}</div>
       <div class="subgroups" role="group" aria-label="${active.name}">${tabs}</div>
-      <label class="show-bought"><input type="checkbox" id="showBought" ${ui.showBought?'checked':''}> Показать приобретённое</label>
+      <label class="show-bought" ${ui.category==='factory'?'style="display:none"':''}><input type="checkbox" id="showBought" ${ui.showBought?'checked':''}> Показать приобретённое</label>
     </div>${aid}
-    <div class="card goods"><h2>${supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge && !s.gear.bulkCooler && !s.gear.industrialFridge && !s.gear.coldIsland?
+    <div class="card goods"><h2>${ui.category==='factory'?'Дерево производства':supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge && !s.gear.bulkCooler && !s.gear.industrialFridge && !s.gear.coldIsland?
       '<p class="warn">До покупки хлева учтите, что для продажи молока понадобится холодильная витрина или закрытый холодильник.</p>':''}${goods}</div>
     ${orders?card('В пути · день '+(s.day+1),orders):''}
     <div class="cart-bar">${btn('review',icon('basket')+'Корзина · '+rub(cartTotal(s)),'primary',disabled(!cartTotal(s)))}</div>`,
@@ -208,7 +209,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.8.0</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.9.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`
