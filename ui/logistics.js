@@ -72,7 +72,7 @@ export function distribution(s,ui) {
 }
 export function rules(s,reserveId) {
   const r=s.retail,items=goods(s),selected=reserveId??items[0]?.id;
-  return modal('Правила выкладки',(s.gear.autoStock?toggle('enabled','Автовыкладка',r.enabled):'')+
+  return modal('Правила выкладки',(s.gear.autoStock?toggle('enabled','Автовыкладка',r.enabled)+toggle('afterHarvest','Сразу после сбора',r.afterHarvest!==false):'')+
     toggle('bag','Брать из рюкзака',r.bag)+toggle('labels','Ценники и остатки в зале',r.labels)+
     `<details class="retail-options"><summary>Порядок пополнения</summary>
     <label class="pair">Брать товары <select data-retail="order">${options({fefo:'По сроку годности',store:'Сначала со склада',cold:'Сначала из камеры'},r.order)}</select></label>

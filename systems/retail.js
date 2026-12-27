@@ -24,7 +24,7 @@ export function configureRetail(s,{key,value,product,ids}) {
     return;
   }
   check(key==='order'?orders.includes(value):key==='interval'?intervals.includes(value):
-    ['labels','enabled','afterClose','bag'].includes(key) && typeof value==='boolean');
+    ['labels','enabled','afterClose','afterHarvest','bag'].includes(key) && typeof value==='boolean');
   if(key==='enabled') check(s.gear.autoStock);
   r[key]=value;
   if(key==='interval') r.countdown=Math.min(r.countdown,value);
@@ -131,6 +131,12 @@ export function autoRefill(s,prepare=false) {
   if(!s.gear.autoStock || !r.enabled || (s.phase==='closing' && !r.afterClose)) return;
   if(!prepare && --r.countdown>0) return;
   r.countdown=r.interval;
+  fillAssigned(s,prepare?Infinity:cfg.throughput);
+}
+
+// Explicit harvest and distribution passes do not reset the shop's shift timer.
+export function fillAssigned(s,budget=Infinity) {
+  if(!s.gear.autoStock || !s.retail.enabled) return;
   const rows=retailRows(s).filter(x=>x.a?.auto && x.need && x.stock);
-  s.stats.autoUnits+=allocate(s,rows,prepare?Infinity:cfg.throughput);
+  s.stats.autoUnits+=allocate(s,rows,budget);
 }

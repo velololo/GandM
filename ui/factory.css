@@ -92,3 +92,6 @@
 .auto-plan span {min-width:0}
 .auto-plan button,.tech-levels button {white-space:normal;line-height:1.3}
 .auto-plan .soft {justify-content:flex-start}
+.factory .yard-dock {gap:4px}
+.factory .yard-dock button {min-width:0;padding-inline:5px;font-size:clamp(11px,3cqw,16px);white-space:normal;line-height:1.15}
+.auto-plan [data-include] {width:20px;height:20px}

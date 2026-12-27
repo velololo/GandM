@@ -1,4 +1,5 @@
-import { configureLine, setReserve, runFactory } from './autopilot.js';
+import { distributeStock, includeRecipe } from './distribution.js';
+import { configureLine, setReserve, factoryMode, runFactory } from './autopilot.js';
 import { management, assignZone, showAssignments, route, cultivate, collectBulk, storeBuilding, movePlot } from './management.js';
 import { planStock, payPlan } from './restock.js';
 import { selectZone } from './zones.js';
@@ -28,7 +29,7 @@ import { tend } from './orchard.js';
 import { calendar } from './calendar.js';
 import { advertise, promote } from './promotions.js';
 
-import { retailState, refill, configureRetail } from './retail.js';
+import { retailState, refill, configureRetail, fillAssigned } from './retail.js';
 import { toggleTerminal } from './terminals.js';
 import { dispose } from './removal.js';
 
@@ -54,7 +55,7 @@ export function createGame(seed = Math.floor(Math.random()*2**32)) {
   return s;
 }
 
-export const commands = {configureLine, setReserve, runFactory, refill, configureRetail, toggleTerminal, dispose, setShift, advertise, promote, selectZone, assignZone, showAssignments, route, cultivate, collectBulk, storeBuilding, movePlot, planStock, payPlan, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
+export const commands = {distributeStock, includeRecipe, configureLine, setReserve, factoryMode, runFactory, refill, configureRetail, toggleTerminal, dispose, setShift, advertise, promote, selectZone, assignZone, showAssignments, route, cultivate, collectBulk, storeBuilding, movePlot, planStock, payPlan, expandMachine, startLines, collectLines, transferStock, contract, installMachine, startJob, collectJob, unpack, expandHouse, build, toggleFeed, care, processBatch, farm, tend, move, stock, assign, place, dismantle, setPrice, upgrade, order, aid, editCart, purchaseCart,
   open, close, nextDay, scan, change, pay, scrub,
   pause(s) { s.paused = !s.paused; },
   configure(s,options) { Object.assign(s.settings, options); },
@@ -86,6 +87,16 @@ export class Game {
     // Commit a command only after all of its changes have succeeded.
     const copy = workingCopy(this.state,action,params);
     const message = commands[action](copy,params);
+    const basket=(action==='farm'||action==='tend') && params.tool==='basket';
+    const collected=basket || ['collectBulk','collectJob','collectLines'].includes(action) ||
+      (action==='care' && ['milk','gather'].includes(params.tool) && message);
+    if(collected && copy.gear.autoStock && copy.retail.enabled && copy.retail.afterHarvest!==false) {
+      // The fast single-plot transaction normally shares untouched inventories.
+      if(basket) {
+        for(const k of ['bag','cold','store','fixtures','retail']) if(copy[k]===this.state[k]) copy[k]=structuredClone(copy[k]);
+      }
+      fillAssigned(copy);
+    }
     this.state = copy;
     return message;
   }

@@ -385,6 +385,11 @@ function checkPack(id,l) {
 }
 function checkFactory(s,unique) {
   const f=s.factory;
+  verify(f.mode===undefined || ['auto','button'].includes(f.mode));
+  if(f.excluded!==undefined) {
+    verify(map(f.excluded));
+    for(const [id,value] of Object.entries(f.excluded)) verify(known(recipes,id) && !['meat','compost'].includes(id) && value===true);
+  }
   if(f.reserves!==undefined) {
     verify(map(f.reserves));
     for(const [item,q] of Object.entries(f.reserves)) verify(known(products,item) && positive(q) && q<=999999);
@@ -493,7 +498,7 @@ function checkContracts(s,unique,inventory) {
 
 function checkRetail(s,unique) {
   const r=s.retail;
-  verify(map(r) && map(r.plans) && map(r.minimum) && map(r.cursors) &&
+  verify(map(r) && (r.afterHarvest===undefined || bool(r.afterHarvest)) && map(r.plans) && map(r.minimum) && map(r.cursors) &&
     [r.enabled,r.afterClose,r.labels,r.bag].every(bool) && (!r.enabled || s.gear.autoStock) &&
     intervals.includes(r.interval) && orders.includes(r.order) && nat(r.countdown) &&
     r.countdown<=r.interval && nat(r.last));

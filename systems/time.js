@@ -86,7 +86,6 @@ export function nextDay(s) {
   deliver(s);
   prepareFarm(s);
   runFactory(s);
-  autoRefill(s,true);
   updateMarket(s);
   refreshContracts(s);
   const ready = s.beds.filter(ripe).length;

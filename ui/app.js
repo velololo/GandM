@@ -1,4 +1,4 @@
-import { dashboard, lineList, editLine } from './autopilot.js';
+import { recipeFilter, dashboard, lineList, editLine } from './autopilot.js';
 import { machineLevels, focusNode, mountMap, milestone } from './technology.js';
 import { distribution, distributionList, sectionPlan, rules, lanes, laneList, unused, disposal, selectionRows } from './logistics.js';
 import { retailRows } from '../systems/retail.js';
@@ -456,6 +456,15 @@ async function action(key) {
     case 'autoBoard': return show(dashboard(s));
     case 'autoMachine': return show(lineList(s,id));
     case 'editAuto': return show(editLine(s,id,Number(b)));
+    case 'factoryMode':
+      apply('factoryMode',{mode:a});
+      render(true);
+      return show(dashboard(game.state));
+    case 'recipeFilter': return show(recipeFilter(s));
+    case 'distributeStock':
+      apply('distributeStock');
+      back();
+      return render(true);
     case 'runAuto':
       apply('runFactory');
       render(true);
@@ -1001,6 +1010,10 @@ document.addEventListener('change',async e=>{
       return show(distribution(game.state,ui));
     }
     if(el.id==='mapJump' && el.value) {focusNode(el.value);el.value='';return;}
+    if(el.dataset.include) {
+      apply('includeRecipe',{recipe:el.dataset.include,enabled:el.checked},0);
+      return;
+    }
     if(el.id==='autoStock') {$('#autoMinimum').value=game.state.factory.reserves?.[el.value]??0;return;}
     if(el.id==='reserveSku') {$('#minimum').value=game.state.retail.minimum[el.value]??0;return;}
     if(el.dataset.retail) {

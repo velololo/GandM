@@ -1,3 +1,4 @@
+import { autoRefill } from './retail.js';
 import { recipes, lineCount, machineLevel } from '../data/factory.js';
 import { products, plant, productAvailable, volume } from '../data/products.js';
 import { machine, planLines, startJob, collectJob } from './factory.js';
@@ -75,6 +76,11 @@ export function forecastLine(s,m,slot,r) {
     return {job:plan.jobs[0],status:plan.reason||'Готово к запуску · '+plan.expense+' ₽'};
   } catch(e) {return {status:e.message};}
 }
+export function factoryMode(s,{mode}) {
+  check(['auto','button'].includes(mode));
+  s.factory.mode=mode;
+  return mode==='button'?'Утренний запуск отключён':'Утренний запуск включён';
+}
 export function runFactory(s) {
   let started=0,taken=0,blocked=0;
   function unload(b) {
@@ -85,7 +91,8 @@ export function runFactory(s) {
     taken++;
   }
   for(const b of [...s.factory.batches]) unload(b);
-  for(const house of s.factory.plots) {
+  autoRefill(s,true);
+  if(s.factory.mode!=='button') for(const house of s.factory.plots) {
     if(!house) continue;
     const m=machine(s,house);
     for(const [key,r] of Object.entries(m.rules??{})) {
