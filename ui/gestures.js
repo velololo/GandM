@@ -64,6 +64,8 @@ export function gestures(screen,{data,run,work,clean,finish,report,movePreview})
     const scene=target.matches('.viewport');
     const p=[e.clientX,e.clientY];
     pointers.set(e.pointerId,p);
+    // Pointer capture cancels native focus. Activate the game frame on the first gesture.
+    if(!document.hasFocus()) screen.focus({preventScroll:true});
     screen.setPointerCapture(e.pointerId);
     e.preventDefault();
     if(pointers.size>1) {

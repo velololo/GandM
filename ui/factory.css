@@ -52,6 +52,7 @@
 }
 @container(max-width:370px) {
   .territory {min-width:34px}
+  .territory:first-child {letter-spacing:-.3px}
   .scene-hud:has(.territories) .view-controls>.control {width:27px}
   .scene-hud:has(.territories) .pan {width:29px}
 }

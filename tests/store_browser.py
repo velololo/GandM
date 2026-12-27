@@ -35,7 +35,7 @@ def load(page):
     page.evaluate("s=>localStorage.setItem('raptor.gandm.save',JSON.stringify(s))",LEGACY)
     page.reload()
     tap(page,'go:shop')
-    assert state(page)['version']==15
+    assert state(page)['version']==16
 
 
 def controls(page):
@@ -179,7 +179,7 @@ def exchange(page,session):
     tap(page,'tool:rebuild')
     tap(page,'position:5')
     tap(page,'removeFixture')
-    assert '8 мест' in page.locator('dialog').inner_text()
+    assert 'занято мест 8' in page.locator('dialog').inner_text()
     tap(page,'dismantle:17:store')
     assert state(page)['fixtures'][4]['cell'] is None
     tap(page,'tool:shelf')

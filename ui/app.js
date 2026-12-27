@@ -87,7 +87,15 @@ function report(error) {
     p.scrollIntoView({block:'nearest'});
   } else toast(error.message,true);
 }
+// Stop even a short checkout tone immediately, without replaying it on return.
+const tones=new Set();
+function silence() {
+  for(const tone of tones) tone.disconnect();
+  tones.clear();
+}
+window.addEventListener('blur',silence);
 function beep(hz=480) {
+  if(stopped || document.hidden || !document.hasFocus()) return;
   if (!game.state.settings.volume || !window.AudioContext) return;
   try {
     sound??=new AudioContext();
@@ -97,6 +105,8 @@ function beep(hz=480) {
     gain.gain.setValueAtTime(game.state.settings.volume*0.12,sound.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.0001,sound.currentTime+0.13);
     osc.connect(gain).connect(sound.destination);
+    tones.add(osc);
+    osc.onended=()=>tones.delete(osc);
     osc.start();
     osc.stop(sound.currentTime+0.14);
   } catch { /* The game also works when audio is unavailable. */ }
@@ -991,6 +1001,10 @@ document.addEventListener('click',e=>{
   if (e.detail && button.closest('.viewport,.item,.belt-tap,.supply,.pick,.compartment')) return;
   run(button.dataset.action);
 });
+// All game drags use pointer events. Native image dragging interrupts them.
+for(const type of ['contextmenu','dragstart']) {
+  document.addEventListener(type,event=>event.preventDefault());
+}
 document.addEventListener('keydown',e=>{
   if(!dialog.open && e.key==='Escape' && $('.map-full')) return run('mapFull');
   if(!dialog.open && e.key==='Escape' && ui.mode) return run(ui.origin==null?'finishMode':'deselect');
@@ -1087,6 +1101,7 @@ function freeze(hidden) {
   stopped=hidden;
   lastTick=performance.now();
   if(hidden) {
+    silence();
     cancelGestures();
     clearInterval(timer);
     timer=undefined;

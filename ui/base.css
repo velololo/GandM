@@ -11,6 +11,9 @@
 }
 * { box-sizing:border-box; }
 :root {
+  overflow:hidden;
+  overscroll-behavior:none;
+  -webkit-touch-callout:none;
   --scale:1;
   font:700 calc(16px * var(--scale))/1.35 Nunito,system-ui,sans-serif;
   --sidebar:clamp(210px,16.3vw,265px);
@@ -40,6 +43,7 @@ body {
   -webkit-user-select:none;
   overscroll-behavior:none;
 }
+img,svg {-webkit-user-drag:none}
 body[data-theme=dark] {
   --paper:#322c29;
   --light:#423931;
@@ -225,13 +229,25 @@ nav button .symbol {margin-left:auto;width:1em;stroke-width:3}
   #hud .control {width:39px;height:40px}
   .balance,.numbers span:nth-child(3){padding-right:7px}
 }
+/* Leave space for seven-digit balances, long shifts and the host exit control. */
+@media (pointer:fine), (min-width:1001px) and (min-height:621px) {
+  #game {max-width:200vh;max-width:200dvh;margin-inline:auto}
+}
+@media(min-width:1001px) and (min-height:621px) {
+  #hud {gap:8px;font-size:clamp(14px,1.18vw,21px)}
+  #hud .shift button:not(.control) {font-size:clamp(14px,1.12vw,20px);padding-inline:.75em}
+  nav button {gap:.5em;padding-inline:4%}
+}
+@media(min-width:1001px) and (max-width:1180px) and (min-height:621px) {
+  #hud .status,#hud .shift button:not(.control) .symbol {display:none}
+}
 @media(max-width:1000px),(max-height:620px) {
   :root {font-size:calc(14px * var(--scale))}
   #game {grid-template-areas:'hud' 'screen' 'side';grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr) 62px}
   #sidebar {border-right:none;border-top:2px solid var(--rim);justify-content:center;overflow:hidden}
   .side-base,.brand,nav button .symbol,nav :is(button:nth-child(5),button:nth-child(8))::before {display:none}
   nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:3px}
-  nav button {flex-direction:column;justify-content:center;height:52px;font-size:clamp(11px, .84rem, 14px);gap:1px;padding:1px;min-width:0}
+  nav button {flex-direction:column;justify-content:center;height:52px;font-size:clamp(10px,min(.84rem,3.15vw),14px);gap:1px;padding:1px;min-width:0}
   nav button .pixel {width:28px;height:28px}
   nav button:nth-child(5) {margin:0}
   .badge {position:absolute;top:1px;right:1px}
@@ -276,6 +292,8 @@ nav button .symbol {margin-left:auto;width:1em;stroke-width:3}
   #hud .shift button {min-height:34px;height:34px}
 }
 @media(max-width:355px) {
+  #hud .numbers {gap:2px}
+  #hud .numbers .balance .pixel {display:none}
   #hud .shift [data-action=news],#hud .numbers span:nth-child(3) .pixel {display:none}
   nav button {font-size:10px}
 }

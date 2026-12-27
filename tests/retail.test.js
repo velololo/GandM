@@ -391,7 +391,7 @@ test('register accepts item and belt taps without a scene camera',async t=>{
   const ui={page:'register',areas:{}};
   const handlers={};
   const screen={addEventListener:(key,fn)=>handlers[key]=fn,setPointerCapture(){},classList:{remove(){}}};
-  globalThis.document={querySelector:()=>null,querySelectorAll:()=>[],elementFromPoint:()=>null};
+  globalThis.document={hasFocus:()=>true,querySelector:()=>null,querySelectorAll:()=>[],elementFromPoint:()=>null};
   globalThis.cancelAnimationFrame=()=>{};
   t.after(()=>{delete globalThis.document;delete globalThis.cancelAnimationFrame;});
   gestures(screen,{data:()=>({ui,state}),finish(){},report:e=>{throw e;},run:key=>{
