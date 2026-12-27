@@ -29,7 +29,7 @@ export function sourceSummary(s,line) {
   };
   for(const key of inventories) add(key,s[key]);
   for(const f of s.fixtures) if(f.cell!==null) for(const p of f.sections) add(p.id,p.lots);
-  return {list:stock.sort((a,b)=>b.age-a.age),rejected};
+  return {list:stock.sort((a,b)=>Number(typeof a.from==='number')-Number(typeof b.from==='number')||b.age-a.age),rejected};
 }
 const feasible=(s,p,lines)=>schedule(s,p,{lines,lots:[],due:s.day+cfg.leadDays});
 export function contractGoods(s,plan=commitments(s)) {
@@ -116,7 +116,7 @@ export function reviewLegacy(s) {
     else plan=next;
   }
 }
-export function contract(s,{id,action,from,lot,quantity,to,confirm}) {
+export function contract(s,{id,action,from,lot,quantity,to,confirm,includeDisplays=false}) {
   const order=findContract(s,id);
   check(order,'Заказ уже закрыт');
   if(action==='accept') {
@@ -150,6 +150,7 @@ export function contract(s,{id,action,from,lot,quantity,to,confirm}) {
   }
   if(action==='prepare') {
     for(const line of order.lines) for(const source of sources(s,line)) {
+      if(!includeDisplays && typeof source.from==='number') continue;
       const count=Math.min(missing(order,line),source.quantity);
       if(!count) break;
       contract(s,{id,action:'reserve',...source,quantity:count});

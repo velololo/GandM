@@ -90,17 +90,17 @@ export const recipes={
 
 // Primary glass is consumed during cooking. Outer cartons belong to pack().
 export const preserves=[
-  ['strawberryJam','Клубничное варенье','berry',189],
-  ['raspberryJam','Малиновое варенье','raspberry',109],
-  ['currantJam','Смородиновое варенье','currant',104],
-  ['blueberryJam','Черничное варенье','blueberry',130],
-  ['appleJam','Яблочный джем','apple',82],
-  ['pearJam','Грушевый джем','pear',96],
-  ['plumJam','Сливовый джем','plum',99],
-  ['cherryJam','Вишнёвый джем','cherry',102],
-  ['peachJam','Персиковый джем','peach',146],
-  ['apricotJam','Абрикосовый джем','apricot',121],
-  ['pumpkinJam','Тыквенный джем','pumpkin',345],
+  ['strawberryJam','Клубничное варенье','berry',234],
+  ['raspberryJam','Малиновое варенье','raspberry',133],
+  ['currantJam','Смородиновое варенье','currant',131],
+  ['blueberryJam','Черничное варенье','blueberry',168],
+  ['appleJam','Яблочный джем','apple',96],
+  ['pearJam','Грушевый джем','pear',117],
+  ['plumJam','Сливовый джем','plum',120],
+  ['cherryJam','Вишнёвый джем','cherry',123],
+  ['peachJam','Персиковый джем','peach',181],
+  ['apricotJam','Абрикосовый джем','apricot',149],
+  ['pumpkinJam','Тыквенный джем','pumpkin',452],
 ];
 for(const [id,name,fruit] of preserves) {
   recipes[id]={id,name,machine:'cannery',requires:'cannery',days:1,expense:15,
@@ -122,7 +122,7 @@ export const foodGoods=[
   ['sunflowerOil','Подсолнечное масло','oil',62,60,1.12,'oilPress',['sunflower']],
   ['roastedSeeds','Семечки','pasta',24,35,.95,'oilPress',['sunflower']],
   ['stew','Тушёнка','preserve',108,60,1.1,'cannery',['butcher']],
-  ['ketchup','Кетчуп','preserve',125,45,1.18,'cannery',['tomato','sugarBeet','sugarPlant']],
+  ['ketchup','Кетчуп','preserve',147,45,1.18,'cannery',['tomato','sugarBeet','sugarPlant']],
   ['mayonnaise','Майонез','preserve',120,20,1.2,'cannery',['coop','sunflower','oilPress']],
   // Keep the original machine and apple IDs for existing lines, stock and orders.
   ['cider','Яблочный сок','drink',70,40,.85,'ciderWorks',['orchard']],
@@ -133,8 +133,8 @@ export const foodGoods=[
   ['orangeSoda','Апельсиновая газировка','drink',159,60,1.25,'ciderWorks',['tree-orange','sugarBeet','sugarPlant']],
   ['cutlets','Котлеты','meat',72,5,1.08,'mealsWorks',['butcher','mill','coop']],
   ['dumplings','Пельмени','meat',58,7,1.22,'mealsWorks',['butcher','mill','coop']],
-  ['pasta','Макароны','pasta',32,60,1.65,'pastaWorks',['mill']],
-  ['eggNoodles','Яичная лапша','pasta',45,45,1.35,'pastaWorks',['mill','coop']],
+  ['pasta','Макароны','pasta',25,60,1.65,'pastaWorks',['mill']],
+  ['eggNoodles','Яичная лапша','pasta',33,45,1.35,'pastaWorks',['mill','coop']],
   ['meringue','Безе','bakery',110,21,1.55,'bakery',sweet],
   ['loaf','Пшеничный хлеб','bakery',36,4,1.85,'bakery',['mill','wheat']],
   ['spongeCake','Бисквит','bakery',95,6,1.45,'bakery',[...sweet,'mill','wheat']],

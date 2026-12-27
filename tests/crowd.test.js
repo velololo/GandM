@@ -8,10 +8,10 @@ import {put} from '../systems/inventory.js';
 import {registerGoods} from '../systems/market.js';
 import {nextID} from '../systems/utils.js';
 
-// Synthetic peak load. Expected totals come from the same shift in 0.13.2.
+// Synthetic peak load. Clear day with the reputation and complaint rules of 0.14.
 test('fair day with 80 simultaneous visitors, 34 displays and 20 self-checkouts',()=>{
  const s=createGame(123);
- Object.assign(s,{day:133,columns:18,rows:14,fixtures:[]});
+ Object.assign(s,{day:133,rating:4.5,columns:18,rows:14,fixtures:[]});
  s.settings.speed=3;
  Object.assign(s.gear,{robot:1,autoStock:1,pallet:50,kiosk:20});
  Object.assign(s.retail,{enabled:true,interval:3});
@@ -35,11 +35,12 @@ test('fair day with 80 simultaneous visitors, 34 displays and 20 self-checkouts'
    assert.equal(new Set(ids).size,ids.length);
    for(const id of ids) assert.ok(s.customers.some(c=>c.id===id));
  }
- assert.equal(steps,231);
+ assert.equal(steps,236);
  assert.equal(s.customers.length,0);
- assert.equal(s.stats.visitors,239);
- assert.equal(s.stats.selfServed,236);
- assert.equal(s.stats.revenue,6517000);
+ assert.equal(s.stats.visitors,234);
+ assert.equal(s.stats.selfServed,227);
+ assert.equal(s.stats.revenue,6192000);
+ assert.equal(s.stats.complaints,89);
  assert.ok(s.terminals.every(t=>!t.line.length));
  assert.ok(s.fixtures.every(f=>f.sections.every(p=>p.lots.every(l=>l.reserved===0))));
 });

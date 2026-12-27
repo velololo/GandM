@@ -191,7 +191,7 @@ test('schema 13 sauce migration preserves old market and progress',()=>{
   }
   const old=structuredClone(s),n=reload(s);
   assert.equal(n.version,16);
-  assert.equal(n.market.goods.ketchup.price,125);
+  assert.equal(n.market.goods.ketchup.price,products.ketchup.price);
   assert.equal(n.market.goods.mayonnaise.price,120);
   for(const id of Object.keys(old.market.goods)) assert.deepEqual(n.market.goods[id],old.market.goods[id]);
   for(const key of ['cash','day','factory','fixtures','store','bag','rng']) assert.deepEqual(n[key],old[key]);

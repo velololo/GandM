@@ -1,3 +1,4 @@
+import { weather } from '../systems/weather.js';
 import { modeBar } from './management.js';
 import { escape } from './common.js';
 import { workshops, productionFloor, machineBar } from './factory.js';
@@ -59,7 +60,7 @@ export function hud(s,ui,n=queue(s).length) {
   const day=btn('end',icon('moon')+(closing?'Следующий день':'Завершить день'),'night',disabled(open||s.customers.length));
   return `<div class="numbers">
     <strong class="balance" title="Баланс">${icon('coin')}${rub(s.cash)}</strong>
-    <span>${icon('sun')}День ${s.day}</span>
+    <span>${weather(s.day).mud===1?icon('sun'):weather(s.day).name.split(' ')[0]}День ${s.day}</span>
     <span class="game-clock">${icon('clock')}${clock(s)}</span>
     <span class="rep">${icon('star')}${s.rating.toFixed(1).replace('.',',')}</span>
     ${btn('go:register',icon('people')+n,'people '+(n?'waiting':''),'title="В очереди"')}

@@ -1,3 +1,4 @@
+import { weather } from './weather.js';
 import { eventAt, category } from './calendar.js';
 import { offer } from './promotions.js';
 import { baseId, units } from '../data/products.js';
@@ -38,7 +39,7 @@ export function traffic(s,day=s.day) {
     }
   }
   const total=loose+packed;
-  if(!total) return .8;
+  if(!total) return .8*weather(day).flow;
   const depth=Math.log1p(total/35);
   // Only the part of the floor supported by stocked bays contributes.
   const area=Math.min(width*height,shelves.length*4);
@@ -46,12 +47,12 @@ export function traffic(s,day=s.day) {
   const strength=Math.min(1,depth/2);
   const pull=1+depth*.84+Math.log1p(packed/45)*.8+
     strength*(cfg.variety*(ids.size-1)+floor*cfg.expansion);
-  const reputation=1+(s.rating-4)*.13;
+  const reputation=1+(s.rating-4)*(s.rating<4 ? .22 : .13);
   const crowd=1-.08*Math.min(1,Math.max(0,s.customers.filter(c=>c.ticket).length-2)/10);
   const campaign=day===s.day && s.stats.advertising?1.25:1;
   const festival=1+((event?.flow??1)-1)*(.25+.75*strength);
   const weekday=[1,1.04,.97,1,.96,1.08,1.12][(day-1)%7];
-  return pull*reputation*crowd*festival*weekday*campaign*
+  return weather(day).flow*pull*reputation*crowd*festival*weekday*campaign*
     (1+Math.min(.36,promoted/total*1.1))*clamp(.65+.35*popularity/total,.65,1.25);
 }
 export function estimate(s,day) {

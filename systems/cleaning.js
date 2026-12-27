@@ -1,3 +1,4 @@
+import { weather } from './weather.js';
 import { visitors, cleaning, automation } from '../data/balance.js';
 import { check, sum, rand, pick, nextID } from './utils.js';
 import { point, dirtCell, blocked, navigation, entrance, route } from './shop.js';
@@ -17,7 +18,7 @@ export function makeStain(s,type,x,y,fraction=1) {
 export const cleanliness=s=>Math.max(0,Math.round(100-100*
   sum(s.dirt,d=>sum(d.parts,x=>x)/d.parts.length)/visitors.dirtLimit));
 export function soil(s,cell) {
-  if(s.dirt.length>=visitors.dirtLimit || (s.dirt.length && rand(s)>visitors.dirtChance)) return;
+  if(s.dirt.length>=visitors.dirtLimit || (s.dirt.length && rand(s)>visitors.dirtChance*weather(s.day).mud)) return;
   const [x,y]=point(s,cell).map(v=>v+(rand(s)-.5)*.4);
   if(s.dirt.some(d=>Math.hypot(d.x-x,d.y-y)<.48)) return;
   s.dirt.push(makeStain(s,pick(s,Object.keys(stains)),x,y));

@@ -1,3 +1,4 @@
+import { weather } from '../systems/weather.js';
 import { time } from '../data/balance.js';
 import { categoryNames, monthDays } from '../data/events.js';
 import { products, units, productAvailable } from '../data/products.js';
@@ -30,7 +31,7 @@ export function calendarView(s,day=s.day) {
     'Месяц '+month+btn('calendar:'+(start+monthDays),'›','soft')+btn('calendar','Сегодня','soft')+'</div>'+
     '<div class="month">'+cells.join('')+'</div>'+
     '<h3>'+(e?.day??date)+' · '+title+'</h3>'+
-    row('Длительность',(e?.days??1)+' дн.')+row('Посетители при текущей выкладке','≈ '+estimate(s,day))+
+    row('Погода',weather(day).name)+(weather(day).mud>1?'<p>Больше грязи в зале. Поток покупателей −'+Math.round(100*(1-weather(day).flow))+'%</p>':'')+row('Длительность',(e?.days??1)+' дн.')+row('Посетители при текущей выкладке','≈ '+estimate(s,day))+
     (e?'<p>'+escape(e.note)+'</p><strong>'+(categories||'Весь доступный ассортимент')+'</strong>':'')+
     '<h3>Ближайшие события</h3>'+upcoming.map(({a,d})=>btn('calendar:'+d,
       icon('festival')+escape(a.name)+' · '+(d<=s.day?'сегодня':'через '+(d-s.day)+' дн.'),'soft')).join('')+

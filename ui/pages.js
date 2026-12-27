@@ -167,7 +167,7 @@ export function summary(e) {
     row('Автовыкладка',e.autoUnits+' шт.')+row('Не хватило на складе',e.stockMiss+' шт.')+'</details>'+
     row('Ошибки сдачи',money(e.changeError))+row('Чистая прибыль',money(profit(e)))+
     `<div class="total">${row('Изменение баланса',money(cashFlow(e)))}</div>`+
-    row('Посетители',e.visitors)+row('Обслужено',e.served)+row('Ушли без покупки',e.lost);
+    row('Жалобы на грязь',e.complaints??0)+row('Продано излишков, шт.',e.surplus??0)+row('Посетители',e.visitors)+row('Обслужено',e.served)+row('Ушли без покупки',e.lost);
 }
 export function breakdown(e) {
   const lost=Object.values(e.missed);
@@ -203,7 +203,7 @@ export function statistics(s) {
   const history=s.history.slice().reverse().map(e=>
     `<details><summary>День ${e.day} · прибыль ${money(profit(e))}</summary>${summary(e)}${breakdown(e)}</details>`).join('');
   return panel('stats',`<div class="columns">
-    ${card('Престиж · '+(s.prestige??0),btn('milestone',won(s)?'🏆 Первый миллион · Игра пройдена':'Первый миллион · '+rub(s.turnover)+' / '+rub(goal),'soft'))}
+    ${card('Престиж · '+(s.prestige??0),btn('prestigeInfo',won(s)?'🏆 Первый миллион · Игра пройдена':'Первый миллион · '+rub(s.turnover)+' / '+rub(goal),'soft'))}
     ${card('День '+s.day,summary(s.stats)+'<small>Операционные покупки входят в себестоимость при продаже или списании.</small>')}
     ${s.levels.orchard?card(icon('orchard')+' Сад за всё время',
       row('Деревья',s.orchard.filter(p=>p.tree).length+' / '+s.orchard.length)+
@@ -229,7 +229,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.13.3</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.14.0</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`

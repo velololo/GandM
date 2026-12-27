@@ -1,3 +1,4 @@
+import { weather } from './weather.js';
 import { laneOf, enqueue, rebalance } from './terminals.js';
 import { stockIndex, supply } from './retail.js';
 import { offer } from './promotions.js';
@@ -117,7 +118,10 @@ export function depart(s,c,paid) {
     c.satisfaction=0;
     if(c.basket.length) log(s,'Покупатель ушёл. Товары возвращены на полку');
   }
-  const score=c.satisfaction-cfg.wait*(1-c.left/c.patience)-cfg.dirt*(1-cleanliness(s)/100);
+  const clean=cleanliness(s), complaint=clean<65;
+  s.stats.complaints=(s.stats.complaints??0)+Number(complaint);
+  if(complaint && s.stats.complaints===1) log(s,'Покупатели жалуются на грязь. Уберите зал, чтобы сохранить репутацию');
+  const score=c.satisfaction-cfg.wait*(1-c.left/c.patience)-cfg.dirt*(1-clean/100)-(complaint ? .3 : 0);
   s.rating=clamp(s.rating+(score-cfg.neutral)*cfg.reputationStep,1,5);
   Object.assign(c,{stage:'exit',ticket:0,basket:[],scanned:0,change:[],tender:0,request:null,target:null});
   if(lane && !paid) rebalance(s);
@@ -129,7 +133,7 @@ function step(s,c,goal,nav) {
     next=nav.towards(next,goal);
   if(next!=null) {
     c.cell=next;
-    if(c.cell<s.rows*s.columns && !c.tracked && (rand(s)<cfg.trackChance || c.stage==='exit')) {
+    if(c.cell<s.rows*s.columns && !c.tracked && (rand(s)<cfg.trackChance*weather(s.day).mud || c.stage==='exit')) {
       soil(s,c.cell);
       c.tracked=true;
     }

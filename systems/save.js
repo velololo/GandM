@@ -66,6 +66,7 @@ const slowestAge=Math.min(equipment.coldRoom.preservation,...Object.values(fixtu
 const validCost = n => nat(n) && n<=1e13;
 const bounded = (n,min,max) => Number.isFinite(n) && n>=min && n<=max;
 function checkLedger(stat, day) {
+  for(const k of ['surplus','complaints']) if(k in stat) verify(nat(stat[k]));
   verify(stat.day===day && stat.orchardInvestments+stat.ranchInvestments+stat.factoryInvestments<=stat.investments);
   if('legacyDemand' in stat) verify(map(stat.legacyDemand) &&
     Object.entries(stat.legacyDemand).every(([k,n])=>known(products,k) && nat(n)));

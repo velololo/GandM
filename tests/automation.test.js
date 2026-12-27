@@ -336,7 +336,7 @@ test('one plot, one pig, cold stock and machine time cannot be promised twice',(
   restore(s);
 });
 
-test('prepare collects free display and storage batches, settlement remains archived across days',()=>{
+test('prepare only collects display batches on request, settlement remains archived across days',()=>{
   const s=farm(),part=s.fixtures[0].sections[0];
   put(s,part.id,'radish',s.day,4,600);
   put(s,'store','radish',s.day,2,360);
@@ -345,6 +345,10 @@ test('prepare collects free display and storage batches, settlement remains arch
   contract(s,{id:o.id,action:'accept'});
   part.lots[0].reserved=1;
   contract(s,{id:o.id,action:'prepare'});
+  assert.equal(part.lots[0].quantity,4);
+  assert.equal(o.lots[0].quantity,2);
+  assert.ok(!complete(o));
+  contract(s,{id:o.id,action:'prepare',includeDisplays:true});
   assert.ok(complete(o));
   assert.equal(part.lots[0].reserved,1);
   assert.equal(part.lots[0].quantity,1);

@@ -1,6 +1,6 @@
 import { limits } from './scale.js';
 export const start = {
-  cash: 1200, rating: 4.5, day: 1, beds: 6, bag: 36, store: 72,
+  cash: 1200, rating: 3.5, day: 1, beds: 6, bag: 36, store: 72,
   seeds: {radish: 8, lettuce: 5, carrot: 4}, fertilizer: 3,
   columns: 5, rows: 4, shelfCells: [6],
   tools: ['hoe', 'seeds', 'water', 'feed', 'basket', 'spade'],

@@ -1,3 +1,5 @@
+import { products } from '../data/products.js';
+import { weather } from '../systems/weather.js';
 import { recipeFilter, dashboard, lineList, editLine } from './autopilot.js';
 import { machineLevels, focusNode, mountMap, milestone } from './technology.js';
 import { distribution, distributionList, sectionPlan, rules, lanes, laneList, unused, disposal, selectionRows } from './logistics.js';
@@ -14,7 +16,9 @@ import { territory } from '../systems/zones.js';
 import { saveZoneCamera, loadCameras } from './areas.js';
 import { bulkLoad, previewLines, bulkTake, machineInfo } from './factory.js';
 import { quantityPicker, quantityCosts } from './pages.js';
-import { board, dispatchArea } from './contracts.js';
+import { achievements } from '../systems/achievements.js';
+import { surplus } from '../systems/surplus.js';
+import { board, dispatchArea, surplusBoard } from './contracts.js';
 import { findContract, missing, amount } from '../systems/contracts.js';
 import { machine } from '../systems/factory.js';
 import { adjustLines } from './factory.js';
@@ -584,6 +588,26 @@ async function action(key) {
     case 'promote':
       return commit('promote',{id:ui.part,product:a,percent:b?0:$('#salePercent').valueAsNumber,
         days:Number($('#promoDays').value),all:!!$('#promoAll')?.checked});
+    case 'surplus': return show(surplusBoard(s));
+    case 'surplusItem': {
+      const g=surplus(s).find(x=>x.id===a);
+      if(!g) return show(surplusBoard(s));
+      return show(modal(icon(a)+products[a].name,
+        row('На складах',g.stock)+row('Оставить минимум',g.keep)+row('Цена за единицу',rub(g.price))+
+        '<label>Сколько продать <input id="surplusQty" type="number" inputmode="numeric" min="1" max="'+g.max+'" value="'+g.max+'"></label>'+
+        btn('surplusQuote:'+a+':'+g.price,'Рассчитать','primary')+btn('surplus','Назад','soft')));
+    }
+    case 'surplusQuote': {
+      const n=Number($('#surplusQty').value),g=surplus(s).find(x=>x.id===a);
+      if(!g || g.price!==Number(b)) return show(surplusBoard(s));
+      if(!Number.isSafeInteger(n)||n<1||n>g.max) return toast('Введите количество от 1 до '+g.max);
+      return confirmBox('Продать излишки?',row(products[a].name,n)+row('Останется',g.stock-n)+row('К получению',rub(n*g.price)),
+        'sellSurplus:'+a+':'+b+':'+n,'Продать');
+    }
+    case 'sellSurplus':
+      apply('sellSurplus',{product:a,price:Number(b),quantity:Number(c)});
+      render();
+      return show(surplusBoard(game.state));
     case 'contracts': return show(board(s));
     case 'archive': return show(board(s,id));
     case 'contract': return show(dispatchArea(s,findContract(s,id)));
@@ -594,6 +618,7 @@ async function action(key) {
       render();
       return show(board(game.state));
     case 'returnAll':
+    case 'prepareShelves':
     case 'prepare':
     case 'cancel':
     case 'accept':
@@ -605,7 +630,7 @@ async function action(key) {
         const part=(s[from]??section(s,from).lots).find(l=>l.id===lot);
         const line=order.lines.find(l=>l.product===part.product);
         apply('contract',{id,lot,from,action:name,quantity:Math.min(part.quantity-part.reserved,missing(order,line))});
-      } else apply('contract',{id,action:name==='restore'?'return':name,lot,to:c});
+      } else apply('contract',{id,action:name==='restore'?'return':name==='prepareShelves'?'prepare':name,includeDisplays:name==='prepareShelves',lot,to:c});
       render();
       const current=findContract(game.state,id);
       return show(current?dispatchArea(game.state,current):board(game.state));
@@ -692,7 +717,14 @@ async function action(key) {
       if (embedded) window.parent.postMessage('gandm:close',location.origin);
       return;
     case 'background': return $('#background').click();
-    case 'milestone': return show(prestigePanel(s));
+    case 'achievements': {
+      const list=achievements(s);
+      return show(modal('Достижения · '+list.filter(x=>x.done).length+' / '+list.length,
+        '<p>За текущее прохождение. После престижа остаётся только счётчик прохождений.</p>'+
+        list.map(x=>'<section>'+row((x.done?'🏅 ':'')+x.name,Math.min(x.value,x.target)+' / '+x.target)+
+          '<small>'+x.description+'</small><progress style="width:100%" value="'+Math.min(x.value,x.target)+'" max="'+x.target+'"></progress></section>').join('')));
+    }
+    case 'prestigeInfo': return show(prestigePanel(s));
     case 'prestige': {
       check(won(s),'Сначала достигните миллиона оборота');
       if(a!=='yes') return confirmBox('Завершить прохождение?',
@@ -710,7 +742,9 @@ async function action(key) {
     case 'menu': return show(modal('Ещё',[
       broken?'<p class="warn">Автосохранение отключено. Скачайте копию через настройки.</p>':'',
       `<div class="pair"><span>${icon('star')}Репутация ${s.rating.toFixed(1)}</span><b>${s.phase==='open'?'Открыт':s.phase==='prep'?'Подготовка':'Закрытие'}</b></div>`,
-      btn('milestone',(won(s)?'🏆 ':'')+'Престиж · '+(s.prestige??0)+(won(s)?' · Игра пройдена':''),won(s)?'primary':'soft'),
+      row(weather(s.day).name,'Чистота '+cleanliness(s)+'%')+'<small>При чистоте ниже 65% покупатели жалуются. Чем ниже репутация, тем меньше посетителей.</small>',
+      btn('achievements','🏅 Достижения','soft'),
+      btn('prestigeInfo',(won(s)?'🏆 ':'')+'Престиж · '+(s.prestige??0)+(won(s)?' · Игра пройдена':''),won(s)?'primary':'soft'),
       btn('distribution',icon('shelf')+'Выкладка','soft'),btn('lanes',icon('register')+'Кассы','soft'),
       btn('go:stats',icon('stats')+'Статистика','soft'),btn('go:settings',icon('settings')+'Настройки','soft'),
       btn('news',icon('bell')+'Уведомления','soft'),btn('help',icon('help')+'Как играть','soft'),

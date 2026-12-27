@@ -1,3 +1,4 @@
+import { surplus } from '../systems/surplus.js';
 import { storeKeys, storeNames } from '../systems/storage.js';
 import { products, baseId } from '../data/products.js';
 import { missing, fresh, complete, amount, sources, sourceSummary } from '../systems/contracts.js';
@@ -35,6 +36,7 @@ export function board(s,archivePage=null) {
     btn('archive:'+(page+1),'Дальше','soft',disabled(offset+size>=closed.length))+'</div>';
   const grid=list=>'<div class="notices">'+list.map(o=>notice(s,o)).join('')+'</div>';
   return modal(icon('truck')+'Оптовые заказы',
+    btn('surplus',icon('crate')+'Продать излишки','primary')+
     (open.length?grid(open.sort((a,b)=>a.status.localeCompare(b.status))):'<p>Новые предложения появятся утром.</p>')+
     (closed.length?'<details '+(archivePage!==null?'open':'')+'><summary>Архив · '+closed.length+'</summary>'+grid(closed.slice(offset,offset+size))+pages+'</details>':''));
 }
@@ -72,13 +74,23 @@ export function dispatchArea(s,o) {
   }).join('');
   return modal(o.client+' · '+rub(amount(o)),btn('contracts','Все заказы','soft')+
     row(labels[status(o)],'Срок · день '+o.due)+o.lines.map(l=>requirement(s,o,l)).join('')+
-    (active?btn('prepare:'+o.id,'Подготовить доступное','primary',
-      disabled(!o.lines.some(l=>missing(o,l) && sources(s,l).length)))+
-      '<small>Из рюкзака, со складов и с витрин. Резерв покупателей сохраняется.</small>':'')+
+    (active?btn('prepare:'+o.id,'Собрать из рюкзака и со складов','primary',
+      disabled(!o.lines.some(l=>missing(o,l) && sources(s,l).some(x=>typeof x.from!=='number'))))+
+      (o.lines.some(l=>missing(o,l) && sources(s,l).some(x=>typeof x.from==='number'))?
+        btn('prepareShelves:'+o.id,'Собрать, включая витрины','soft')+'<small>Резерв покупателей сохраняется.</small>':''):'')+
 
     (active?btn('ship:'+o.id,'Отгрузить за '+rub(amount(o)),'primary',disabled(!complete(o)))+
       (o.canCancel?'<small>По старым условиям поставка может быть невыполнима. После отмены товары останутся в зоне отгрузки.</small>'+
         btn('cancel:'+o.id,'Отменить без штрафа','soft'):''):
       o.status==='offer'?btn('accept:'+o.id,'Принять до дня '+o.acceptBy,'primary'):'')+
     (reserved?'<h3>Зона отгрузки · '+used(o.lots)+' мест</h3><small>Без охлаждения. Кнопки справа возвращают товар.</small>'+returns+reserved:''));
+}
+
+export function surplusBoard(s) {
+  const groups=surplus(s);
+  return modal('Продать излишки',
+    '<p>Скупщик платит 65% рынка с округлением вниз. Берёт только со склада и из холода. Оставляет минимум 24 единицы с округлением до целой упаковки, учитывает резервы и принятые заказы.</p>'+
+    (groups.map(g=>row(icon(g.id)+products[g.id].name+' · '+g.max,
+      btn('surplusItem:'+g.id,rub(g.price)+' за шт.','primary'))).join('')||'<p>Свободных излишков пока нет.</p>')+
+    btn('contracts','К заказам','soft'));
 }

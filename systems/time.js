@@ -1,3 +1,5 @@
+import { achievements } from './achievements.js';
+import { weather } from './weather.js';
 import { runFactory } from './autopilot.js';
 import { serveTerminals } from './checkout.js';
 import { autoRefill } from './retail.js';
@@ -88,10 +90,13 @@ export function nextDay(s) {
   runFactory(s);
   updateMarket(s);
   refreshContracts(s);
+  const previous=achievements({...s,history:s.history.slice(0,-1)});
+  const earned=achievements(s).filter((x,i)=>x.done && !previous[i].done);
+  if(earned.length) log(s,'🏅 Достижения за смену · '+earned.map(x=>x.name).join(', '));
   const ready = s.beds.filter(ripe).length;
   const fruit=s.orchard.filter(fruitReady).length;
   const news=[ready?'Грядок для сбора · '+ready:'',fruit?'Деревьев с плодами · '+fruit:''].filter(Boolean);
   const warning=s.gear.autoFeed && shortages(s);
   if(warning) news.unshift('Недостаточно корма. '+warning);
-  log(s,news.join(' / ') || 'Начался новый день');
+  log(s,[weather(s.day).name,...news].join(' / '));
 }
