@@ -383,3 +383,29 @@ test('hall markers, shelf controls and resale stay compact across fixture types'
   assert.match(sale,/Продать за/);
   assert.doesNotMatch(sale,/discard|Утилизировать/);
 });
+
+test('register accepts item and belt taps without a scene camera',async t=>{
+  const {gestures}=await import('../ui/gestures.js');
+  const state=line(7),customer=queue(state)[0];
+  customer.cell=serviceCell(state);
+  const ui={page:'register',areas:{}};
+  const handlers={};
+  const screen={addEventListener:(key,fn)=>handlers[key]=fn,setPointerCapture(){},classList:{remove(){}}};
+  globalThis.document={querySelector:()=>null,querySelectorAll:()=>[],elementFromPoint:()=>null};
+  globalThis.cancelAnimationFrame=()=>{};
+  t.after(()=>{delete globalThis.document;delete globalThis.cancelAnimationFrame;});
+  gestures(screen,{data:()=>({ui,state}),finish(){},report:e=>{throw e;},run:key=>{
+    const [action,id,unit]=key.split(':');
+    assert.equal(action,'scan');
+    scan(state,{id:+id,unit:+unit});
+  }});
+  for(const kind of ['.item','.belt-tap']) {
+    const target={matches:q=>q===kind,closest:q=>q.split(',').includes(kind)||q==='button'?target:null,
+      querySelector:()=>null,dataset:{action:'scan:'+customer.id+':'+customer.basket[0].unit}};
+    const event={target,button:0,pointerId:1,clientX:12,clientY:20,preventDefault(){}};
+    handlers.pointerdown(event);
+    handlers.pointerup({...event,type:'pointerup'});
+    assert.equal(customer.scanned,1);
+    customer.scanned=0;
+  }
+});
