@@ -4,14 +4,6 @@
   color:#572e17;background:linear-gradient(#fff4c9,#ffda88);border:2px solid #794423;
   border-radius:11px;box-shadow:0 3px #65341090;white-space:nowrap;z-index:2
 }
-.zone-switch span {overflow:hidden;text-overflow:ellipsis}
-.zone-switch .pixel {width:23px}
-.zone-list {display:grid;gap:5px;max-height:42vh;overflow:auto;overscroll-behavior:contain}
-.zone-row {display:flex;gap:5px}
-.zone-row button:first-child {flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal}
-.zone-row .pixel,.zone-row .symbol {width:20px;height:20px}
-.zone-row button {min-width:62px}
-#zoneName {min-width:0;flex:1}
 .destination {display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:13px}
 .destination select {min-width:0;max-width:65%}
 .yard-plot .ready-jobs {display:flex;align-items:center;gap:1px;color:#422909;font-size:12px}

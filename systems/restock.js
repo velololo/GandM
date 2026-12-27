@@ -14,6 +14,10 @@ export function planStock(s,{item,target,category,enabled}) {
   if(category!==undefined) {
     check(groups.includes(category) && typeof enabled==='boolean');
     m.paused[category]=!enabled;
+    if(category==='seed' && m.paused.feed) {
+      m.disabled.fertilizer=true;
+      delete m.paused.feed;
+    }
     return;
   }
   check(resources.includes(item));
@@ -24,15 +28,17 @@ export function planStock(s,{item,target,category,enabled}) {
   if(enabled!==undefined) {
     check(typeof enabled==='boolean');
     m.disabled[item]=!enabled;
+    if(item==='fertilizer' && enabled) m.paused.feed=false;
   }
 }
 export function supplyPlan(s) {
   const m=s.management;
-  return resources.map(item=>{
+  // Keep old sapling targets readable, but never include them in a new order.
+  return resources.filter(item=>catalogue[item].category!=='sapling').map(item=>{
     const spec=catalogue[item],target=m.targets[item]??0;
     const available=supplyCount(s,item),incoming=pending(s,item);
     const missing=Math.max(0,target-available-incoming);
-    const enabled=!m.paused[spec.category] && !m.disabled[item];
+    const enabled=!m.paused[spec.category] && !m.disabled[item] && !(item==='fertilizer' && m.paused.seed);
     const limit=orderLimit(s,item);
     return {item,spec,target,available,incoming,missing,limit,price:s.market.supplies[item].price,
       quantity:enabled?Math.min(limit,missing):0};

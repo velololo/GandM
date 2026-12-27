@@ -16,7 +16,7 @@ export const upgrades = {
     name:'Новые грядки · +'+amount,icon:'garden',cost:landPrices[id]*amount,amount,
     max:Math.floor((limits.garden-start.beds)/amount),group:'garden',info:'Дополнительные грядки для любых культур.'}])),
   ...Object.fromEntries([['treeField',12],['treeEstate',24]].map(([id,amount])=>[id,{
-    name:'Участок сада · +'+amount,icon:'orchard',cost:landPrices[id]*amount,amount,capacity:amount,
+    name:'Места в саду · +'+amount,icon:'orchard',cost:landPrices[id]*amount,amount,capacity:amount,
     max:Math.floor(limits.orchard/amount),requires:'orchard',investment:'orchard',group:'orchard',day:5,
     info:'Земля с готовыми посадочными местами. Саженцы покупаются отдельно.'}])),
   bag: {name:'Вместительный рюкзак', icon:'bag', cost:320, max:bagPrices.length, info:'Расширение транспортного инвентаря до следующей ступени.'},

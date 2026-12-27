@@ -1,4 +1,3 @@
-import { zoneItems } from '../systems/zones.js';
 import { machineLevel, nextLevel, lineCount } from '../data/factory.js';
 import { machineRecipes, planLines } from '../systems/factory.js';
 import { storeKeys, storeNames, free } from '../systems/storage.js';
@@ -58,7 +57,7 @@ function recipeMenu(s,m,command) {
     (available.length?'':'Откройте необходимое сырьё и оборудование в закупках.'));
 }
 export function workshops(s) {
-  return '<div class="board">'+zoneItems(s,'factory',(id,i)=>{
+  return '<div class="board">'+s.factory.plots.map((id,i)=>{
     const m=machine(s,id),jobs=s.factory.batches.filter(b=>b.house===id);
     const ready=jobs.filter(b=>!daysLeft(s,b)).length;
     const title=m?'№'+(i+1)+' · '+jobs.length+'/'+lineCount(m):'№'+(i+1);

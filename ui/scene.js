@@ -1,5 +1,4 @@
 import { modeBar } from './management.js';
-import { zoneItems, zoneCount, zonePage, zoneName } from '../systems/zones.js';
 import { escape } from './common.js';
 import { workshops, productionFloor, machineBar } from './factory.js';
 import { machine } from '../systems/factory.js';
@@ -288,14 +287,14 @@ function territories(s,ui) {
   const tabs=Object.values(ui.areas).filter(a=>a.spec.label).map(({id,spec})=>{
     const locked=spec.requires && !s.levels[spec.requires];
     return btn('area:'+id,icon(locked?'lock':id)+(id==='factory'?'<span class="long-label">Производство</span><span class="short-label">Цеха</span>':id==='ranch'?'<span class="long-label">Животноводство</span><span class="short-label">Ферма</span>':spec.label),'territory',
-      `title="${ui.farmArea===id?'Открыть участки':screens[id]}" aria-label="${screens[id]}${locked?' · открыть в закупках':ui.farmArea===id?' · участки':''}" aria-pressed="${ui.farmArea===id}"`);
+      `title="${ui.farmArea===id?'Управление':screens[id]}" aria-label="${screens[id]}${locked?' · открыть в закупках':ui.farmArea===id?' · управление':''}" aria-pressed="${ui.farmArea===id}"`);
   });
   return '<div class="territories" role="group" aria-label="Хозяйство">'+tabs.join('')+'</div>';
 }
 const boards={
   factory:workshops,workroom:productionFloor,pigsty:interior,ranch:paddock,coop:interior,barn:interior,composter:interior,
-  orchard:s=>`<div class="board">${zoneItems(s,'orchard',siteView).join('')}</div>`,
-  garden:s=>`<div class="board">${zoneItems(s,'garden',bedView).join('')}</div>`,
+  orchard:s=>`<div class="board">${s.orchard.map(siteView).join('')}</div>`,
+  garden:s=>`<div class="board">${s.beds.map(bedView).join('')}</div>`,
   shop:s=>`<div class="board" data-apron="${Math.ceil(s.terminals.length/across(s))*1.16}" data-rows="${s.rows}" data-columns="${s.columns}" style="--rows:${s.rows};--cols:${s.columns}">
     <div class="threshold" aria-hidden="true" style="${coords(s,threshold(s),[1,.76])}">
       <i class="doormat"></i><i class="door-wings"></i>
@@ -305,9 +304,7 @@ const boards={
 export function scene(s,ui) {
   const {id,spec}=currentArea(ui);
   const roomName=id==='workroom'?machines[machine(s,ui.houseId).type].name:buildings[id]?.name;
-  const zones=spec.label?zoneCount(s,id):0;
-  const page=zones?zonePage(s,id):0;
-  const flag=zones===1?btn('zones',icon(id)+'Управление ▾','zone-switch'):zones>1?btn('zones',icon(id)+'<span>'+escape(zoneName(s,id,page))+'</span> · '+(page+1)+'/'+zones+' ▾','zone-switch'):'';
+  const flag=spec.label?btn('zones',icon(id)+'Управление ▾','zone-switch'):'';
   const boardButton=id==='shop'?'<div class="wall-tools">'+btn('calendar',icon('calendar')+'<b>'+dateOf(s.day).date+'</b>','calendar','aria-label="Календарь"')+btn('contracts','<i></i>Опт<b class="order-count"></b>','order-board','title="Оптовые заказы"')+'</div>':'';
   return `<section class="scene ${id} ${ui.mode||''}${s.management.showAssignments?'':' hide-assignments'}${s.gear.irrigation?' irrigated':''}">
     <div class="viewport"><div class="world">

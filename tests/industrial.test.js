@@ -233,7 +233,7 @@ test('industrial farm grows off screen and keeps all jobs and feasible wholesale
   selectZone(s,{area:'garden',page:6});
   const before=used(s.cold);
   s.gear.harvester=1;
-  collectBulk(s,{area:'garden',to:'cold'});
+  collectBulk(s,{area:'garden',to:'cold',all:false});
   assert.equal(used(s.cold)-before,12*20);
   assert.equal(s.beds.filter(b=>b.crop).length,288);
   const plan=commitments(s),offers=s.contracts.filter(o=>o.status==='offer');

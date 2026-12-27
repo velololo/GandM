@@ -41,7 +41,7 @@ def cycle(page, session):
     press(page, 'category:sapling')
     for _ in range(3):
         press(page, 'cart:sapling-apple:1')
-    press(page, 'category:feed')
+    press(page, 'category:seed')
     press(page, 'cart:fertilizer:1')
     purchase(page)
     assert page.evaluate('layoutTest.state().orders.length') == 2

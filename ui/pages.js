@@ -78,7 +78,7 @@ export function purchase(s,key) {
     <div class="actions">${counter(s,key)}${btn('back','Готово','soft')}</div>`);
 }
 const groups=[
-  {name:'Расходники',icon:'seeds',keys:['seed','sapling','feed','fodder','packaging']},
+  {name:'Расходники',icon:'seeds',keys:['seed','sapling','fodder','packaging']},
   {name:'Инструменты',icon:'hoe',keys:['garden','clean']},
   {name:'Оборудование',icon:'shelf',keys:['trade','storage']},
   {name:'Развитие',icon:'upgrade',keys:['farm','unlock','livestock','factory']},
@@ -86,11 +86,11 @@ const groups=[
 // Stable display order only. The market and cart keep their own iteration order.
 const shelfOrder={
   trade:'bin shelf counter large_bin cooler bulkRack fridge bulkCooler deepBin industrialFridge marketIsland coldIsland till autoTill bulkStock autoStock kiosk',
-  farm:'up-bag up-beds up-bedField up-bedEstate up-widen up-room up-orchard up-orchardSlot up-orchardLand up-treeField up-treeEstate',
+  farm:'up-bag up-beds up-bedField up-bedEstate up-widen up-room up-orchard up-treeField up-treeEstate',
   livestock:'up-ranch up-coop hen up-barn goat cow up-pigsty pig up-composter up-ranchLand stableKit autoClean pipe autoDrink dispenser autoFeed eggCollector milker',
   factory:'up-factory up-crusher up-mill up-mixer up-packer up-factoryLand up-sugarPlant up-pastaWorks up-oilPress up-cannery up-dairyWorks up-cheeseRoom up-ciderWorks up-butcher up-mealsWorks',
   packaging:'sack crateBox carton milkBox tray jar jarBox bottle tin starter rennet whiteMold blueMold',
-  seed:'radish lettuce carrot potato tomato wheat sugarBeet sunflower berry pumpkin',
+  seed:'fertilizer radish lettuce carrot potato tomato wheat sugarBeet sunflower berry pumpkin',
   unlock:'up-potato up-tomato up-wheat up-sugarBeet up-sunflower up-berry up-pumpkin up-tree-pear up-tree-raspberry up-tree-currant up-tree-plum up-tree-blueberry up-tree-cherry up-tree-apricot up-tree-peach',
   sapling:'sapling-apple sapling-pear sapling-raspberry sapling-currant sapling-plum sapling-blueberry sapling-cherry sapling-apricot sapling-peach',
   garden:'sprinkler irrigation cultivator seeder spreader harvester',
@@ -99,14 +99,16 @@ const shelfOrder={
 const rank=Object.fromEntries(Object.values(shelfOrder).flatMap(keys=>keys.split(' ').map((key,i)=>[key,i])));
 export function procurement(s,ui) {
   const active=groups.find(group=>group.keys.includes(ui.category));
-  const visible=Object.keys(offers).filter(id=>s.cart.items[id] ||
+  // Legacy orchard items are still valid in saved carts and can be removed in review.
+  const categoryOf=id=>id==='fertilizer'?'seed':offers[id].category;
+  const visible=Object.keys(offers).filter(id=>!['up-orchardSlot','up-orchardLand'].includes(id)).filter(id=>s.cart.items[id] ||
     ((!offers[id].previous || s.gear[offers[id].previous]) && (ui.showBought || !purchased(s,id))));
-  const nonempty=id=>id===ui.category || visible.some(key=>offers[key].category===id);
+  const nonempty=id=>id===ui.category || visible.some(key=>categoryOf(key)===id);
   const groupsBar=groups.filter(g=>g.keys.some(nonempty)).map(group=>btn('category:'+(group===active?ui.category:group.keys.find(nonempty)),
     icon(group.icon)+group.name,group===active?'primary':'soft',`aria-pressed="${group===active}"`)).join('');
   const tabs=active.keys.filter(nonempty).map(id=>btn('category:'+id,categories[id],id===ui.category?'primary':'soft',
     `aria-pressed="${id===ui.category}"`)).join('');
-  const ids=visible.filter(id=>offers[id].category===ui.category);
+  const ids=visible.filter(id=>categoryOf(id)===ui.category);
   ids.sort((a,b)=>(rank[a]??Infinity)-(rank[b]??Infinity));
   const goods=ids.map(id=>itemRow(s,id)).join('')||'<small>Всё приобретено</small>';
   const orders=s.orders.map(o=>row(picture(catalogue[o.item])+catalogue[o.item].name+' × '+o.quantity,rub(o.quantity*o.unit))).join('');
@@ -206,7 +208,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.7.2</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.7.3</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`

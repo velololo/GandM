@@ -5,7 +5,7 @@ import { check, sum } from './utils.js';
 import { territory, zoneItems } from './zones.js';
 import { ripe, harvestSize, farm } from './farming.js';
 import { fruitReady, fruitCount, tend } from './orchard.js';
-import { readyCount, collectLots } from './ranch.js';
+import { readyCount, collectLots, houseById, vacancies, places } from './ranch.js';
 import { collectJob } from './factory.js';
 import { daysLeft } from './processing.js';
 import { supplyCount } from './inventory.js';
@@ -36,14 +36,28 @@ export function movePlot(s,{area,from,to}) {
   check(plots[from]!==null,'Выберите установленную постройку');
   [plots[from],plots[to]]=[plots[to],plots[from]];
 }
+export function storeBuilding(s,{area,index}) {
+  check(area==='factory' || area==='ranch');
+  const {plots,batches}=s[area];
+  check(Number.isInteger(index) && plots[index]!=null,'Выберите постройку');
+  const id=plots[index];
+  check(!batches.some(b=>b.house===id),'Сначала завершите и заберите все партии');
+  if(area==='ranch') {
+    const {type}=houseById(s,id);
+    check(!s.ranch.animals.some(a=>a.house===id),'Сначала освободите постройку от животных');
+    if(type!=='composter') check(vacancies(s,type)>=places(s,id),'Места нужны для заказанных животных');
+  }
+  plots[index]=null;
+  return 'Постройка убрана. Для установки нажмите на свободную площадку';
+}
 export function assignZone(s,{seed}) {
-  zoneItems(s,'garden',(_,index)=>farm(s,{index,tool:'assign',seed}));
+  s.beds.forEach((_,index)=>farm(s,{index,tool:'assign',seed}));
 }
 export function showAssignments(s,{visible}) {
   check(typeof visible==='boolean');
   s.management.showAssignments=visible;
 }
-const plots=(s,area,all)=>all?territory(s,area).map((_,i)=>i):zoneItems(s,area,(_,i)=>i);
+const plots=(s,area,all=true)=>all?territory(s,area).map((_,i)=>i):zoneItems(s,area,(_,i)=>i);
 export function cultivation(s,{area,all,tool}) {
   const garden=area==='garden',plant=tool==='seeds';
   check((garden || area==='orchard') && (garden && plant || tool==='feed'));

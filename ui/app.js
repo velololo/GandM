@@ -8,7 +8,7 @@ import { calendarView, promoView, previewPromo } from './retail.js';
 import { unpackSpace } from '../systems/factory.js';
 import { market } from '../data/balance.js';
 import { zones } from './zones.js';
-import { territory, zonePage } from '../systems/zones.js';
+import { territory } from '../systems/zones.js';
 import { saveZoneCamera, loadCameras } from './areas.js';
 import { bulkLoad, previewLines, bulkTake, machineInfo } from './factory.js';
 import { quantityPicker, quantityCosts } from './pages.js';
@@ -386,16 +386,14 @@ async function action(key) {
       rememberCamera(ui);
       ui.house=null;
       ui.mode=ui.origin=null;
-      ui.all=false;
       ui.farmArea=a;
       render(true);
       return tip(area.pan?'pan':area.tool);
     }
-    case 'scope': ui.all=a==='all';return show(zones(s,ui));
     case 'routes': return show(routes(s,ui.farmArea));
     case 'assignments': return show(assignments(s));
     case 'assignZone':
-      return confirmBox('Весь участок',ui.paint?'Назначить культуру «'+crops[ui.paint].name+'» всем грядкам участка?':'Снять все назначения участка?','confirmZone');
+      return confirmBox('Весь огород',ui.paint?'Назначить культуру «'+crops[ui.paint].name+'» всем грядкам огорода?':'Снять все назначения огорода?','confirmZone');
     case 'confirmZone':
       apply('assignZone',{seed:ui.paint});
       back();
@@ -416,7 +414,7 @@ async function action(key) {
       return;
     }
     case 'cultivate':
-      ui.work={area:ui.farmArea,all:ui.all,tool:a};
+      ui.work={area:ui.farmArea,all:true,tool:a};
       return show(workPreview(s,ui.work));
     case 'doWork': {
       const result=apply('cultivate',ui.work);
@@ -424,7 +422,7 @@ async function action(key) {
       return show(zones(game.state,ui,result));
     }
     case 'bulk':
-      ui.collection={area:ui.farmArea,all:ui.all,item:a};
+      ui.collection={area:ui.farmArea,all:true,item:a};
       return show(collectionReport(s,collection(s,ui.collection)));
     case 'doBulk': {
       const plan=collection(s,ui.collection);
@@ -433,24 +431,12 @@ async function action(key) {
       return show(collectionReport(game.state,plan,true));
     }
     case 'zones': return show(zones(s,ui));
-    case 'renameZone':
-      apply('selectZone',{area:ui.farmArea,page:zonePage(s,ui.farmArea),name:$('#zoneName').value});
-      back();
+    case 'storeBuilding': {
+      check(ui.mode==='layout' && ui.origin!=null);
+      rememberCamera(ui);
+      apply('storeBuilding',{area:ui.farmArea,index:ui.origin});
+      ui.origin=null;
       return render(true);
-    case 'zone': {
-      persist();
-      const area=ui.farmArea;
-      game.dispatch('selectZone',{area,page:id});
-      loadCameras(game.state,ui,area);
-      back();
-      render(true);
-      if(b!==undefined) {
-        const target={garden:'bed',orchard:'site',ranch:'yard',factory:'workshop'}[area];
-        const node=$('[data-action="'+target+':'+b+'"]');
-        node?.scrollIntoView({block:'center',inline:'center'});
-        node?.classList.add('located');
-      }
-      return persist();
     }
     case 'workshop': {
       const m=machine(s,s.factory.plots[id]);
@@ -653,7 +639,7 @@ async function action(key) {
       return;
     }
     case 'hint':
-      if(ui.mode) return toast(ui.mode==='assign'?'Проведите по грядкам или выберите весь участок.':'Выберите объект и место. Для другого участка нажмите активную вкладку.');
+      if(ui.mode) return toast(ui.mode==='assign'?'Проведите по грядкам или выберите весь огород.':'Выберите объект и место. Пустую постройку можно убрать и установить позже.');
       return tip(currentArea(ui).pan?'pan':currentArea(ui).tool,true);
     case 'zoom':
       magnify(ui,id?currentArea(ui).zoom+id*.2:1);

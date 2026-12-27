@@ -1,4 +1,3 @@
-import { zoneItems } from '../systems/zones.js';
 import { pigGrowth } from '../data/factory.js';
 import { buildings, species, husbandry, recipes, feeds } from '../data/ranch.js';
 import { mature, houseById, places, residents, readyCount, hygiene, manualCare, feedReport, installed, fed, watered, resale } from '../systems/ranch.js';
@@ -7,7 +6,7 @@ import { btn, icon, modal, row, escape, rub, money, art } from './common.js';
 const label=a=>escape(a.name||(mature(a)?'Свинья':species[a.type].name)+' '+(a.slot+1));
 const supplyLink=()=>btn('category:livestock',icon('truck')+'Закупки','primary');
 export function paddock(s) {
-  return '<div class="board">'+zoneItems(s,'ranch',(h,i)=>{
+  return '<div class="board">'+s.ranch.plots.map((h,i)=>{
     const type=houseById(s,h)?.type;
     const occupied=h?residents(s,h):[];
     const n=type==='composter'?s.ranch.batches.filter(b=>b.house===h).length:occupied.length;

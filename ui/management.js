@@ -4,7 +4,6 @@ import { products, productAvailable } from '../data/products.js';
 import { unlocked } from '../systems/farming.js';
 import { ranchTools, collection, cultivation, routeProducts } from '../systems/management.js';
 import { free, storeKeys, storeNames } from '../systems/storage.js';
-import { zoneCount } from '../systems/zones.js';
 import { btn, disabled, icon, modal, row, screens } from './common.js';
 
 export function routes(s,area) {
@@ -27,36 +26,35 @@ export function assignments(s) {
 export function modeBar(ui) {
   const paint=ui.mode==='assign';
   return '<div class="field-mode">'+(paint?
-    btn('assignments',ui.paint?icon(ui.paint)+crops[ui.paint].name:'Снять','soft')+btn('assignZone','Весь участок','soft'):
+    btn('assignments',ui.paint?icon(ui.paint)+crops[ui.paint].name:'Снять','soft')+btn('assignZone','Весь огород','soft'):
     '<strong>'+(ui.origin==null?'Перестройка':'Из №'+(ui.origin+1))+'</strong>'+btn('deselect','Отмена','soft',disabled(ui.origin==null)))+
+    (!paint && ui.origin!=null && ['factory','ranch'].includes(ui.farmArea)?btn('storeBuilding','Убрать','soft'):'')+
     btn('finishMode','Готово','primary')+'</div>';
 }
-const labels={eggs:'Собрать все яйца',cowMilk:'Подоить всех коров',goatMilk:'Подоить всех коз'};
 export function managementPanel(s,ui) {
   const area=ui.farmArea,garden=area==='garden',farm=garden || area==='orchard';
-  if(ui.mode) return '<small>Выберите участок для продолжения работы.</small>'+btn('finishMode','Завершить режим','primary');
-  const scope=farm && zoneCount(s,area)>1?'<div class="actions quick">'+
-    btn('scope:page','Этот участок',ui.all?'soft':'primary')+btn('scope:all','Все участки',ui.all?'primary':'soft')+'</div>':'';
-  const options={area,all:ui.all},p=collection(s,options);
-  let stats=row(area==='ranch'?'Животных с продукцией':farm?'Созрело':'Готовых партий',p.count+' · '+p.total+' шт.');
-  let actions='';
+  if(ui.mode) return btn('finishMode','Завершить режим','primary');
+  const options={area,all:true},p=collection(s,options);
+  const canCollect=farm?s.gear.harvester:area==='ranch'?Object.values(ranchTools).some(k=>s.gear[k]):true;
+  const stats=[row(farm?'Созрело':area==='ranch'?'Продукция':'Готово',p.total+' шт.')];
+  const actions=[];
+  if(canCollect) actions.push(btn('bulk',icon('basket')+'Собрать всё','primary',disabled(!p.count)));
   if(farm) {
     const feed=cultivation(s,{...options,tool:'feed'});
-    const seeds=garden && cultivation(s,{...options,tool:'seeds'});
-    stats+=row('Свободно',feed.vacant)+row('Нужно для обработки',(garden?'Семена '+(seeds.total+seeds.untilled)+' · ':'')+'Компост '+feed.total);
-    if(garden) actions+=btn('assignments',icon('seeds')+'Назначения','soft');
-    if(s.gear.harvester) actions+=btn('bulk',icon('basket')+'Собрать','primary',disabled(!p.count));
-    if(garden && s.gear.seeder) actions+=btn('cultivate:seeds','Посадить','soft');
-    if(s.gear.spreader) actions+=btn('cultivate:feed','Удобрить','soft');
-    actions+=btn('category:garden','Купить инструменты','soft');
-  } else if(area==='ranch') {
-    for(const [item,gear] of Object.entries(ranchTools)) if(s.gear[gear])
-      actions+=btn('bulk:'+item,icon(item)+labels[item]+' · '+(p.goods[item]?.total||0),'soft',disabled(!p.goods[item]));
-    if(actions) actions+=btn('bulk','Собрать всю доступную продукцию','primary',disabled(!p.count));
-    actions+=btn('category:livestock','Купить инструменты','soft');
-  } else actions+=btn('bulk','Забрать готовые партии','primary',disabled(!p.count));
-  return scope+'<div class="field-stats">'+stats+'</div><div class="actions quick">'+actions+
-    btn('routes','Куда собирать','soft')+btn('layoutMode',icon('rebuild')+'Перестройка','soft')+'</div>';
+    stats.push(row('Свободно',feed.vacant));
+    if(garden && s.gear.seeder) {
+      const seeds=cultivation(s,{...options,tool:'seeds'});
+      actions.push(btn('cultivate:seeds','Посадить · '+(seeds.total+seeds.untilled),'soft',disabled(!seeds.total && !seeds.untilled)));
+    }
+    if(s.gear.spreader) actions.push(btn('cultivate:feed','Удобрить · '+feed.total,'soft',disabled(!feed.total)));
+    if(garden) actions.push(btn('assignments',icon('seeds')+'Назначения','soft'));
+  }
+  if(area==='ranch') {
+    for(const [item,gear] of Object.entries(ranchTools)) if(s.gear[gear] && p.goods[item])
+      stats.push(row(icon(item)+products[item].name,btn('bulk:'+item,'Собрать · '+p.goods[item].total,'soft')));
+  }
+  return '<div class="field-stats">'+stats.join('')+'</div><div class="field-actions">'+actions.join('')+'</div>'+
+    '<div class="field-actions">'+btn('routes','Куда собирать','soft')+btn('layoutMode',icon('rebuild')+'Перестройка','soft')+'</div>';
 }
 export function workPreview(s,options) {
   const p=cultivation(s,options);

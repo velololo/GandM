@@ -160,7 +160,7 @@ test('300 beds, 150 trees, 200 animals and 320 lines, deterministic whole-farm c
   const batches=structuredClone(s.factory.batches);
   movePlot(s,{area:'factory',from:0,to:28});
   assert.deepEqual(s.factory.batches,batches);
-  const orchard={area:'orchard',all:true};
+  const orchard={area:'orchard'};
   giveSupply(s,'fertilizer',150,10);
   cultivate(s,{...orchard,tool:'feed'});
   nextDay(s);nextDay(s);
@@ -179,6 +179,7 @@ test('300 beds, 150 trees, 200 animals and 320 lines, deterministic whole-farm c
   const site=structuredClone(t.orchard[0]);
   movePlot(t,{...orchard,from:0,to:149});
   assert.deepEqual(t.orchard[149],site);
+  t.zones.orchard={page:2,views:{}};
   assert.equal(collection(t,orchard).count,150);
   collectBulk(t,orchard);
   assert.ok(t.orchard.every(p=>p.tree==='apple' && p.cycles===1 && !p.fed && p.water));
@@ -270,4 +271,71 @@ test('new assignment leaves a repeating crop intact through each regrowth',()=>{
   }
   assert.equal(s.beds[0].crop,null);
   assert.deepEqual(reload(s),s);
+});
+
+import { zones } from '../ui/zones.js';
+import { procurement } from '../ui/pages.js';
+import { stockPlan } from '../ui/restock.js';
+import { modeBar } from '../ui/management.js';
+import { scene } from '../ui/scene.js';
+import { createAreas } from '../ui/areas.js';
+
+test('continuous territories and compact menus ignore old page selection',()=>{
+  const {s}=industrial();
+  const ui={page:'garden',areas:createAreas()};
+  for(const [area,action,count] of [['garden','bed',300],['orchard','site',150],['factory','workshop',30],['ranch','yard',18]]) {
+    s.zones[area]={page:1,views:{}};
+    ui.farmArea=area;
+    const html=scene(s,ui);
+    assert.equal(html.split('data-action="'+action+':').length-1,count);
+    assert.doesNotMatch(zones(s,ui),/scope:|zone:|zoneName|harvestTo|Купить инструменты|Расширить территорию/);
+  }
+  assignZone(s,{seed:'carrot'});
+  assert.ok(s.beds.every(b=>b.assigned==='carrot'));
+  validate(s);
+});
+
+test('legacy sapling targets cannot reorder, compost shares seed tab, new orchard purchases give complete plots',()=>{
+  const s=createGame(52);
+  s.management.targets['sapling-apple']=100;
+  const old=reload(s);
+  assert.ok(!supplyPlan(old).some(r=>r.spec.category==='sapling'));
+  assert.doesNotMatch(stockPlan(old),/plan:sapling|plan:feed/);
+  assert.match(stockPlan(old),/data-target="fertilizer"/);
+  assert.match(procurement(old,{category:'seed'}),/buy:fertilizer/);
+  assert.match(procurement(old,{category:'sapling'}),/buy:sapling-apple/);
+  const menu=procurement(old,{category:'farm',showBought:true});
+  assert.doesNotMatch(menu,/buy:up-orchardSlot|buy:up-orchardLand/);
+  assert.match(menu,/buy:up-treeField/);
+  assert.match(menu,/buy:up-treeEstate/);
+  planStock(old,{item:'fertilizer',target:100});
+  planStock(old,{category:'seed',enabled:false});
+  assert.equal(line(old,'fertilizer').quantity,0);
+  planStock(old,{category:'seed',enabled:true});
+  assert.ok(line(old,'fertilizer').quantity>0);
+});
+
+test('store and reinstall buildings with upgrades, protecting batches, livestock and deliveries',()=>{
+  const {s}=industrial(),g=new Game(s);
+  assert.match(modeBar({mode:'layout',origin:0,farmArea:'factory'}),/storeBuilding/);
+  assert.throws(()=>g.dispatch('storeBuilding',{area:'factory',index:0}),/партии/);
+  assert.throws(()=>g.dispatch('storeBuilding',{area:'ranch',index:0}),/животных/);
+  const m=structuredClone(s.factory.machines[20]);
+  g.dispatch('storeBuilding',{area:'factory',index:20});
+  assert.equal(g.state.factory.plots[20],null);
+  g.state=reload(g.state);
+  g.dispatch('installMachine',{id:m.id,plot:20});
+  assert.deepEqual(g.state.factory.machines[20],m);
+  const h=s.ranch.plots[15];
+  g.dispatch('storeBuilding',{area:'ranch',index:15});
+  g.dispatch('build',{house:h,plot:15});
+  validate(g.state);
+  const game=new Game(createGame(51));
+  game.state.cash=50000;game.state.turnover=5000;
+  while(game.state.day<10) nextDay(game.state);
+  for(const id of ['ranch','barn']) game.dispatch('upgrade',{id});
+  game.dispatch('build',{house:'barn',plot:0});
+  game.dispatch('order',{item:'goat',quantity:1});
+  assert.throws(()=>game.dispatch('storeBuilding',{area:'ranch',index:0}),/заказанных/);
+  validate(game.state);
 });

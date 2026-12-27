@@ -6,7 +6,7 @@ import { equipment } from './equipment.js';
 import { market } from './balance.js';
 
 export const categories = {
-  factory:'Производство',packaging:'Упаковка',fodder:'Корма', livestock:'Животноводство', seed:'Семена', sapling:'Саженцы', feed:'Удобрения', garden:'Садовые инструменты',
+  factory:'Производство',packaging:'Упаковка',fodder:'Корма', livestock:'Животноводство', seed:'Семена и компост', sapling:'Саженцы', feed:'Удобрения', garden:'Садовые инструменты',
   trade:'Торговое оборудование', storage:'Складское оборудование', clean:'Уборочный инвентарь',
   farm:'Расширения хозяйства', unlock:'Разблокировка культур',
 };

@@ -27,3 +27,10 @@
   .destination:has(#harvestTo,[data-route]) {flex-wrap:wrap}
   .destination :is(#harvestTo,[data-route]) {width:100%;flex:1 0 100%;max-width:100%}
 }
+
+.field-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.field-actions:empty {display:none}
+.field-actions button {min-width:0;padding:8px 4px;white-space:normal;line-height:1.2}
+.field-actions button:last-child:nth-child(odd) {grid-column:1/-1}
+.field-actions .pixel,.field-stats .pixel {width:23px;height:23px}
+.scene:is(.orchard,.garden,.ranch,.factory) .board>button {content-visibility:auto;contain-intrinsic-size:auto 1px}

@@ -83,13 +83,13 @@ def exercise(browser, url, width, height):
     }""")
     p.reload()
     press('zones','assignments','paint:radish','assignZone','confirmZone','finishMode')
-    assert sum('assigned' in b for b in state(p)['beds'])==48
+    assert sum('assigned' in b for b in state(p)['beds'])==len(state(p)['beds'])
     press('zoom:1')
     p.locator('.viewport').evaluate('el=>el.scrollTop=94')
     initial=geometry()
     press('area:garden','layoutMode')
     assert geometry()==initial
-    press('bed:8','area:garden','zone:1','bed:48','finishMode')
+    press('bed:8','bed:48','finishMode')
     assert state(p)['beds'][48]['assigned']=='radish'
     assert state(p)['beds'][8]['crop']=='wheat'
     press('area:factory','zones','layoutMode')
@@ -97,7 +97,7 @@ def exercise(browser, url, width, height):
     swipe('workshop:0','workshop:1')
     assert state(p)['factory']['plots'][1]==jobs[0]['house']
     assert state(p)['factory']['batches']==jobs
-    press('finishMode','area:garden','end','next','end','next','area:garden','scope:all')
+    press('finishMode','area:garden','end','next','end','next','area:garden')
     snapshot('panel')
     press('routes')
     p.select_option('[data-route="to"]','store')

@@ -45,7 +45,7 @@ def exercise(browser, url, width, height):
             p.wait_for_timeout(2500 if name=='yard' else 350)
             shot(p, 'scale-'+name)
 
-    geometry(48, [4])
+    geometry(300, [4])
     # Measure handler + layout up to the second frame, excluding Playwright waits.
     samples = p.evaluate('''async()=>{
       const values=[];
@@ -62,22 +62,14 @@ def exercise(browser, url, width, height):
       return values;
     }''')
     print(width, 'switch to orchard, factory, ranch, garden [handler, two frames] ms', samples, flush=True)
-    press('zones', 'zone:1', 'zones')
-    p.locator('#zoneName').fill('Пшеница')
-    press('renameZone', 'zoom:1')
+    press('zones')
+    assert not p.locator('#zoneName,[data-action^="scope:"]').count()
+    press('back','zoom:1')
     p.locator('.viewport').evaluate('el=>el.scrollTop=180')
-    press('area:garden', 'zone:0')
-    assert button(p, 'zoom:0').inner_text() == '100%'
-    press('area:garden', 'zone:1')
-    assert p.locator('.viewport').evaluate('el=>el.scrollTop') >= 175
-    p.reload()
-    assert button(p, 'zoom:0').inner_text() == '120%'
-    assert 'Пшеница' in button(p, 'zones').inner_text()
+    press('area:orchard','area:garden')
     assert p.locator('.viewport').evaluate('el=>el.scrollTop') >= 175
     press('zoom:0', 'area:orchard')
-    geometry(40, [4])
-    press('zones', 'zone:3')
-    geometry(30, [4])
+    geometry(150, [4])
     assert button(p, 'site:149').count()
     press('end', 'next', 'area:ranch', 'area:ranch')
     press('routes')
@@ -85,11 +77,7 @@ def exercise(browser, url, width, height):
     press('zones','bulk','doBulk')
     assert all(not a['lots'] for a in state(p)['ranch']['animals'])
     press('back', 'area:factory')
-    geometry(24, [3])
-    press('zones', 'zone:1')
-    geometry(6, [3])
-    press('zones', 'zone:0:0')
-    assert p.locator('.located').count() == 1
+    geometry(30, [3])
     snapshot('yard')
     press('workshop:0')
     geometry(16, [3, 4])
@@ -118,7 +106,7 @@ def exercise(browser, url, width, height):
     press('zones')
     snapshot('zones')
     press('bulk','doBulk','back')
-    assert sum(1 for bed in state(p)['beds'] if not bed['crop']) == 48
+    assert sum(1 for bed in state(p)['beds'] if not bed['crop']) == 300
     press('go:crate', 'transferStock:cold:bag')
     assert sum(l['quantity'] for l in state(p)['bag']) == 600
     press('go:shop', 'tool:rebuild')

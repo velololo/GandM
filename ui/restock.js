@@ -1,4 +1,4 @@
-import { supplyPlan, groups, restockQuote } from '../systems/restock.js';
+import { supplyPlan, restockQuote } from '../systems/restock.js';
 import { categories } from '../data/suppliers.js';
 import { limits } from '../data/scale.js';
 import { btn, disabled, icon, modal, row, rub } from './common.js';
@@ -11,11 +11,11 @@ function quantity(r,n,kind,max) {
 }
 export function stockPlan(s,category='seed') {
   const plan=supplyPlan(s),m=s.management;
-  const tabs=groups.map(k=>btn('plan:'+k,categories[k],category===k?'primary':'soft')).join('');
+  const tabs=['seed','fodder','packaging'].map(k=>btn('plan:'+k,categories[k],category===k?'primary':'soft')).join('');
   const header='<div class="actions quick">'+tabs+'</div><label><input type="checkbox" data-group="'+category+
     '" '+(m.paused[category]?'':'checked')+'> Учитывать всю категорию</label>';
-  const list=plan.filter(r=>r.spec.category===category).map(r=>
-    '<div class="plan-row"><label><input type="checkbox" data-enabled="'+r.item+'" '+(m.disabled[r.item]?'':'checked')+'>'+
+  const list=plan.filter(r=>(r.item==='fertilizer'?'seed':r.spec.category)===category).map(r=>
+    '<div class="plan-row"><label><input type="checkbox" data-enabled="'+r.item+'" '+(m.disabled[r.item] || (r.item==='fertilizer' && m.paused.feed)?'':'checked')+'>'+
     icon(r.spec.icon)+r.spec.name+' · '+rub(r.price)+'</label>'+
     '<small>Есть '+r.available+' · в пути '+r.incoming+' · не хватает <b data-missing="'+r.item+'">'+r.missing+'</b>'+
     (!r.limit?' · заказ пока недоступен':'')+'</small>'+
@@ -26,7 +26,7 @@ export function stockPlan(s,category='seed') {
 export function replenish(s) {
   const plan=supplyPlan(s);
   const rows=plan.filter(r=>r.quantity);
-  const skipped=plan.filter(r=>r.missing && !r.limit && !s.management.disabled[r.item] && !s.management.paused[r.spec.category]);
+  const skipped=plan.filter(r=>r.missing && !r.limit && !s.management.disabled[r.item] && !s.management.paused[r.spec.category] && !(r.item==='fertilizer' && s.management.paused.seed));
   return modal('Пополнение запасов',btn('plan','К целям','soft')+
     (skipped.length?'<small>Пока недоступны · '+skipped.map(r=>r.spec.name).join(', ')+'</small>':'')+
     (!rows.length?'<p>Нет доступных позиций для пополнения.</p>':
