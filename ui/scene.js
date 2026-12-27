@@ -98,7 +98,7 @@ export function tools(s,ui) {
   const area=currentArea(ui);
   if(area.id==='workroom') return machineBar(s,ui);
   if(area.id==='factory') return `<div class="yard-dock">
-    ${btn('category:factory',icon('factory')+'Развитие','soft')}${btn('autoBoard','Авто','soft')}${btn('category:packaging','Тара','soft')}
+    ${btn('category:factory',icon('factory')+'Купить цех','soft')}${btn('autoBoard','Авто','soft')}${btn('category:packaging','Тара','soft')}
     ${btn('bag',icon('bag')+used(s.bag)+'/'+capacity(s,'bag'),'soft')}</div>`;
   const building=houseById(s,ui.houseId),price=buildings[area.id]?.prices?.[building?.level];
   if(area.id==='composter') return `<div class="yard-dock">

@@ -57,10 +57,10 @@ def exercise(browser, url):
     press('cart:up-ranch:1')
     press('back')
     pay()
+    press('category:farm')
+    press('category:livestock')
     for h in ['coop','barn','composter']:
-        press('buy:up-'+h)
         press('cart:up-'+h+':1')
-        press('back')
     pay()
     press('go:garden')
     press('area:ranch')
@@ -69,12 +69,8 @@ def exercise(browser, url):
         press(f'build:{h}:{i}')
     press('category:livestock')
     for item in ['hen','hen','cow','goat']:
-        press('buy:'+item)
         press(f'cart:{item}:1')
-        press('back')
-    press('buy:goat')
     assert p.locator('[data-action="cart:goat:1"]').is_disabled()
-    press('back')
     press('category:seed')
     press('category:fodder')
     for item in ['grain']*4+['hay']*6:

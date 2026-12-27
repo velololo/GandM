@@ -153,9 +153,7 @@ def exercise(browser, url):
     press('go:truck')
     press('category:farm')
     for name in ['room','widen']:
-        press('buy:up-'+name)
         press('cart:up-'+name+':1')
-        press('back')
     press('review')
     p.locator('[data-action^="payCart:"]').tap()
     press('go:shop')

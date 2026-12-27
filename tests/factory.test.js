@@ -479,7 +479,7 @@ test('industrial crops require production for new unlocks, not for legacy seed o
 
 test('procurement lists starter equipment and plots before advanced purchases',()=>{
   const s=createGame(52);
-  for(const [category,first,last] of [['trade','shelf','industrialFridge'],['livestock','up-ranch','up-ranchLand'],['farm','up-orchard','up-treeField'],['factory','up-mill','up-pastaWorks']]) {
+  for(const [category,first,last] of [['trade','shelf','industrialFridge'],['livestock','up-coop','up-ranchLand'],['farm','up-beds','up-treeField'],['factory','up-mill','up-pastaWorks']]) {
     const html=procurement(s,{category,showBought:true});
     const index=id=>html.indexOf('data-action="buy:'+id+'"');
     assert.ok(index(first)>=0 && index(first)<index(last),category);

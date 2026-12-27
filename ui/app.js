@@ -1,5 +1,5 @@
 import { dashboard, lineList, editLine } from './autopilot.js';
-import { machineLevels, focusNode, mountMap } from './technology.js';
+import { machineLevels, focusNode, mountMap, milestone } from './technology.js';
 import { distribution, distributionList, sectionPlan, rules, lanes, laneList, unused, disposal, selectionRows } from './logistics.js';
 import { retailRows } from '../systems/retail.js';
 import { assignments, routes, workPreview, collectionReport } from './management.js';
@@ -384,7 +384,7 @@ async function action(key) {
       if(ui.farmArea===a) return show(zones(s,ui));
       if(area.spec.requires && !s.levels[area.spec.requires]) {
         ui.mapFocus='up-'+area.spec.requires;
-        ui.category=a==='ranch'?'livestock':a==='factory'?'factory':'farm';
+        ui.category='unlock';
         go('truck');
         return action('buy:up-'+area.spec.requires);
       }
@@ -882,9 +882,15 @@ async function action(key) {
       ui.sale={amount:first.method==='cash'?first.tender-changeGiven(first):total(first)};
       return commit('pay',{id},1050);
     }
+    case 'milestone': return show(milestone(s,a));
+    case 'catalogueItem':
+      ui.category=a;
+      go('truck');
+      screen.querySelector('[data-action="buy:'+b+'"]')?.scrollIntoView({block:'center'});
+      return;
     case 'mapFind':
       back();
-      if(!$('.map-window')) {ui.category='farm';go('truck');}
+      if(!$('.map-window')) {ui.category='unlock';go('truck');}
       focusNode(a);
       return;
     case 'mapFull': {

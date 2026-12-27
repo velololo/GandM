@@ -80,9 +80,9 @@ export function purchase(s,key) {
 }
 const groups=[
   {name:'Расходники',icon:'seeds',keys:['seed','sapling','fodder','packaging']},
-  {name:'Инструменты',icon:'hoe',keys:['garden','clean']},
-  {name:'Оборудование',icon:'shelf',keys:['trade','storage']},
-  {name:'Развитие',icon:'upgrade',keys:['farm','unlock','livestock','factory']},
+  {name:'Хозяйство',icon:'garden',keys:['farm','livestock','factory']},
+  {name:'Оборудование',icon:'shelf',keys:['trade','storage','garden','clean']},
+  {name:'Развитие',icon:'upgrade',keys:['unlock']},
 ];
 // Stable display order only. The market and cart keep their own iteration order.
 const shelfOrder={
@@ -101,14 +101,15 @@ const rank=Object.fromEntries(Object.values(shelfOrder).flatMap(keys=>keys.split
 export function procurement(s,ui) {
   const active=groups.find(group=>group.keys.includes(ui.category));
   // Legacy orchard items are still valid in saved carts and can be removed in review.
-  const categoryOf=id=>id==='fertilizer'?'seed':offers[id].category;
+  const categoryOf=id=>id==='fertilizer'?'seed':
+    id.startsWith('up-') && offers[id].max===1?'unlock':offers[id].category;
   const visible=Object.keys(offers).filter(id=>!['up-orchardSlot','up-orchardLand'].includes(id)).filter(id=>s.cart.items[id] ||
     ((!offers[id].previous || s.gear[offers[id].previous]) && (ui.showBought || !purchased(s,id))));
-  const nonempty=id=>id===ui.category || visible.some(key=>categoryOf(key)===id);
+  const nonempty=id=>id==='unlock' || id===ui.category || visible.some(key=>categoryOf(key)===id);
   const groupsBar=groups.filter(g=>g.keys.some(nonempty)).map(group=>btn('category:'+(group===active?ui.category:group.keys.find(nonempty)),
     icon(group.icon)+group.name,group===active?'primary':'soft',`aria-pressed="${group===active}"`)).join('');
-  const map=active.keys.includes('farm');
-  const tabs=active.keys.filter(nonempty).map(id=>btn('category:'+id,categories[id],id===ui.category?'primary':'soft',
+  const map=ui.category==='unlock';
+  const tabs=active.keys.filter(nonempty).map(id=>btn('category:'+id,({factory:'Цеха',farm:'Расширения',livestock:'Ферма'})[id]??categories[id],id===ui.category?'primary':'soft',
     `aria-pressed="${id===ui.category}"`)).join('');
   const ids=visible.filter(id=>categoryOf(id)===ui.category);
   ids.sort((a,b)=>(rank[a]??Infinity)-(rank[b]??Infinity));
@@ -120,7 +121,7 @@ export function procurement(s,ui) {
       ${map?'':`<div class="subgroups" role="group" aria-label="${active.name}">${tabs}</div>
       <label class="show-bought"><input type="checkbox" id="showBought" ${ui.showBought?'checked':''}> Показать приобретённое</label>`}
     </div>${aid}
-    <div class="card goods${map?' map-card':''}"><h2>${map?'Развитие хозяйства':supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge && !s.gear.bulkCooler && !s.gear.industrialFridge && !s.gear.coldIsland?
+    <div class="card goods${map?' map-card':''}"><h2>${map?'Развитие хозяйства':({factory:'Цеха и площадки',farm:'Расширения и рюкзак',livestock:'Постройки, животные и уход'})[ui.category]??supplierFor(ui.category)?.name??'Покупка без ожидания'}</h2>${ui.category==='livestock' && !s.gear.cooler && !s.gear.fridge && !s.gear.bulkCooler && !s.gear.industrialFridge && !s.gear.coldIsland?
       '<p class="warn">До покупки хлева учтите, что для продажи молока понадобится холодильная витрина или закрытый холодильник.</p>':''}${goods}</div>
     ${orders?card('В пути · день '+(s.day+1),orders):''}
     <div class="cart-bar">${btn('review',icon('basket')+'Корзина · '+rub(cartTotal(s)),'primary',disabled(!cartTotal(s)))}</div>`,
@@ -210,7 +211,7 @@ export function settings(s,ui) {
       <div class="actions">${btn('help','Как играть','soft')}${ui.embedded?btn('exit','Закрыть игру','soft'):''}</div>`)}
     ${card('Сохранение',`<p>Игра сохраняется в этом браузере после действий и во время смены.</p>
       <div class="actions">${btn('export','Экспорт JSON','primary')}${btn('import','Импорт','soft')}${btn('reset','Новая игра','danger')}</div>`)}
-    </div><small>Raptor’s Garden &amp; Market · v0.10.0</small>`);
+    </div><small>Raptor’s Garden &amp; Market · v0.10.1</small>`);
 }
 export function help() {
   return modal(icon('raptor')+'Как играть',`

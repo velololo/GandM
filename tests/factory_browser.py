@@ -127,7 +127,7 @@ def exercise(browser, url):
     try:
         press('go:truck')
         press('cart:radish:1')
-        press('category:farm')
+        press('category:unlock')
         p.select_option('#mapJump','up-factory')
         assert button(p,'buy:up-factory').is_visible()
         assert 'owned' in button(p,'buy:up-factory').get_attribute('class')

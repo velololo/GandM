@@ -12,7 +12,7 @@
   cursor:grab;touch-action:pan-x pan-y;scrollbar-width:thin;
 }
 .map-window:active {cursor:grabbing}
-.map-plane {position:absolute;top:0;left:0;width:950px;height:3540px;
+.map-plane {position:absolute;top:0;left:0;width:950px;height:2220px;
   background:radial-gradient(var(--line) 1px,transparent 1.5px) 0 0/14px 14px}
 .map-plane>svg {position:absolute;inset:0;pointer-events:none;fill:none;stroke:#997c5c;stroke-width:3;stroke-linejoin:round}
 .map-plane path.owned {stroke:#729445;stroke-width:5}

@@ -186,9 +186,7 @@ def exercise(browser, url, touch, screenshots):
         tap('cart:radish:1')
         tap('cart:radish:1')
         tap('category:farm')
-        tap('buy:up-bag')
         tap('cart:up-bag:1')
-        tap('back')
         tap('review')
         page.locator('[data-action^="payCart:"]').click()
         assert state()['levels']['bag']==1 and state()['orders'][0]['quantity']==2

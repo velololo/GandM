@@ -27,7 +27,7 @@ function enable(s,recipe,target=0,plot=0,extra={}) {
 }
 test('tree covers every workshop and both bakery paths, checks cart and direct purchases',()=>{
   const s=farm(),html=technology(s);
-  for(const key of Object.keys(machines)) assert.ok(html.includes('buy:up-'+key+'"'));
+  for(const key of Object.keys(machines)) assert.ok(html.includes('milestone:up-'+key+'"'));
   assert.match(quote(s,'up-mill').reason,/Пшеница/);
   assert.throws(()=>upgrade(s,{id:'mill'}),/Пшеница/);
   assert.throws(()=>upgrade(s,{id:'cheeseRoom'}),/Молочный/);
