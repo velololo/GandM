@@ -114,7 +114,7 @@ function workingFarm() {
     for(const o of [...s.contracts]) {
       if(o.status!=='offer' || !s.contracts.includes(o) ||
         !o.lines.every(l=>sum(sources(s,l),x=>x.quantity)>=l.quantity)) continue;
-      for(const action of ['accept','prepare','ship']) contract(s,{id:o.id,action,confirm:true});
+      for(const action of ['accept','prepare','ship']) contract(s,{id:o.id,action,confirm:true,includeDisplays:true});
     }
     shifts.push(ms(()=>shift(s)));
     ledgers.push(s.stats);
